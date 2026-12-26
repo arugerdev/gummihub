@@ -25,7 +25,7 @@ Es JSON en UTF-8, de 1 MiB como máximo.
 | `mods[].sha256`   | Huella SHA-256 del archivo. Es lo que decide si es el mismo.                                          |
 | `mods[].source`   | Opcional. De dónde salió: `provider`, `project`, `release`, `file` y `page`. Lo describe el esquema.  |
 
-El origen solo se comparte si es público: nunca una dirección con parámetros, que podría llevar una clave. Al leerlo, uno desconocido o que no sea válido se ignora, y el mod se trata como si no lo tuviera. GummiHub siempre calcula la página de GitHub, Nexus Mods y GameBanana a partir del proyecto, así que nadie puede poner otra en su nombre.
+El origen solo se comparte si es público: nunca una dirección con parámetros, que podría llevar una clave. Al leerlo, uno desconocido o que no sea válido se ignora, y el mod se trata como si no lo tuviera. Si el perfil viene de un código, el servidor señala los mods que tiene la red, comparando las huellas. GummiHub siempre calcula la página de GitHub, Nexus Mods y GameBanana a partir del proyecto, así que nadie puede poner otra en su nombre.
 
 No incluye rutas, datos de la persona, partidas ni mods desactivados. Los nombres del perfil, de los mods y de los archivos sí se comparten tal como están.
 
@@ -36,7 +36,7 @@ La huella demuestra que un archivo es el mismo, no quién lo hizo ni que sea seg
 1. Se rechaza lo que no cumple el formato, es de otro juego o usa un esquema más nuevo.
 2. Se leen completos los archivos que ya están en la biblioteca. Uno alterado cuenta como ausente y se aparta con el nombre `.damaged` hasta que haya una copia buena.
 3. Se muestra qué falta y, si el perfil ya existe, qué cambiaría. No se modifica ningún perfil hasta confirmarlo.
-4. El perfil se puede crear aunque falten archivos. Se pueden [descargar](descargas.md), si se sabe de dónde, o elegir a mano. Solo se aceptan los exactos. Mientras falte alguno, no se puede jugar con él.
+4. El perfil se puede crear aunque falten archivos. Los que están en la [red](gumminet.md#mods) se descargan solos. Los demás se pueden [descargar](descargas.md), si se sabe de dónde, o elegir a mano. Solo se aceptan los exactos. Mientras falte alguno, no se puede jugar con él.
 
 Si dos archivos del pack son versiones del mismo mod en la biblioteca de destino, se rechaza y se explica, porque un perfil solo puede usar una versión de cada mod.
 

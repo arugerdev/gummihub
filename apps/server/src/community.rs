@@ -5,17 +5,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::{Argon2, Params};
 use gummi_community::{
-    Access, CODE_LETTERS, Call, CloudChange, CloudItem, CloudLine, Kind, News, PackMod, Refusal,
-    Reply, Role, Sent, Session, State, Submission, Upload, is_handle, read_code,
+    Access, CODE_LETTERS, Call, CloudChange, CloudItem, CloudLine, News, Refusal, Reply, Role,
+    Sent, Session, State, Submission, Upload, is_handle, read_code,
 };
-use gummi_packages::Pack;
 use sha2::{Digest, Sha256};
 
 use crate::check;
 use crate::db::{Db, Pool, Value, Word, values};
 use crate::guard::{Act, Guard};
 use crate::publications::Picture;
-use crate::store::{Given, Store};
+use crate::store::{Given, Store, folder_of};
 use crate::{cloud, copies, guard, leaving, moderation, mods, people, publications, second};
 
 /// Applied in order; `progress` says how many have run. Only append to this list.
@@ -83,12 +82,20 @@ pub struct Community {
     pub pool: Pool,
     pub store: Store,
     pub guard: Guard,
-    /// How many bytes of pictures and mods are kept at most.
-    room: i64,
+    room: Room,
+}
+
+/// How many bytes are kept at most.
+#[derive(Debug, Clone, Copy)]
+pub struct Room {
+    /// Of pictures and mods.
+    pub all: i64,
+    /// Of mods, if they are apart. Then the other one only counts those that are arriving.
+    pub mods: Option<i64>,
 }
 
 impl Community {
-    pub fn open(pool: Pool, store: Store, guard: Guard, room: i64) -> Outcome<Self> {
+    pub fn open(pool: Pool, store: Store, guard: Guard, room: Room) -> Outcome<Self> {
         pool.change(|db| {
             db.batch(&format!("CREATE SCHEMA IF NOT EXISTS {}", pool.schema))?;
             migrate(db, MIGRATIONS.len())
@@ -415,19 +422,30 @@ impl Community {
 
     /// The work of each day. It can be done twice.
     pub fn keep(&self) -> Outcome<String> {
-        self.purge()?;
-        copies::keep(self)
+        // What cannot be deleted today does not leave the day without a copy.
+        let purged = self.purge();
+        let kept = copies::keep(self)?;
+        purged.map(|()| kept)
     }
 
     /// Deletes from the store what nobody uses.
     fn sweep(&self) -> Outcome<()> {
         let query = "SELECT key FROM leftover WHERE due <= $1";
         let keys = self.look(|db| db.all(query, &values![now()], |row| row.get::<String>(0)))?;
+        let mut failed: Option<(String, Trouble)> = None;
         for key in keys {
-            self.store.delete(&key)?;
+            // One place can be out of reach while the others are not.
+            let folder = folder_of(&key);
+            if failed.as_ref().is_some_and(|(known, _)| known == folder) {
+                continue;
+            }
+            if let Err(trouble) = self.store.delete(&key) {
+                failed = Some((folder.to_owned(), trouble));
+                continue;
+            }
             self.change(|db| db.execute("DELETE FROM leftover WHERE key = $1", &values![key]))?;
         }
-        Ok(())
+        failed.map_or(Ok(()), |(_, trouble)| Err(trouble))
     }
 
     pub fn save(&self, account: &Account, change: &CloudChange) -> Outcome<CloudLine> {
@@ -478,6 +496,12 @@ impl Community {
                     .map(Reply::Challenges);
             }
             Call::Recalls => return self.look(mods::recalls).map(Reply::Recalls),
+            Call::Release { code, number } => {
+                return self
+                    .look(|db| mods::release(db, &code, number))
+                    .map(|found| Reply::Release(Box::new(found)));
+            }
+            Call::Releases => return self.look(mods::releases).map(Reply::Releases),
             other => other,
         };
         let me = viewer.ok_or(Refusal::SignInNeeded)?;
@@ -689,25 +713,6 @@ pub fn count_waiting(db: &Db, author: i64) -> Outcome<()> {
         |row| row.get(0),
     )?;
     require(waiting < MAX_WAITING, Refusal::TooManyWaiting)
-}
-
-/// Read again when it is shown: what is kept is the pack.
-pub fn pack_mods(kind: Kind, text: Option<&str>) -> Outcome<Vec<PackMod>> {
-    let (Kind::Pack, Some(text)) = (kind, text) else {
-        return Ok(Vec::new());
-    };
-    let pack = Pack::parse(text, GAME).map_err(other)?;
-    let mods = pack.mods.iter().map(|reference| {
-        let origin = pack.origins.get(&reference.content.sha256);
-        PackMod {
-            name: reference.name.clone(),
-            file: reference.file_name.clone(),
-            size: reference.content.size,
-            page: origin.map(|origin| origin.page().to_string()),
-            downloadable: origin.is_some_and(|origin| origin.release().is_some()),
-        }
-    });
-    Ok(mods.collect())
 }
 
 pub fn now() -> i64 {

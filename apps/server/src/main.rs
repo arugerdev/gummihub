@@ -29,6 +29,10 @@ DATABASE_URL             Address of PostgreSQL
 GUMMINET_FILES           Folder for the files. Without it, a bucket that speaks as S3:
 GUMMINET_BUCKET, AWS_ENDPOINT_URL_S3, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 GUMMINET_ROOM_GIB        How much the pictures and mods can take. 4 by default
+GUMMINET_MODS_ENDPOINT   Another bucket only for the mods that have been checked, with
+                         GUMMINET_MODS_BUCKET, GUMMINET_MODS_REGION, GUMMINET_MODS_KEY_ID and
+                         GUMMINET_MODS_SECRET. Or a folder, in GUMMINET_MODS_FILES
+GUMMINET_MODS_ROOM_GIB   How much they can take there. Needed if they are apart
 GUMMINET_LISTEN          Address and port. 127.0.0.1:8790 by default
 GUMMINET_NAME            Name that people see. GummiNet by default
 GUMMINET_CLIENT_HEADER   Header with the address of who asks, behind a proxy that writes it

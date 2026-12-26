@@ -33,6 +33,12 @@ export interface Item {
   ratings: number;
   users: number;
   favourites: number;
+  /** Of its last version. */
+  number: number;
+  /** How the author of a mod calls that version. */
+  label: string | null;
+  /** Without it, it is only a link. */
+  size: number | null;
 }
 
 export interface PackMod {
@@ -41,6 +47,8 @@ export interface PackMod {
   size: number;
   page: string | null;
   downloadable: boolean;
+  /** Of the mod of the network where it is. */
+  code: string | null;
 }
 
 export type Permission = "own" | "granted" | "linkOnly";

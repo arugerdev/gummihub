@@ -2,16 +2,18 @@
 
 use std::sync::Arc;
 
-use gummi_core::{ModId, Origin, ProfileId, RestoreReason, Settings};
+use gummi_community::{Need, Refusal, Release};
+use gummi_core::{ModId, Origin, ProfileId, Provider, RestoreReason, Settings};
 use gummi_games::kh3;
 use gummi_library::Library;
-use gummi_providers::{Downloads, File, Item, Stage};
+use gummi_providers::{CommunityError, Downloads, File, Item, Stage};
 use gummi_storage::{Download, DownloadId, Purpose, Request};
 use serde::Serialize;
 use tauri::State;
 
 use crate::SettingsFile;
-use crate::explore::{Shared, parse_provider};
+use crate::community::Visit;
+use crate::explore::{Network, Shared, parse_provider};
 use crate::mods::{
     FailedFile, Failure, ImportReport, ImportedMod, OriginView, Outcome, change, hex,
     in_background, note_origin, open_library,
@@ -19,6 +21,8 @@ use crate::mods::{
 
 /// Inside the library, so that they are in the disk that the user chose for the mods.
 const FOLDER: &str = "downloads";
+/// How many mods can come with one, counting what each of them needs.
+const MAX_TOGETHER: usize = 50;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -156,6 +160,11 @@ pub async fn download_file(
     in_background(move || {
         let gone = || Failure::new("outdated", "the source no longer has that file");
         let provider = parse_provider(&wanted.provider)?;
+        if provider == Provider::Network {
+            // Only the server knows if it is still there.
+            install(&network, &path, profile, &wanted.project)?;
+            return list(&*network.downloads()?);
+        }
         let entry = network.entry(provider, &wanted.project)?;
         let mut releases = entry.releases.iter();
         let release = releases.find(|release| release.tag == wanted.tag);
@@ -181,6 +190,177 @@ pub async fn download_file(
     .await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Installing {
+    downloads: Vec<DownloadView>,
+    /// What it needs and the person has to look for.
+    by_hand: Vec<String>,
+    /// What it needs that is in the library, but not on in this profile.
+    off: Vec<String>,
+}
+
+/// Downloads a mod of the network, with those that it needs.
+#[tauri::command]
+pub async fn install_mod(
+    settings: State<'_, SettingsFile>,
+    network: Shared<'_>,
+    profile: i64,
+    code: String,
+) -> Outcome<Installing> {
+    let (path, network) = (settings.0.clone(), Arc::clone(&network));
+    in_background(move || {
+        let (by_hand, off) = install(&network, &path, profile, &code)?;
+        Ok(Installing {
+            downloads: list(&*network.downloads()?)?,
+            by_hand,
+            off,
+        })
+    })
+    .await
+}
+
+/// Says what the person has to look for, and what they have to turn on.
+fn install(
+    network: &Network,
+    path: &std::path::Path,
+    profile: i64,
+    code: &str,
+) -> Outcome<(Vec<String>, Vec<String>)> {
+    let server = Visit::needed(path)?.server;
+    let library = open_library(path)?;
+    let active = library.profile(ProfileId(profile))?;
+    let mut wanted = Vec::new();
+    let (mut by_hand, mut off) = (Vec::new(), Vec::new());
+    let first = server.release(code, None)?;
+    let mut needs = first.needs.clone();
+    let mut seen = vec![first.code.clone()];
+    wanted.push(first);
+    while let Some(Need { name, code }) = needs.pop() {
+        let Some(code) = code else {
+            by_hand.push(name);
+            continue;
+        };
+        if seen.contains(&code) {
+            continue;
+        }
+        seen.push(code.clone());
+        let known = network_mods(&library, &code)?;
+        if !known.is_empty() {
+            let is_on = |id: &ModId| active.enabled().any(|entry| entry.mod_id == *id);
+            if !known.iter().any(is_on) {
+                off.push(name);
+            }
+            continue;
+        }
+        if wanted.len() >= MAX_TOGETHER {
+            by_hand.push(name);
+            continue;
+        }
+        match server.release(&code, None) {
+            Ok(release) if release.file.is_some() => {
+                needs.extend(release.needs.clone());
+                wanted.push(release);
+            }
+            // It was withdrawn, or it is only a link.
+            Ok(_) | Err(CommunityError::Refused(Refusal::NotFound)) => by_hand.push(name),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    by_hand.sort();
+    by_hand.dedup();
+    let downloads = network.downloads()?;
+    // First what the others need.
+    for release in wanted.iter().rev() {
+        let (file, origin) = published(&server, release)?;
+        let purpose = match network_mods(&library, &release.code)?.as_slice() {
+            [only] if release.mods == 1 => Purpose::Update(only.0),
+            _ => Purpose::Import,
+        };
+        let name = &release.title;
+        downloads.add(&request(&library, name, &file, origin, purpose, profile))?;
+    }
+    Ok((by_hand, off))
+}
+
+fn network_mods(library: &Library, code: &str) -> Outcome<Vec<ModId>> {
+    let origin = Origin::new(Provider::Network, code, None, None);
+    let origin = origin.ok_or_else(|| Failure::new("badCode", "it is not a code"))?;
+    from_same_project(library, &origin)
+}
+
+fn published(server: &gummi_providers::Community, release: &Release) -> Outcome<(File, Origin)> {
+    let file = server.published(release);
+    let file = file.ok_or_else(|| Failure::new("onlyALink", "the network does not have it"))?;
+    let place = gummi_core::Release {
+        tag: release.number.to_string(),
+        file: file.name.clone(),
+    };
+    let origin = Origin::new(Provider::Network, &release.code, Some(place), None);
+    let origin = origin.ok_or_else(|| Failure::new("unexpectedAnswer", "it is not a release"))?;
+    Ok((file, origin))
+}
+
+/// The version of the network that someone says that a mod came from.
+fn in_network(server: &gummi_providers::Community, origin: &Origin) -> Outcome<(File, Origin)> {
+    let tag = origin.release().map(|release| release.tag.as_str());
+    let number = tag.and_then(|tag| tag.parse().ok());
+    let number = number.ok_or_else(|| Failure::new("outdated", "nobody says which one"))?;
+    published(server, &server.release(origin.project(), Some(number))?)
+}
+
+#[derive(Serialize)]
+pub struct Completing {
+    downloads: Vec<DownloadView>,
+    failures: Vec<FailedFile>,
+}
+
+/// Downloads all that a profile lacks and the network has.
+#[tauri::command]
+pub async fn complete_profile(
+    settings: State<'_, SettingsFile>,
+    network: Shared<'_>,
+    profile: i64,
+) -> Outcome<Completing> {
+    let (path, network) = (settings.0.clone(), Arc::clone(&network));
+    in_background(move || {
+        let library = open_library(&path)?;
+        let origins = library.catalog.origins()?;
+        let downloads = network.downloads()?;
+        let server = Visit::needed(&path)?.server;
+        let mut asked: Vec<&Origin> = Vec::new();
+        let mut failures = Vec::new();
+        for missing in library.lacking(ProfileId(profile))? {
+            let known = origins.get(&missing.content.sha256);
+            let origin = known.map(|known| &known.origin);
+            let origin = origin.filter(|origin| origin.provider() == Provider::Network);
+            // Several can come in the same file.
+            let Some(origin) = origin.filter(|origin| !asked.contains(origin)) else {
+                continue;
+            };
+            asked.push(origin);
+            let name = missing.name;
+            match in_network(&server, origin) {
+                Ok((file, origin)) => {
+                    let purpose = Purpose::Complete;
+                    downloads.add(&request(&library, &name, &file, origin, purpose, profile))?;
+                }
+                // That one is no longer there, but the others can be.
+                Err(failure) if failure.reason == "community" => failures.push(FailedFile {
+                    file: name,
+                    failure,
+                }),
+                Err(failure) => return Err(failure),
+            }
+        }
+        Ok(Completing {
+            downloads: list(&downloads)?,
+            failures,
+        })
+    })
+    .await
+}
+
 /// Downloads a mod that a profile lacks from where whoever shared it says. What arrives only
 /// enters if it is exactly the one that is missing.
 #[tauri::command]
@@ -200,7 +380,11 @@ pub async fn download_missing(
         let origin = library.catalog.origins()?.remove(&missing.content.sha256);
         let origin = origin.ok_or_else(|| Failure::new("outdated", "nobody says where it is"))?;
         let origin = origin.origin;
-        let file = network.services.find(&network.web, &origin)?;
+        let (file, origin) = if origin.provider() == Provider::Network {
+            in_network(&Visit::needed(&path)?.server, &origin)?
+        } else {
+            (network.services.find(&network.web, &origin)?, origin)
+        };
         let downloads = network.downloads()?;
         let purpose = Purpose::Complete;
         downloads.add(&request(

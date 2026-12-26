@@ -4,8 +4,8 @@ import { importPack, type Pack, type PackTarget, type Profile } from "../ipc";
 import { Dialog } from "../ui/Dialog";
 import { Differences } from "./Differences";
 import { NameForm } from "./NameForm";
-import { OriginLine } from "./Origin";
-import { fileSize } from "./format";
+import { OriginLine, isInNetwork } from "./Origin";
+import { fileSize, totalSize } from "./format";
 
 /** What a shared profile needs and what it would change, before importing it. */
 export function PackImport({ pack, profiles }: { pack: Pack; profiles: Profile[] }) {
@@ -15,11 +15,24 @@ export function PackImport({ pack, profiles }: { pack: Pack; profiles: Profile[]
   const close = () => {
     hub.setPack(null);
   };
+  const inNetwork = hub.community.server
+    ? pack.mods.filter((mod) => !mod.available && isInNetwork(mod.origin))
+    : [];
+  const others = pack.mods.filter((mod) => !mod.available && !inNetwork.includes(mod));
   const finish = (target: PackTarget) => {
+    let profile: number | undefined;
     void hub
-      .change(() => importPack(pack.text, target))
+      .change(async () => {
+        const library = await importPack(pack.text, target);
+        // The new one is the last that was created.
+        const newest = Math.max(...library.profiles.map(({ id }) => id));
+        profile = target.kind === "existing" ? target.profile : newest;
+        return library;
+      })
       .then((done) => {
-        if (done) close();
+        if (!done) return;
+        close();
+        if (inNetwork.length > 0 && profile !== undefined) hub.completeFromNetwork(profile);
       });
   };
   const comparison = existing?.comparison;
@@ -47,7 +60,10 @@ export function PackImport({ pack, profiles }: { pack: Pack; profiles: Profile[]
                   </p>
                   {/* Nobody has accepted that address yet, so it is only shown. */}
                   {mod.origin && (
-                    <OriginLine origin={mod.origin} opens={mod.origin.provider !== "catalog"} />
+                    <OriginLine
+                      origin={mod.origin}
+                      opens={!["catalog", "gumminet"].includes(mod.origin.provider)}
+                    />
                   )}
                 </div>
                 <span className={mod.available ? "badge good" : "badge warn"}>
@@ -58,7 +74,10 @@ export function PackImport({ pack, profiles }: { pack: Pack; profiles: Profile[]
           ))}
         </ul>
       )}
-      {pack.mods.some((mod) => !mod.available) && <p>{t.packMissingNote}</p>}
+      {inNetwork.length > 0 && (
+        <p>{t.packFromNetwork(inNetwork.length, totalSize(inNetwork, language))}</p>
+      )}
+      {others.length > 0 && <p>{t.packMissingNote}</p>}
       {existing && (
         <>
           <h3>{t.packExisting(existing.name)}</h3>

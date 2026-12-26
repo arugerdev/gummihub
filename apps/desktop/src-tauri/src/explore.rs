@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use gummi_core::{ModId, Origin, Provider};
+use gummi_library::Library;
 use gummi_providers::{
     Downloads, Entry, File, Link, Listing, ProviderError, QueueError, Release, Services, Web,
     WebError, web_reason,
@@ -16,6 +17,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::SettingsFile;
 use crate::commands::load_settings;
+use crate::community::Visit;
 use crate::mods::{
     Failure, ImportReport, OriginView, Outcome, import, in_background, open_library, pick,
 };
@@ -66,6 +68,19 @@ impl Network {
     }
 
     fn sources(&self) -> Outcome<Vec<Known>> {
+        let mut known = self.known()?;
+        known.retain(|known| known.provider != Provider::Network);
+        Ok(known)
+    }
+
+    /// What the network had the last time that it was asked. It is not one of the sources that
+    /// the person follows.
+    fn network(&self, address: &str) -> Outcome<Option<Known>> {
+        let mut known = self.known()?.into_iter();
+        Ok(known.find(|k| k.provider == Provider::Network && k.source.project == address))
+    }
+
+    fn known(&self) -> Outcome<Vec<Known>> {
         let sources = self.downloads()?.with_store(|store| store.sources())?;
         Ok(sources.into_iter().filter_map(Known::read).collect())
     }
@@ -140,6 +155,17 @@ pub struct ExploreView {
     sources: Vec<SourceView>,
     entries: Vec<EntryView>,
     updates: Vec<UpdateView>,
+    /// The mods of the network that are in the library.
+    installed: Vec<InstalledView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InstalledView {
+    code: String,
+    mod_id: i64,
+    /// The highest of the versions that are here.
+    number: i64,
 }
 
 #[derive(Serialize)]
@@ -202,6 +228,8 @@ struct UpdateView {
     provider: &'static str,
     project: String,
     tag: String,
+    /// How its author calls that version.
+    label: String,
     /// The one that takes the place of the current one, if there is no doubt.
     file: Option<String>,
     files: Vec<String>,
@@ -227,8 +255,7 @@ impl Owned {
     }
 }
 
-fn owned(settings_file: &std::path::Path) -> Outcome<Vec<Owned>> {
-    let library = open_library(settings_file)?;
+fn owned(library: &Library) -> Outcome<Vec<Owned>> {
     let origins = library.catalog.origins()?;
     let active = library.profile(library.catalog.active_profile()?)?;
     let mut owned = Vec::new();
@@ -307,6 +334,40 @@ fn entry_view(source: &Known, entry: &Entry, owned: &[Owned]) -> EntryView {
     }
 }
 
+impl UpdateView {
+    fn new(current: &Owned, entry: &Entry, release: &Release) -> Self {
+        Self {
+            mod_id: current.mod_id.0,
+            provider: current.origin.provider().name(),
+            project: entry.project.clone(),
+            tag: release.tag.clone(),
+            label: release.label.as_ref().unwrap_or(&release.tag).clone(),
+            file: None,
+            files: release.files.iter().map(|f| f.name.clone()).collect(),
+        }
+    }
+}
+
+fn installed(owned: &[Owned]) -> Vec<InstalledView> {
+    let mut installed: Vec<InstalledView> = Vec::new();
+    for known in owned {
+        let (Provider::Network, Some((tag, _))) = (known.origin.provider(), known.file()) else {
+            continue;
+        };
+        let Ok(number) = tag.parse() else { continue };
+        let code = known.origin.project();
+        match installed.iter_mut().find(|other| other.code == code) {
+            Some(other) => other.number = other.number.max(number),
+            None => installed.push(InstalledView {
+                code: code.to_owned(),
+                mod_id: known.mod_id.0,
+                number,
+            }),
+        }
+    }
+    installed
+}
+
 fn updates(sources: &[Known], owned: &[Owned]) -> Vec<UpdateView> {
     let mut updates = Vec::new();
     for current in owned.iter().filter(|known| known.current) {
@@ -338,17 +399,24 @@ fn updates(sources: &[Known], owned: &[Owned]) -> Vec<UpdateView> {
                     .is_some_and(|(_, f)| release.successor(f).is_some())
             })
         };
+        if provider == Provider::Network {
+            // The one that was here may have been withdrawn, and an earlier one is not new.
+            let newest = tags.iter().filter_map(|tag| tag.parse::<i64>().ok()).max();
+            let release = entry.releases.first();
+            let release = release.filter(|r| r.tag.parse().ok() > newest && !r.files.is_empty());
+            updates.extend(release.map(|release| UpdateView {
+                file: release.files.first().map(|file| file.name.clone()),
+                ..UpdateView::new(current, entry, release)
+            }));
+            continue;
+        }
         let newer: Vec<_> = entry.newer(&tags).collect();
         let follows = newer.iter().find(|r| r.successor(file).is_some());
         let doubtful = || newer.iter().find(|release| !is_of_others(release));
         if let Some(release) = follows.or_else(doubtful) {
             updates.push(UpdateView {
-                mod_id: current.mod_id.0,
-                provider: provider.name(),
-                project: entry.project.clone(),
-                tag: release.tag.clone(),
                 file: release.successor(file).map(|file| file.name.clone()),
-                files: release.files.iter().map(|f| f.name.clone()).collect(),
+                ..UpdateView::new(current, entry, release)
             });
         }
     }
@@ -358,11 +426,22 @@ fn updates(sources: &[Known], owned: &[Owned]) -> Vec<UpdateView> {
 fn view(network: &Network, settings_file: &std::path::Path) -> Outcome<ExploreView> {
     let sources = network.sources()?;
     // The sources can be looked at even if the library is not available.
-    let owned = owned(settings_file).unwrap_or_default();
+    let owned = open_library(settings_file).and_then(|library| owned(&library));
+    let owned = owned.unwrap_or_default();
+    let server = Visit::current(settings_file)?;
+    let from_network = match server {
+        Some(visit) => network.network(visit.server.address())?,
+        None => None,
+    };
+    let from_network = updates(from_network.as_slice(), &owned);
     let settings = load_settings(settings_file).ok();
     Ok(ExploreView {
         build: settings.as_ref().and_then(installed_build),
-        updates: updates(&sources, &owned),
+        updates: updates(&sources, &owned)
+            .into_iter()
+            .chain(from_network)
+            .collect(),
+        installed: installed(&owned),
         entries: sources
             .iter()
             .flat_map(|source| {
@@ -524,6 +603,22 @@ pub async fn refresh_sources(
                 }
             }
         }
+        if let Some(visit) = Visit::current(&path)? {
+            match visit.server.releases() {
+                Ok(entries) => {
+                    let listing = Listing {
+                        name: visit.name.clone(),
+                        entries,
+                    };
+                    let address = visit.server.address();
+                    save(&network, Provider::Network, address, &listing, None)?;
+                }
+                Err(error) => failures.push(FailedSource {
+                    name: visit.name,
+                    failure: error.into(),
+                }),
+            }
+        }
         Ok(RefreshReport {
             failures,
             explore: view(&network, &path)?,
@@ -643,4 +738,52 @@ pub fn parse_provider(name: &str) -> Outcome<Provider> {
 fn page_origin(provider: Provider, project: &str) -> Outcome<Origin> {
     Origin::new(provider, project, None, None)
         .ok_or_else(|| Failure::new("outdated", "there is no such page"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mod_of_the_network_is_only_updated_to_a_later_version_with_a_file() {
+        let owned = |tag: &str, current| {
+            let (tag, file) = (tag.to_owned(), "reloj.zip".to_owned());
+            let release = gummi_core::Release { tag, file };
+            Owned {
+                mod_id: ModId(1),
+                name: "Reloj".into(),
+                current,
+                origin: Origin::new(Provider::Network, "ABCD-2345", Some(release), None).unwrap(),
+            }
+        };
+        let offered = |number: &str, files: &str| {
+            let listing = format!(
+                r#"{{"name": "Red", "entries": [{{"project": "ABCD-2345", "name": "Reloj",
+                "author": "Ana", "summary": "", "category": null, "page": "",
+                "releases": [{{"tag": "{number}", "label": "1.2", "date": null,
+                "preview": false, "tested_on": [], "files": [{files}]}}]}}]}}"#
+            );
+            let source = Source {
+                id: SourceId(1),
+                provider: "gumminet".into(),
+                project: "https://example.com".into(),
+                listing,
+                checked_at: 0,
+                etag: None,
+            };
+            Known::read(source).unwrap()
+        };
+        let file = r#"{"name": "otro.zip", "address": "https://example.com/v1/files/7",
+            "size": 5, "sha256": null, "downloads": null}"#;
+        // The tenth is later than the ninth, and they went back to the second.
+        let mine = [owned("9", false), owned("2", true)];
+        let found = |number, files| updates(&[offered(number, files)], &mine);
+        let update = &found("10", file)[0];
+        assert_eq!((&*update.tag, &*update.label), ("10", "1.2"));
+        assert_eq!(update.file.as_deref(), Some("otro.zip"));
+        assert!(found("9", file).is_empty());
+        assert!(found("8", file).is_empty());
+        assert!(found("10", "").is_empty());
+        assert_eq!(installed(&mine)[0].number, 9);
+    }
 }

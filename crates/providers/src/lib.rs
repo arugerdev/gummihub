@@ -79,7 +79,10 @@ impl Services {
                 let address = WebAddress::parse(project).ok_or(ProviderError::UnknownLink)?;
                 catalog::fetch(web, &address, self.game, known.map(|(_, etag)| etag))
             }
-            Provider::NexusMods | Provider::GameBanana => Err(ProviderError::UnknownLink),
+            // The network is asked through `Community`.
+            Provider::Network | Provider::NexusMods | Provider::GameBanana => {
+                Err(ProviderError::UnknownLink)
+            }
         }
     }
 
@@ -107,7 +110,9 @@ impl Services {
                     .find(|file| file.name == release.file)
                     .ok_or(ProviderError::Gone)
             }
-            Provider::NexusMods | Provider::GameBanana => Err(ProviderError::Gone),
+            Provider::Network | Provider::NexusMods | Provider::GameBanana => {
+                Err(ProviderError::Gone)
+            }
         }
     }
 }

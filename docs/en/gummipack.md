@@ -25,7 +25,7 @@ It is JSON in UTF-8, 1 MiB at most.
 | `mods[].sha256`   | SHA-256 hash of the file. It is what decides whether it is the same one.                                    |
 | `mods[].source`   | Optional. Where it came from: `provider`, `project`, `release`, `file` and `page`. The schema describes it. |
 
-The source is only shared if it is public: never an address with parameters, which could carry a key. When reading it, one that is unknown or not valid is ignored, and the mod is treated as if it had none. GummiHub always works out the GitHub, Nexus Mods and GameBanana page from the project, so nobody can put a different one in their name.
+The source is only shared if it is public: never an address with parameters, which could carry a key. When reading it, one that is unknown or not valid is ignored, and the mod is treated as if it had none. If the profile comes from a code, the server points out the mods that the network has, comparing the hashes. GummiHub always works out the GitHub, Nexus Mods and GameBanana page from the project, so nobody can put a different one in their name.
 
 It does not include paths, personal data, saves or mods that are off. The names of the profile, the mods and the files are shared as they are.
 
@@ -36,7 +36,7 @@ The hash proves that a file is the same one, not who made it or that it is safe.
 1. Anything that does not follow the format, is for another game or uses a newer schema is rejected.
 2. The files already in the library are read in full. An altered one counts as missing and is set aside with the name `.damaged` until there is a good copy.
 3. It shows what is missing and, if the profile already exists, what would change. No profile is modified until you confirm.
-4. The profile can be created even if files are missing. They can be [downloaded](downloads.md), if it is known from where, or chosen by hand. Only the exact ones are accepted. While any is missing, you cannot play with it.
+4. The profile can be created even if files are missing. Those in the [network](gumminet.md#mods) are downloaded by themselves. The others can be [downloaded](downloads.md), if it is known from where, or chosen by hand. Only the exact ones are accepted. While any is missing, you cannot play with it.
 
 If two files in the pack are versions of the same mod in the destination library, it is rejected and explained, because a profile can only use one version of each mod.
 

@@ -74,11 +74,11 @@
             "required": ["provider", "project"],
             "properties": {
               "provider": {
-                "description": "github, catalog, nexusmods o gamebanana.",
+                "description": "gumminet, github, catalog, nexusmods o gamebanana. El servidor de la red pone gumminet en los que tiene, diga lo que diga quien compartió el perfil.",
                 "type": "string"
               },
               "project": {
-                "description": "«propietario/repositorio», «dirección del catálogo#id», «kingdomhearts3/mods/número» o «mods/número».",
+                "description": "«ABCD-2345» en la red, «propietario/repositorio», «dirección del catálogo#id», «kingdomhearts3/mods/número» o «mods/número».",
                 "type": "string"
               },
               "release": {

@@ -6,6 +6,7 @@ import {
   addDownload,
   asFailure,
   chooseGameFolder,
+  completeProfile,
   gameSession,
   loadLibrary,
   loadOverview,
@@ -110,6 +111,8 @@ export interface Hub {
   cloud: CloudState;
   /** Brings a complete download into the library. */
   addReady: (id: number, profile: number) => void;
+  /** Downloads what a profile lacks and the network has, and shows how it goes. */
+  completeFromNetwork: (profile: number) => void;
   /** Oldest first. */
   added: Added[];
   /** Like `change`, for what may read many files. */
@@ -459,6 +462,17 @@ export function useHubState(): Hub {
     go("profile", tab);
   };
 
+  const completeFromNetwork = async (profile: number) => {
+    let failures: ImportReport["failures"] = [];
+    const done = await network.queue(async () => {
+      const result = await completeProfile(profile);
+      failures = result.failures;
+      return result.downloads;
+    });
+    if (failures.length > 0) setImportReport({ imported: [], failures });
+    if (done) go("downloads");
+  };
+
   // Each one is only tried once by itself. If it is refused, the user decides.
   const tried = useRef(new Set<number>());
   const active = library.content?.activeProfile;
@@ -487,7 +501,11 @@ export function useHubState(): Hub {
 
   // Only if the user asked for it in the settings.
   const askedAtStart = useRef(false);
-  const mayAsk = overview !== null && (network.explore?.sources.length ?? 0) > 0;
+  const mayAsk =
+    overview !== null &&
+    network.explore !== null &&
+    community.server !== undefined &&
+    (community.server !== null || network.explore.sources.length > 0);
   useEffect(() => {
     if (!mayAsk || askedAtStart.current) return;
     askedAtStart.current = true;
@@ -603,6 +621,7 @@ export function useHubState(): Hub {
     addReady: (id, profile) => {
       if (!occupied) addReady(id, profile);
     },
+    completeFromNetwork: (profile) => void completeFromNetwork(profile),
     changeSaves: (request) => {
       if (!occupied) void changeSaves(request);
     },

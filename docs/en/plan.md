@@ -289,6 +289,29 @@ Not checked: large files on the real storage, a mod that the antivirus detects, 
 
 **Known fault, from before this phase.** After choosing a file or a folder, the GummiHub process sometimes does not end when the window is closed. It also happens when importing mods. The cause has yet to be found.
 
-## Phases 12 to 14
+## Phase 12 · Explore and install
+
+- [x] Explore opens with the mods of the network, to search them and install them with one click along with what they need.
+- [x] "Check for news" and updating, without telling the server what each person has.
+- [x] A code brings a profile and downloads by itself all that is in the network.
+- [x] Reviewed mods can be kept in a separate storage, with its own space limit.
+- [ ] Choosing and setting up that storage. The owner decides.
+- [ ] Putting it on the internet server. It needs the owner's approval.
+
+Evidence from 2026-12-26, on one computer, with PostgreSQL 17, two test storages that check signatures as S3 does, a simulated game and made-up mods. Two real applications at once:
+
+| Criterion        | Evidence                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Installing       | One click brings the mod and the other one that it needs, and warns about what is not in the network. It works without an account.               |
+| Code             | A mod with code comes in turned off and asks for permission, even if it has been reviewed.                                                       |
+| Updating         | "Check for news" finds the new version. When updating, the previous one is kept.                                                                 |
+| Profile by code  | In the second application, three mods are downloaded and turned on with nothing else to do. The one withdrawn from the network shows as missing. |
+| Separate storage | A 73 MB mod reaches the storage for mods in two parts. What is in quarantine stays in the other one.                                             |
+| Storage off      | Explore works and the download retries. When the storage is back, it goes on.                                                                    |
+| Tampered file    | One changed inside the storage is rejected and does not enter the library.                                                                       |
+
+Not checked: a storage on a server of one's own, a Cloudflare tunnel, and many downloads at once.
+
+## Phases 13 and 14
 
 Not started. Multiplayer stays out until the full version is accepted.

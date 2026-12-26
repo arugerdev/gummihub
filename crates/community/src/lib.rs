@@ -284,6 +284,14 @@ pub enum Call {
     },
     /// What was withdrawn for being harmful. All of it, so that nobody says what they have.
     Recalls,
+    /// What it takes to install a mod: the last version, or the one with that number.
+    Release {
+        code: String,
+        #[serde(default)]
+        number: Option<i64>,
+    },
+    /// The last one of each mod that anyone can find, for the same reason as `Recalls`.
+    Releases,
     Report {
         subject: Subject,
         reason: Reason,
@@ -434,6 +442,8 @@ pub enum Reply {
     Reports(Vec<ReportLine>),
     Record(Vec<RecordLine>),
     Recalls(Vec<Recall>),
+    Release(Box<Release>),
+    Releases(Vec<Release>),
     Cloud(Vec<CloudLine>),
     Export(serde_json::Value),
 }
@@ -533,6 +543,30 @@ pub struct Item {
     pub ratings: u32,
     pub users: u32,
     pub favourites: u32,
+    /// Of its last version, as the network counts them.
+    pub number: i64,
+    /// How the author of a mod calls that version.
+    pub label: Option<String>,
+    /// Of the file of a mod. Without it, it is only a link.
+    pub size: Option<u64>,
+}
+
+/// A version of a mod that anyone can have.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Release {
+    pub code: String,
+    pub number: i64,
+    /// Its file is at `GET /v1/files/{version}`.
+    pub version: i64,
+    pub label: String,
+    pub title: String,
+    pub author: String,
+    pub at: i64,
+    pub file: Option<ModFile>,
+    /// How many mods there are in the file.
+    pub mods: u32,
+    pub needs: Vec<Need>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -562,6 +596,8 @@ pub struct PackMod {
     pub page: Option<String>,
     /// GummiHub can download that exact file.
     pub downloadable: bool,
+    /// Of the mod of the network where it is.
+    pub code: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

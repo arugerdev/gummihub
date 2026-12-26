@@ -1,4 +1,4 @@
-import { ChevronRight, GitCompare, History, Package, Play } from "lucide-react";
+import { ChevronRight, Download, GitCompare, History, Package, Play } from "lucide-react";
 import { useState } from "react";
 import { canPlay, useHub } from "../hub";
 import { useText } from "../i18n";
@@ -14,11 +14,11 @@ import { Cover } from "../ui/Cover";
 import { Tabs } from "../ui/Tabs";
 import { LoadedDifferences } from "./Differences";
 import { ModsTable } from "./ModsTable";
-import { OriginLine } from "./Origin";
+import { OriginLine, isInNetwork } from "./Origin";
 import { ProblemList } from "./Problems";
 import { ProfileMenu } from "./ProfileMenu";
 import { RestorePoints } from "./RestorePoints";
-import { dayAndTime, fileSize } from "./format";
+import { dayAndTime, fileSize, totalSize } from "./format";
 import { playRequest } from "./playRequest";
 
 /** The profile in use, with its mods and what it was like before. */
@@ -113,6 +113,9 @@ function MissingFiles({ profile }: { profile: Profile }) {
   const { t, language } = useText();
   const hub = useHub();
   const { network, busy } = hub;
+  const inNetwork = hub.community.server
+    ? profile.missing.filter((mod) => isInNetwork(mod.origin))
+    : [];
   const locate = (folder: boolean) => () => {
     void hub.readFiles(async () => {
       const result = await locateMods(profile.id, t.locateTitle, folder);
@@ -155,8 +158,24 @@ function MissingFiles({ profile }: { profile: Profile }) {
           </li>
         ))}
       </ul>
-      <p>{t.missingBody}</p>
-      {profile.missing.some((mod) => mod.origin) && <p className="aside">{t.missingOriginNote}</p>}
+      {inNetwork.length > 0 && (
+        <div className="actions">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              hub.completeFromNetwork(profile.id);
+            }}
+          >
+            <Download aria-hidden="true" />
+            {t.downloadFromNetwork(inNetwork.length, totalSize(inNetwork, language))}
+          </button>
+        </div>
+      )}
+      {inNetwork.length < profile.missing.length && <p>{t.missingBody}</p>}
+      {profile.missing.some((mod) => mod.origin && !isInNetwork(mod.origin)) && (
+        <p className="aside">{t.missingOriginNote}</p>
+      )}
       <div className="actions">
         <button type="button" aria-disabled={busy} onClick={locate(false)}>
           {t.locate}

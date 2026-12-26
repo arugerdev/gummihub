@@ -126,6 +126,8 @@ fn main() -> tauri::Result<()> {
             downloads::load_downloads,
             downloads::download_file,
             downloads::download_missing,
+            downloads::install_mod,
+            downloads::complete_profile,
             downloads::pause_download,
             downloads::resume_download,
             downloads::remove_download,

@@ -9,6 +9,7 @@ GummiHub busca y descarga mods con `crates/providers`. Solo se conecta cuando la
 | Origen                              | Qué hace GummiHub                                                                                          |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Un archivo o una carpeta del equipo | Los importa. No necesita internet.                                                                         |
+| La [red](gumminet.md#mods)          | Muestra los mods revisados y los instala con un clic, con lo que necesiten. Hay que estar en la comunidad. |
 | GitHub                              | Busca proyectos, muestra sus publicaciones y descarga los ZIP y PAK. Usa la API pública, sin cuenta.       |
 | Un [catálogo](catalogo.md)          | Muestra y descarga lo que publica alguien en un archivo JSON.                                              |
 | Nexus Mods y GameBanana             | Abre la página en el navegador. La persona descarga el archivo y lo importa, y queda anotado de qué página |
@@ -58,7 +59,16 @@ Un SHA-256 correcto dice que es el archivo publicado. No dice quién lo hizo ni 
 
 Si no está claro qué archivo sustituye al instalado, se pregunta. Cuando una descarga trae varios mods, cada uno actualiza al que se llama igual, y los que estaban desactivados siguen así.
 
+### Los mods de la red
+
+- Se piden por su código. El servidor responde con la versión aprobada, su tamaño y su huella. Si se ha retirado, no se instala.
+- Lo que un mod necesita se descarga antes, si está en la red y no se tiene. Lo demás se dice, para buscarlo a mano.
+- «Buscar novedades» pide la lista entera de versiones y compara en el equipo: el servidor no sabe qué mods tiene cada persona. Los que solo se encuentran con su código se actualizan desde su ficha.
+- Al volver a una versión anterior, no se ofrece otra vez la que se dejó.
+
 ### Perfiles compartidos
+
+Al crear un perfil a partir de un código se descarga solo todo lo que esté en la red, y se dice antes cuánto ocupa. Quedan por conseguir los que no estén.
 
 A un perfil incompleto se le puede descargar lo que falta, si quien lo compartió indicó de dónde. Solo sirve el archivo exacto: con otra versión no se completa. El origen lo escribe quien comparte, así que se muestra para que la persona decida.
 
@@ -67,7 +77,7 @@ Lo descargado entra solo en el perfil que estaba en uso al pedirlo. Si después 
 ## Seguridad
 
 - Solo `https`, con los certificados de Windows y su proxy.
-- No se aceptan direcciones con usuario o contraseña, ni las que llevan al propio equipo o a la red local, tampoco tras una redirección.
+- No se aceptan direcciones con usuario o contraseña, ni las que llevan al propio equipo o a la red local, tampoco tras una redirección. La excepción es un servidor de la comunidad en el propio equipo, para probar.
 - El nombre de un archivo descargado no decide dónde se guarda.
 - Las respuestas tienen un tamaño máximo. Una página web en lugar del archivo se rechaza.
 - La interfaz no envía direcciones a Windows: pide abrir la página de un origen conocido.

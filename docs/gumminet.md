@@ -54,7 +54,7 @@ Suspender una cuenta cierra sus sesiones y oculta lo suyo. Se puede deshacer.
 
 ## Mods
 
-De momento se envían, se revisan y se consulta su ficha. Instalarlos desde aquí llega con la fase 12.
+Se envían, se revisan y se instalan desde Explorar, también sin cuenta. [Qué pasa con cada descarga](descargas.md#los-mods-de-la-red).
 
 **La ficha** dice nombre, versión, descripción, autoría, permiso, página, qué necesita y hasta 4 imágenes. El permiso es uno de estos:
 
@@ -145,11 +145,12 @@ El registro puede nombrar a una cuenta borrada hasta que caduca.
 
 Se cuentan en la base de datos, con una huella de la dirección o la cuenta que se borra en un día o dos. Así valen aunque haya varias copias del servidor a la vez. La excepción son las peticiones por minuto, que cada copia cuenta en memoria.
 
-Las imágenes y los mods ocupan como mucho 4 GB, y los mods, tres cuartas partes de ello. Al llegar, el servidor no acepta más, para no salir de lo gratuito.
+Las imágenes y los mods ocupan como mucho 4 GB, y los mods, tres cuartas partes de ello. Al llegar, el servidor no acepta más, para no salir de lo gratuito. `GUMMINET_ROOM_GIB` cambia esa cifra. Con un almacén aparte, los mods revisados cuentan solo para el suyo.
 
 ## Dónde están los datos
 
 - **PostgreSQL**: todo menos los archivos.
+- **Almacén aparte para los mods**, opcional: solo los ya revisados. Se explica en [Poner en marcha la red](despliegue-red.md#7-almacén-de-los-mods).
 - **Almacén de archivos**: imágenes, mods y copias diarias. Puede ser una carpeta o un servicio compatible con S3. La red usa el de Neon. Es privado: el servidor comprueba el permiso y da una dirección que caduca en 5 minutos.
 
 Hay dos formas de ejecutarlo, con el mismo código: `gumminet serve`, un programa normal, y `apps/vercel`, para Vercel.
@@ -225,9 +226,9 @@ JSON sobre HTTP, con las estructuras de `crates/community`, que comparten el ser
 | -------------------------- | ---------------------------------------------------------------------------------------- |
 | `GET /v1`                  | Saber que es una comunidad y cómo se llama                                               |
 | `POST /v1/account`         | Crear cuenta, entrar, recuperar, cambiar contraseña, borrar y salir                      |
-| `POST /v1/call`            | Todo lo demás: buscar, participar y moderar                                              |
+| `POST /v1/call`            | Todo lo demás: buscar, versiones, participar y moderar                                   |
 | `POST /v1/publish`         | Enviar una versión a revisión. Responde con su código y, si lleva archivo, dónde subirlo |
-| `GET /v1/packs/{code}`     | El GummiPack aprobado                                                                    |
+| `GET /v1/packs/{code}`     | El GummiPack aprobado, con los mods que tiene la red                                     |
 | `GET /v1/images/{id}`      | Una imagen, o la dirección temporal donde está                                           |
 | `PUT /v1/files/{version}`  | Subir el archivo de un mod, si el servidor guarda en una carpeta                         |
 | `POST /v1/files/{version}` | Comprobar lo subido y enviarlo a revisión                                                |

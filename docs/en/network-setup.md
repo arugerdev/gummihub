@@ -89,6 +89,32 @@ npx vercel env run -e production -- cargo run -p gumminet -- role <user> admin
 
 That account cannot moderate until it turns on [two-step verification](gumminet.md#two-step-verification) in My account. The same goes for those that already had a role before phase 11.
 
+## 7. Storage for the mods
+
+**Not done.** It is optional: without it, mods go with the rest. With it, only those already reviewed are there. Any S3-compatible storage works if it accepts the name of the bucket in the path (`https://server/bucket/file`). In Vercel, add:
+
+| Name                     | Value                                   |
+| ------------------------ | --------------------------------------- |
+| `GUMMINET_MODS_ENDPOINT` | Address, with `https`                   |
+| `GUMMINET_MODS_REGION`   | The one that the storage says           |
+| `GUMMINET_MODS_BUCKET`   | Name of the bucket, private             |
+| `GUMMINET_MODS_KEY_ID`   | Identifier of the key                   |
+| `GUMMINET_MODS_SECRET`   | Key, as secret                          |
+| `GUMMINET_MODS_ROOM_GIB` | How much the mods can take up. Required |
+
+If there are approved mods already, the `mods` folder has to be copied there first, with the same names.
+
+**On a server at home:**
+
+1. Create a container or a virtual machine only for this, separate from the rest of the home network.
+2. Install [Garage](https://garagehq.deuxfleurs.fr/documentation/quick-start/) and create in it a private bucket and a key that only works for that bucket.
+3. Install `cloudflared` and create a [tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) with a new address, for example `mods.example.dev`, that leads **only** to Garage's S3 port. Do not publish its administration port or the server's panel.
+4. Do not put Cloudflare Access or another sign-in page in front: GummiHub could not get in. What protects it is that each download needs a signed address, which expires in 5 minutes.
+5. In Cloudflare, turn off the cache for that address.
+6. Keep backups of that disk. `gumminet backup` also takes the mods.
+
+Before opening it, a mod of more than 100 MB has to be tried, and how long it takes from outside the home measured.
+
 ## If it gets too small
 
 The same server works as a normal program on a VPS with `gumminet serve`, with the same database and the same files, or moving them with a backup.

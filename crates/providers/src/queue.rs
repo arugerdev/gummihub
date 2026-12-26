@@ -8,11 +8,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 
-use gummi_core::RelativePath;
+use gummi_core::{Provider, RelativePath};
 use gummi_storage::{Download, DownloadId, DownloadState, DownloadStore, Request, StorageError};
 
 use crate::transfer::{Control, Expected, TransferError, UNSURE_BYTES, transfer};
-use crate::web::{Web, WebError};
+use crate::web::{Reach, Web, WebError};
 
 const AT_ONCE: usize = 2;
 const PART: &str = "part";
@@ -371,8 +371,14 @@ impl Shared {
             size: download.request.size,
             sha256: download.request.sha256,
         };
+        // The network can be in this computer, for whoever develops or tries it. The person has
+        // chosen that server, but not where the other sources lead.
+        let request = &download.request;
+        let is_network = request.origin.provider() == Provider::Network;
+        let own = is_network && !request.address.is_secure();
+        let near = own.then(|| Web::new(Reach::ThisComputer));
         transfer(
-            &self.web,
+            near.as_ref().unwrap_or(&self.web),
             &download.request.address,
             &part,
             download.validator.clone(),

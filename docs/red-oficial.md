@@ -2,7 +2,7 @@
 
 # La red oficial
 
-**Estado: aceptada el 2026-12-26. Fase 10 funcionando en internet, cerrada al público**, con unas [comprobaciones pendientes](despliegue-red.md#6-qué-se-ha-comprobado). La fase 11 está hecha en el código y [cómo funciona](gumminet.md#mods) está descrito, pero falta ponerla en ese servidor. El resto, sin implementar. Datos consultados el 2026-12-26. Los precios y límites cambian: hay que volver a mirarlos antes de abrir cuentas.
+**Estado: aceptada el 2026-12-26. Fase 10 funcionando en internet, cerrada al público**, con unas [comprobaciones pendientes](despliegue-red.md#6-qué-se-ha-comprobado). La fase 11 está hecha en el código y [cómo funciona](gumminet.md#mods) está descrito, y también la 12. Falta ponerlas en ese servidor. El resto, sin implementar. Datos consultados el 2026-12-26. Los precios y límites cambian: hay que volver a mirarlos antes de abrir cuentas.
 
 ## Qué cambia
 
@@ -23,7 +23,7 @@ Se aprovechan las cuentas, los papeles, la revisión, las denuncias, los código
 | Servidor y web | Vercel      | 100 GB de tráfico, 1 millón de peticiones, 4 h de cálculo | Puede pararse hasta 30 días                                                   |
 | Base de datos  | Neon        | 1 GB, 100 horas de cálculo, 5 GB de tráfico               | Sin espacio no guarda; sin horas o tráfico, se detiene hasta el mes siguiente |
 | Imágenes       | Neon        | 5 GB guardados. Las descargas salen de los mismos 5 GB    | Se detiene también la base de datos hasta el mes siguiente                    |
-| Mods           | Por decidir | Cloudflare R2: 10 GB y **descargas sin coste**            | Se cobra lo que pase                                                          |
+| Mods           | Por decidir | [Las opciones](#dónde-guardar-los-mods)                   | Depende de cuál                                                               |
 
 - **Neon y no Supabase.** El plan gratuito de Supabase se detiene tras una semana sin uso, no incluye copias y limita cada archivo a 50 MB, con 1 GB en total y 5 GB de descargas. Un mod de 50 MB agotaría esas descargas con unas 100 personas.
 - **Los archivos no pasan por Vercel**, que admite 4,5 MB por petición. El servidor da un permiso que caduca y GummiHub sube o descarga directamente. El almacén es privado.
@@ -34,6 +34,19 @@ Se aprovechan las cuentas, los papeles, la revisión, las denuncias, los código
 - **Mudarse a un VPS.** El servidor sigue siendo un programa normal con PostgreSQL y un almacén compatible con S3, así que se puede llevar entero.
 
 Gratis no garantiza «siempre activa». Si la red cae, los perfiles y mods ya descargados siguen funcionando.
+
+### Dónde guardar los mods
+
+El servidor admite un almacén aparte para ellos ([decisión 065](decisiones.md)).
+
+| Opción                         | Gratis                        | A tener en cuenta                                                                                      |
+| ------------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Servidor en casa, con un túnel | Lo que quepa en el disco      | Si se apaga, no hay descargas. Usa la subida de casa. Cloudflare puede limitar el reparto              |
+| Tigris                         | 5 GB y descargas sin coste    | Sin tarjeta al empezar. No dice qué pasa al llegar al límite. Falta confirmar que admita esta conexión |
+| Cloudflare R2                  | 10 GB y descargas sin coste   | Puede pedir tarjeta. Se cobra lo que pase                                                              |
+| Neon, como ahora               | 5 GB al mes, con las imágenes | Solo para pruebas: unas 100 descargas de un mod de 50 MB                                               |
+
+Se puede empezar con una y cambiar después.
 
 ## Cómo entra un mod
 
@@ -94,6 +107,6 @@ Que un mod sea seguro no basta para copiarlo. Nexus prohíbe volver a repartir a
 
 ## Fuentes
 
-- Alojamiento: [Vercel](https://vercel.com/docs/plans/hobby), [límites de Vercel](https://vercel.com/docs/functions/limitations), [Rust en Vercel](https://vercel.com/docs/functions/runtimes/rust), [Neon](https://neon.com/pricing), [Supabase](https://supabase.com/pricing), [R2](https://developers.cloudflare.com/r2/pricing/), [permisos temporales de R2](https://developers.cloudflare.com/r2/api/s3/presigned-urls/).
+- Alojamiento: [Vercel](https://vercel.com/docs/plans/hobby), [límites de Vercel](https://vercel.com/docs/functions/limitations), [Rust en Vercel](https://vercel.com/docs/functions/runtimes/rust), [Neon](https://neon.com/pricing), [Supabase](https://supabase.com/pricing), [R2](https://developers.cloudflare.com/r2/pricing/), [permisos temporales de R2](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), [Tigris](https://www.tigrisdata.com/pricing/).
 - CurseForge: [moderación](https://docs.curseforge.com/docs/capabilities/moderation/overview), [incidente de 2023](https://blog.curseforge.com/safeguarding-our-community-curseforge-fighting-malware-incident-report/).
 - Nexus Mods: [condiciones](https://help.nexusmods.com/article/18-terms-of-service), [envío de archivos](https://help.nexusmods.com/article/28-file-submission-guidelines), [uso de la API](https://help.nexusmods.com/article/114-api-acceptable-use-policy).

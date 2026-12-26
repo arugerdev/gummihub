@@ -6,6 +6,7 @@ import { useText } from "../../i18n";
 import { Dialog } from "../../ui/Dialog";
 import { useAnswer } from "../../useCommunity";
 import { dayAndTime } from "../format";
+import { InstallItem } from "./InstallItem";
 import { SheetView } from "./SheetView";
 import { Explain, ModList, Pending, PersonLink, Picture, Rating, Written, useSend } from "./parts";
 
@@ -65,6 +66,7 @@ function Content({ found, onClose }: { found: Publication; onClose: () => void }
             {t.net.bringIn}
           </button>
         )}
+        {item.size !== null && <InstallItem item={item} />}
         <button
           type="button"
           onClick={() => {
@@ -102,9 +104,7 @@ function Content({ found, onClose }: { found: Publication; onClose: () => void }
         <>
           <SheetView sheet={found.sheet} />
           <p className="aside">
-            {found.sheet.permission === "linkOnly"
-              ? t.net.linkNote
-              : `${t.net.noInstallYet} ${t.net.modsNote}`}
+            {found.sheet.permission === "linkOnly" ? t.net.linkNote : t.net.modsNote}
           </p>
         </>
       )}

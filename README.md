@@ -70,7 +70,7 @@ The [plan](docs/en/plan.md) details what has been checked, how, and with what re
 - [x] Community and cloud, with their server
 - [x] Server of the official network, running and closed
 - [x] Mods on the network: submission, quarantine and review before publication
-- [ ] **Explore and install with one click**: updates and complete profiles from a code
+- [x] **Explore and install with one click**: updates and complete profiles from a code
 - [ ] **A single network, already set up**, with no addresses to type, and a website to download GummiHub
 - [ ] **Public beta** and version 1.0
 

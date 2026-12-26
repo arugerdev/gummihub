@@ -1,4 +1,13 @@
-import { Compass, Download, ExternalLink, Link, RefreshCw, Rss, Search } from "lucide-react";
+import {
+  Compass,
+  Download,
+  ExternalLink,
+  Link,
+  Package,
+  RefreshCw,
+  Rss,
+  Search,
+} from "lucide-react";
 import { useState } from "react";
 import { useHub } from "../hub";
 import { useText } from "../i18n";
@@ -14,25 +23,28 @@ import { Cover } from "../ui/Cover";
 import { Tabs } from "../ui/Tabs";
 import { InstallButton, PageActions, isTested, mainRelease } from "./EntryDetail";
 import { projectName } from "./Origin";
+import { Browse } from "./community/Browse";
 import { shortNumber } from "./format";
 
+const TABS: Tab[] = ["network", "mods", "github", "sources"];
 const PAGE = 24;
 /** Only opened, because they do not let programs download without an agreement. */
 const SITES = ["nexusmods", "gamebanana"] as const;
 type Order = "popular" | "recent" | "name";
-type Tab = "mods" | "github" | "sources";
+type Tab = "network" | "mods" | "github" | "sources";
 
 export function Explore() {
   const { t } = useText();
-  const { network, route, go, say } = useHub();
+  const { network, community, route, go, say } = useHub();
   const { explore } = network;
+  const { server } = community;
   const sources = explore?.sources ?? [];
-  const tab: Tab = route.tab === "github" || route.tab === "sources" ? route.tab : "mods";
+  const tab = TABS.find((id) => id === route.tab) ?? "network";
   return (
     <>
       <header className="heading">
         <h1>{t.views.explore}</h1>
-        {sources.length > 0 && (
+        {(server || sources.length > 0) && (
           <button
             type="button"
             aria-disabled={network.asking}
@@ -50,7 +62,8 @@ export function Explore() {
       <Tabs<Tab>
         label={t.views.explore}
         tabs={[
-          { id: "mods", label: t.mods, icon: Compass, count: explore?.entries.length ?? 0 },
+          { id: "network", label: t.theNetwork, icon: Compass },
+          { id: "mods", label: t.fromSources, icon: Package, count: explore?.entries.length ?? 0 },
           { id: "github", label: t.searchGithub, icon: Search },
           { id: "sources", label: t.sources, icon: Rss, count: sources.length },
         ]}
@@ -59,11 +72,31 @@ export function Explore() {
           go("explore", next);
         }}
       >
+        {tab === "network" && (server ? <Browse kind="mod" /> : server === null && <NoNetwork />)}
         {tab === "mods" && <Offer />}
         {tab === "github" && <GithubSearch />}
         {tab === "sources" && <Sources />}
       </Tabs>
     </>
+  );
+}
+
+function NoNetwork() {
+  const { t } = useText();
+  const { go } = useHub();
+  return (
+    <div className="empty">
+      <p>{t.noNetwork}</p>
+      <button
+        type="button"
+        className="primary"
+        onClick={() => {
+          go("community");
+        }}
+      >
+        {t.net.connect}
+      </button>
+    </div>
   );
 }
 
