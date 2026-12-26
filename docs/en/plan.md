@@ -11,7 +11,7 @@ The criteria of the [original brief](original-brief.md) with the evidence availa
 - [x] Basic CI written, with read-only permissions and actions pinned by revision. **Not run**: it needs the remote repository.
 - [x] Contribution, security and conduct rules, and templates.
 - [x] Owner, name, licence, contacts and maintainers. Decided in phase 10B.
-- [ ] On GitHub, when publishing: protect `main` (no direct push, independent review, mandatory CI, renew approvals when the code changes), turn on private vulnerability reporting and require approval to run CI for outside contributors.
+- [x] On GitHub: `main` protected (no direct push, mandatory CI, owner approval for changes by others, renewed if the code changes), private vulnerability reporting and approval to run CI for outside contributors. While a single person maintains the project, their own changes go through CI but not an independent review: GitHub does not let people approve themselves.
 
 ## Phase 1 · Desktop and detection
 
@@ -261,7 +261,7 @@ It comes before pushing the code to GitHub, and nothing is pushed until the owne
 - [x] Documentation in Spanish and English, linked to each other.
 - [x] Review of keys, personal paths, links and dependency licences.
 - [x] Approval, first commit and push.
-- [ ] On GitHub: turn on private vulnerability reporting, which `SECURITY.md` and the code of conduct use, protect `main` and set `assets/brand/social-preview.png` as the sharing image.
+- [x] On GitHub: private vulnerability reporting, `main` protected and sharing image.
 
 ## Phases 11 to 14
 

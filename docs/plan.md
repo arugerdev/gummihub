@@ -11,7 +11,7 @@ Criterios del [encargo](encargo.md) con la evidencia disponible. «Simulado» si
 - [x] CI básica escrita, con permisos de solo lectura y acciones fijadas por revisión. **Sin ejecutar**: necesita el repositorio remoto.
 - [x] Normas de contribución, seguridad y conducta, y plantillas.
 - [x] Titular, nombre, licencia, contactos y responsables. Decididos en la fase 10B.
-- [ ] En GitHub, al publicar: proteger `main` (sin push directo, revisión independiente, CI obligatoria, renovar aprobaciones al cambiar el código), activar el reporte privado de vulnerabilidades y exigir aprobación para ejecutar la CI de personas externas.
+- [x] En GitHub: `main` protegida (sin push directo, CI obligatoria, aprobación de la persona titular para cambios de otras, que se renueva si cambia el código), avisos privados de vulnerabilidades y aprobación para ejecutar la CI de personas externas. Mientras haya una sola persona manteniendo el proyecto, sus propios cambios pasan la CI pero no una revisión independiente: GitHub no deja aprobarse a uno mismo.
 
 ## Fase 1 · Escritorio y detección
 
@@ -261,7 +261,7 @@ Va antes de subir el código a GitHub, y nada se sube hasta que la persona titul
 - [x] Documentación en español e inglés, enlazada entre sí.
 - [x] Revisión de claves, rutas personales, enlaces y licencias de las dependencias.
 - [x] Aprobación, primer commit y subida.
-- [ ] En GitHub: activar los avisos privados de vulnerabilidades, que usan `SECURITY.md` y el código de conducta, proteger `main` y poner `assets/brand/social-preview.png` como imagen para compartir.
+- [x] En GitHub: avisos privados de vulnerabilidades, `main` protegida e imagen para compartir.
 
 ## Fases 11 a 14
 
