@@ -319,6 +319,26 @@ Al pedir un perfil por su código, el servidor compara las huellas con las versi
 
 Había dos sitios para buscar mods. Los de la red pasan a ser lo primero de Explorar. GitHub y los catálogos siguen en otras pestañas hasta la fase 13.
 
+## 070 · Una sola red, encendida desde el principio (2026-12-26)
+
+La dirección va dentro de GummiHub y no se pregunta. Se puede apagar en Ajustes, y entonces no sale ninguna petición hacia ella. Está encendida sin preguntar porque es de donde vienen los mods. No hace falta cuenta, y lo único que se pide sin que la persona haga nada es la lista de mods dañinos, sin decir cuáles tiene.
+
+Si alguien tenía otra dirección guardada, se ignora junto con su sesión: esa cuenta no es de esta red.
+
+## 071 · Los orígenes ajenos dependen del papel (2026-12-26)
+
+GitHub y los catálogos se conservan porque el equipo de revisión los usa para traer mods. GummiHub recuerda si el servidor dijo que la cuenta revisa, y sin eso rechaza esas acciones, no solo las oculta. Quien modifique su copia puede saltárselo y solo se afecta a sí mismo: lo que se reparte lo decide el servidor.
+
+Los mods que ya se instalaron desde allí se quedan. Quitarlos rompería perfiles que funcionan.
+
+## 072 · La web, dentro del servidor y sin JavaScript (2026-12-26)
+
+Otro proyecto web tendría que pedir los datos al servidor, y habría que mantener y publicar dos cosas. Las páginas son pocas y solo se leen, así que las escribe el mismo servidor.
+
+Se añade `maud`, que comprueba el HTML al compilar y neutraliza todo texto de las personas. Hacerlo a mano en cada sitio es como se cuelan los ataques. Como segunda barrera, las páginas prohíben cualquier _script_.
+
+La web no da el archivo de los mods. Fuera de GummiHub nadie comprobaría su huella ni pediría permiso para el código.
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, decidir el almacén de los mods (065), normas, texto de privacidad con contacto y quién más revisa.

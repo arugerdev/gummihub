@@ -34,7 +34,8 @@ GUMMINET_MODS_ENDPOINT   Another bucket only for the mods that have been checked
                          GUMMINET_MODS_SECRET. Or a folder, in GUMMINET_MODS_FILES
 GUMMINET_MODS_ROOM_GIB   How much they can take there. Needed if they are apart
 GUMMINET_LISTEN          Address and port. 127.0.0.1:8790 by default
-GUMMINET_NAME            Name that people see. GummiNet by default
+GUMMINET_APP_VERSION     Version of GummiHub that the website offers, once its installer is
+                         published on GitHub, such as 0.1.0. Without it, there is none yet
 GUMMINET_CLIENT_HEADER   Header with the address of who asks, behind a proxy that writes it
 CRON_SECRET              What has to be said to ask for `keep` over HTTP
 ";

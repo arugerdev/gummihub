@@ -36,7 +36,7 @@ La huella demuestra que un archivo es el mismo, no quién lo hizo ni que sea seg
 1. Se rechaza lo que no cumple el formato, es de otro juego o usa un esquema más nuevo.
 2. Se leen completos los archivos que ya están en la biblioteca. Uno alterado cuenta como ausente y se aparta con el nombre `.damaged` hasta que haya una copia buena.
 3. Se muestra qué falta y, si el perfil ya existe, qué cambiaría. No se modifica ningún perfil hasta confirmarlo.
-4. El perfil se puede crear aunque falten archivos. Los que están en la [red](gumminet.md#mods) se descargan solos. Los demás se pueden [descargar](descargas.md), si se sabe de dónde, o elegir a mano. Solo se aceptan los exactos. Mientras falte alguno, no se puede jugar con él.
+4. El perfil se puede crear aunque falten archivos. Los que están en la [red](gumminet.md#mods) se descargan solos. Los demás se eligen a mano ([más detalles](descargas.md#perfiles-compartidos)). Solo se aceptan los exactos. Mientras falte alguno, no se puede jugar con él.
 
 Si dos archivos del pack son versiones del mismo mod en la biblioteca de destino, se rechaza y se explica, porque un perfil solo puede usar una versión de cada mod.
 

@@ -140,7 +140,10 @@ export interface SavesResult {
   failure?: Failure;
 }
 
-export type ImportResult = Omit<ImportReport, "library">;
+export interface ImportResult extends Omit<ImportReport, "library"> {
+  /** The person brought them, so nobody has reviewed them. */
+  own?: boolean;
+}
 
 export interface PlayResult {
   request: PlayRequest;
@@ -176,6 +179,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   minimizeOnPlay: false,
   checkOnStart: false,
   backdrop: "steam",
+  createMods: false,
 };
 
 const HubContext = createContext<Hub | null>(null);
@@ -211,8 +215,8 @@ export function useHubState(): Hub {
   const [recovering, setRecovering] = useState(false);
   const [recoveryObstacle, setRecoveryObstacle] = useState<RecoveryObstacle | null>(null);
   const occupied = busy || launching || recovering || changing;
-  const network = useNetwork(library.content);
   const community = useCommunityState(library.content);
+  const network = useNetwork(library.content, community.server);
 
   const [toast, setToast] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Preferences | null>(null);
@@ -501,11 +505,7 @@ export function useHubState(): Hub {
 
   // Only if the user asked for it in the settings.
   const askedAtStart = useRef(false);
-  const mayAsk =
-    overview !== null &&
-    network.explore !== null &&
-    community.server !== undefined &&
-    (community.server !== null || network.explore.sources.length > 0);
+  const mayAsk = overview !== null && network.explore !== null && community.server;
   useEffect(() => {
     if (!mayAsk || askedAtStart.current) return;
     askedAtStart.current = true;
@@ -593,7 +593,7 @@ export function useHubState(): Hub {
       setImportReport(null);
       void change(async () => {
         const report = await request();
-        setImportReport(report);
+        setImportReport(report && { ...report, own: true });
         return report && report.library;
       });
     },

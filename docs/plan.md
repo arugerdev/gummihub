@@ -312,6 +312,27 @@ Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, dos almacenes de prue
 
 Sin comprobar: un almacén en un servidor propio, un túnel de Cloudflare, y muchas descargas a la vez.
 
-## Fases 13 y 14
+## Fase 13 · Una sola red y la web
 
-Sin empezar. El multijugador queda fuera hasta aceptar la versión completa.
+- [x] GummiHub viene con la red oficial puesta. No pide ninguna dirección y se puede apagar en Ajustes.
+- [x] GitHub, los enlaces y los catálogos quedan para el equipo de revisión.
+- [x] Al importar un archivo propio se avisa de que nadie lo ha revisado.
+- [x] «Crear mods» está oculto hasta activarlo en Ajustes.
+- [x] El servidor muestra una web en español e inglés, con las fichas de los mods y el botón de descarga.
+- [ ] Ponerlo en el servidor de internet. Necesita la aprobación de la persona titular.
+
+Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, la aplicación real y mods inventados:
+
+| Criterio         | Evidencia                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Primer arranque  | Sin configurar nada, Explorar enseña los mods de la red y un clic instala uno con lo que necesita. Sin cuenta.                                         |
+| Red apagada      | Explorar y Comunidad lo dicen y dejan encenderla. No se hace ninguna petición a la red.                                                                |
+| Orígenes ajenos  | Sin cuenta no se ven, y pedirlos sin pasar por la pantalla se rechaza. Con una cuenta de administración aparecen y al quitarle el papel, no.           |
+| Archivos propios | El aviso sale al añadir dos PAK.                                                                                                                       |
+| Web              | Vista en ordenador y en ancho de móvil, con tema claro y oscuro. No enseña mods retirados, sin aprobar ni sin listar, ni ejecuta un título con código. |
+
+Sin comprobar: la web en Vercel y la descarga del instalador, que todavía no está publicado.
+
+## Fase 14
+
+Sin empezar: beta pública y 1.0. El multijugador queda fuera hasta aceptar la versión completa.

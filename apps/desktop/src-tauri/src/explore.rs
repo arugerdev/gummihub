@@ -1,7 +1,7 @@
 //! Commands about where mods can be got from. The interface names what it wants from what it
 //! was shown, and never gives an address to download.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,7 +17,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::SettingsFile;
 use crate::commands::load_settings;
-use crate::community::Visit;
+use crate::community::{NAME, Visit};
 use crate::mods::{
     Failure, ImportReport, OriginView, Outcome, import, in_background, open_library, pick,
 };
@@ -67,7 +67,11 @@ impl Network {
         Ok(downloads)
     }
 
-    fn sources(&self) -> Outcome<Vec<Known>> {
+    /// Those of other places. Nobody else follows them, even if they were added before.
+    fn sources(&self, settings_file: &Path) -> Outcome<Vec<Known>> {
+        if !Visit::may_look_elsewhere(settings_file)? {
+            return Ok(Vec::new());
+        }
         let mut known = self.known()?;
         known.retain(|known| known.provider != Provider::Network);
         Ok(known)
@@ -86,8 +90,8 @@ impl Network {
     }
 
     /// What a source said of a project the last time.
-    pub fn entry(&self, provider: Provider, project: &str) -> Outcome<Entry> {
-        let mut sources = self.sources()?;
+    pub fn entry(&self, settings_file: &Path, provider: Provider, project: &str) -> Outcome<Entry> {
+        let mut sources = self.sources(settings_file)?;
         sources.retain(|known| known.provider == provider);
         let mut entries = sources.into_iter().flat_map(|known| known.listing.entries);
         let found = entries.find(|entry| entry.project == project);
@@ -423,8 +427,8 @@ fn updates(sources: &[Known], owned: &[Owned]) -> Vec<UpdateView> {
     updates
 }
 
-fn view(network: &Network, settings_file: &std::path::Path) -> Outcome<ExploreView> {
-    let sources = network.sources()?;
+fn view(network: &Network, settings_file: &Path) -> Outcome<ExploreView> {
+    let sources = network.sources(settings_file)?;
     // The sources can be looked at even if the library is not available.
     let owned = open_library(settings_file).and_then(|library| owned(&library));
     let owned = owned.unwrap_or_default();
@@ -498,6 +502,7 @@ pub async fn follow_link(
 ) -> Outcome<Followed> {
     let (path, network) = (file.0.clone(), Arc::clone(&network));
     in_background(move || {
+        needs_the_team(&path)?;
         let (provider, project) = match Link::parse(&text)? {
             Link::Page(origin) => {
                 return Ok(Followed::Page {
@@ -567,7 +572,7 @@ pub async fn refresh_sources(
     in_background(move || {
         let mut failures = Vec::new();
         let mut github_is_tired = false;
-        for known in network.sources()? {
+        for known in network.sources(&path)? {
             let is_github = known.provider == Provider::GitHub;
             let etag = known.source.etag.as_deref();
             let before = etag.filter(|_| !known.listing.entries.is_empty());
@@ -607,14 +612,14 @@ pub async fn refresh_sources(
             match visit.server.releases() {
                 Ok(entries) => {
                     let listing = Listing {
-                        name: visit.name.clone(),
+                        name: NAME.to_owned(),
                         entries,
                     };
                     let address = visit.server.address();
                     save(&network, Provider::Network, address, &listing, None)?;
                 }
                 Err(error) => failures.push(FailedSource {
-                    name: visit.name,
+                    name: NAME.to_owned(),
                     failure: error.into(),
                 }),
             }
@@ -651,9 +656,14 @@ pub struct ProjectView {
 }
 
 #[tauri::command]
-pub async fn search_github(network: Shared<'_>, words: String) -> Outcome<Vec<ProjectView>> {
-    let network = Arc::clone(&network);
+pub async fn search_github(
+    file: State<'_, SettingsFile>,
+    network: Shared<'_>,
+    words: String,
+) -> Outcome<Vec<ProjectView>> {
+    let (path, network) = (file.0.clone(), Arc::clone(&network));
     in_background(move || {
+        needs_the_team(&path)?;
         let found = network.services.search(&network.web, &words)?;
         let projects = found.into_iter().map(|item| ProjectView {
             project: item.project,
@@ -680,7 +690,7 @@ pub async fn open_page(
         let page = match (provider, project) {
             (Provider::NexusMods, None) => "https://www.nexusmods.com/kingdomhearts3".to_owned(),
             (Provider::GameBanana, None) => "https://gamebanana.com/games/9219".to_owned(),
-            (Provider::Catalog, Some(project)) => match network.entry(provider, &project) {
+            (Provider::Catalog, Some(project)) => match network.entry(&path, provider, &project) {
                 Ok(entry) => entry.page,
                 Err(failure) => {
                     // The source may have been removed, but the mod is still here.
@@ -710,13 +720,13 @@ pub async fn import_from_page(
     project: String,
     title: String,
 ) -> Outcome<Option<ImportReport>> {
-    let network = Arc::clone(&network);
+    let (path, network) = (file.0.clone(), Arc::clone(&network));
     let (picked, origin) = in_background(move || {
         let provider = parse_provider(&provider)?;
         let origin = match provider {
             // Only the catalogue knows its page.
             Provider::Catalog => {
-                let page = network.entry(provider, &project)?.page;
+                let page = network.entry(&path, provider, &project)?.page;
                 Origin::new(provider, &project, None, Some(&page))
             }
             _ => Origin::new(provider, &project, None, None),
@@ -729,6 +739,14 @@ pub async fn import_from_page(
         return Ok(None);
     }
     Ok(Some(import(file, picked, Some(origin)).await?))
+}
+
+/// The server is what protects the others: whoever changes GummiHub can skip this.
+pub fn needs_the_team(settings_file: &Path) -> Outcome<()> {
+    if Visit::may_look_elsewhere(settings_file)? {
+        return Ok(());
+    }
+    Err(Failure::new("onlyTheTeam", "only for those who review"))
 }
 
 pub fn parse_provider(name: &str) -> Outcome<Provider> {

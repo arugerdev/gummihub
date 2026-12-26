@@ -1,5 +1,6 @@
 import { Accessibility, Gamepad2, Library, Save, SlidersHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { switchNetwork } from "../community";
 import { useHub } from "../hub";
 import { useText } from "../i18n";
 import {
@@ -52,7 +53,7 @@ export function Settings({ overview }: { overview: Overview }) {
 
 function General({ overview }: { overview: Overview }) {
   const { t, language } = useText();
-  const { changeLanguage, preferences, prefer } = useHub();
+  const { changeLanguage, preferences, prefer, network, community } = useHub();
   return (
     <div className="columns">
       <section className="panel">
@@ -98,6 +99,30 @@ function General({ overview }: { overview: Overview }) {
             prefer({ checkOnStart });
           }}
         />
+        <Switch
+          label={t.createMods}
+          note={t.createModsNote}
+          on={preferences.createMods}
+          onChange={(createMods) => {
+            prefer({ createMods });
+          }}
+        />
+      </section>
+      <section className="panel">
+        <h2>{t.networkHeading}</h2>
+        {community.server !== undefined && (
+          <Switch
+            label={t.useNetwork}
+            on={community.server !== null}
+            onChange={(on) => {
+              void network.ask(async () => {
+                await switchNetwork(on);
+                await community.reload();
+              });
+            }}
+          />
+        )}
+        <p className="aside">{t.networkPrivacy}</p>
       </section>
       <section className="panel">
         <h2>{t.dataHeading}</h2>

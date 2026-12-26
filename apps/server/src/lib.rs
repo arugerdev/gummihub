@@ -17,6 +17,7 @@ mod second;
 mod store;
 #[cfg(test)]
 mod tests;
+mod web;
 
 use std::env;
 use std::path::PathBuf;
@@ -112,7 +113,7 @@ pub fn community() -> Outcome<Community> {
 pub fn server() -> Outcome<Arc<Server>> {
     Ok(Arc::new(Server::new(
         community()?,
-        given("GUMMINET_NAME").unwrap_or_else(|| "GummiNet".into()),
+        given("GUMMINET_APP_VERSION"),
         given("GUMMINET_CLIENT_HEADER"),
         given("CRON_SECRET"),
     )))

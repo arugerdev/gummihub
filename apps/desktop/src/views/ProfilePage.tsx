@@ -113,9 +113,8 @@ function MissingFiles({ profile }: { profile: Profile }) {
   const { t, language } = useText();
   const hub = useHub();
   const { network, busy } = hub;
-  const inNetwork = hub.community.server
-    ? profile.missing.filter((mod) => isInNetwork(mod.origin))
-    : [];
+  const { server } = hub.community;
+  const inNetwork = server ? profile.missing.filter((mod) => isInNetwork(mod.origin)) : [];
   const locate = (folder: boolean) => () => {
     void hub.readFiles(async () => {
       const result = await locateMods(profile.id, t.locateTitle, folder);
@@ -145,7 +144,7 @@ function MissingFiles({ profile }: { profile: Profile }) {
               </p>
               {mod.origin && <OriginLine origin={mod.origin} />}
             </div>
-            {mod.origin?.downloadable && (
+            {mod.origin?.downloadable && (isInNetwork(mod.origin) ? server : server?.team) && (
               <button
                 type="button"
                 className="small"

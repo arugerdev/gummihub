@@ -40,6 +40,9 @@ export function ModDetail({ mod, profile, onClose }: Props) {
         </p>
       )}
       {version?.origin && <OriginLine origin={version.origin} />}
+      {version && version.origin?.provider !== "gumminet" && (
+        <p className="aside">{t.modUnreviewed}</p>
+      )}
       {update && <UpdateOffer key={update.tag} update={update} profile={profile} />}
       {version && !version.allowed && (
         <p className="warning">

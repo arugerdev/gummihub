@@ -24,6 +24,7 @@ import { Tabs } from "../ui/Tabs";
 import { InstallButton, PageActions, isTested, mainRelease } from "./EntryDetail";
 import { projectName } from "./Origin";
 import { Browse } from "./community/Browse";
+import { NetworkOff } from "./community/NetworkOff";
 import { shortNumber } from "./format";
 
 const TABS: Tab[] = ["network", "mods", "github", "sources"];
@@ -38,13 +39,13 @@ export function Explore() {
   const { network, community, route, go, say } = useHub();
   const { explore } = network;
   const { server } = community;
-  const sources = explore?.sources ?? [];
   const tab = TABS.find((id) => id === route.tab) ?? "network";
+  const mods = server ? <Browse kind="mod" /> : server === null && <NetworkOff />;
   return (
     <>
       <header className="heading">
         <h1>{t.views.explore}</h1>
-        {(server || sources.length > 0) && (
+        {server && (
           <button
             type="button"
             aria-disabled={network.asking}
@@ -59,44 +60,35 @@ export function Explore() {
           </button>
         )}
       </header>
-      <Tabs<Tab>
-        label={t.views.explore}
-        tabs={[
-          { id: "network", label: t.theNetwork, icon: Compass },
-          { id: "mods", label: t.fromSources, icon: Package, count: explore?.entries.length ?? 0 },
-          { id: "github", label: t.searchGithub, icon: Search },
-          { id: "sources", label: t.sources, icon: Rss, count: sources.length },
-        ]}
-        value={tab}
-        onChange={(next) => {
-          go("explore", next);
-        }}
-      >
-        {tab === "network" && (server ? <Browse kind="mod" /> : server === null && <NoNetwork />)}
-        {tab === "mods" && <Offer />}
-        {tab === "github" && <GithubSearch />}
-        {tab === "sources" && <Sources />}
-      </Tabs>
+      {server?.team ? (
+        <Tabs<Tab>
+          label={t.views.explore}
+          tabs={[
+            { id: "network", label: t.theNetwork, icon: Compass },
+            {
+              id: "mods",
+              label: t.fromSources,
+              icon: Package,
+              count: explore?.entries.length ?? 0,
+            },
+            { id: "github", label: t.searchGithub, icon: Search },
+            { id: "sources", label: t.sources, icon: Rss, count: explore?.sources.length ?? 0 },
+          ]}
+          value={tab}
+          onChange={(next) => {
+            go("explore", next);
+          }}
+        >
+          {tab !== "network" && <p className="aside">{t.onlyTheTeam}</p>}
+          {tab === "network" && mods}
+          {tab === "mods" && <Offer />}
+          {tab === "github" && <GithubSearch />}
+          {tab === "sources" && <Sources />}
+        </Tabs>
+      ) : (
+        mods
+      )}
     </>
-  );
-}
-
-function NoNetwork() {
-  const { t } = useText();
-  const { go } = useHub();
-  return (
-    <div className="empty">
-      <p>{t.noNetwork}</p>
-      <button
-        type="button"
-        className="primary"
-        onClick={() => {
-          go("community");
-        }}
-      >
-        {t.net.connect}
-      </button>
-    </div>
   );
 }
 

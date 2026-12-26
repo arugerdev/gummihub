@@ -16,7 +16,7 @@ const PLACES: View[] = ["home", "profiles", "explore", "create", "downloads", "s
 /** Finds a profile, a mod or a part of GummiHub from anywhere. */
 export function SearchPalette({ onClose }: { onClose: () => void }) {
   const { t, language } = useText();
-  const { library, network, show, go, openProfile } = useHub();
+  const { library, network, show, go, openProfile, preferences } = useHub();
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -100,7 +100,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
       title: t.navigation,
       icon: SquareArrowRight,
       results: pick(
-        PLACES.map((view) => ({
+        PLACES.filter((view) => view !== "create" || preferences.createMods).map((view) => ({
           key: view,
           label: t.views[view],
           detail: "",

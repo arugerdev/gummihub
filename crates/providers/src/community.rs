@@ -1,4 +1,4 @@
-//! The client of a community server. Which one is chosen by the person.
+//! The client of a community server.
 
 use std::fs::{self, File};
 use std::io;
@@ -11,8 +11,8 @@ use gummi_community::{
 use gummi_contents::hex;
 use gummi_core::WebAddress;
 use gummi_storage::write_new;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 
 use crate::listing::{self, Entry, File as Published, parse_hash};
 use crate::web::{Reach, Response, Web, WebError, whole};
@@ -25,8 +25,6 @@ pub enum CommunityError {
     Web(#[from] WebError),
     #[error("the server refused: {0:?}")]
     Refused(Refusal),
-    #[error("it is not a community server")]
-    NotACommunity,
     #[error("the answer is not what was expected: {0}")]
     Unexpected(String),
     #[error("the file did not arrive: {0}")]
@@ -42,12 +40,6 @@ type Result<T> = std::result::Result<T, CommunityError>;
 pub struct Community {
     web: Web,
     address: WebAddress,
-}
-
-#[derive(Deserialize)]
-struct About {
-    service: String,
-    name: String,
 }
 
 impl Community {
@@ -77,21 +69,6 @@ impl Community {
 
     pub fn address(&self) -> &str {
         self.address.as_str()
-    }
-
-    /// What its owner calls it.
-    pub fn name(&self) -> Result<String> {
-        let response = self.talk("", None, None, MAX_ANSWER)?;
-        let about: Option<About> = serde_json::from_slice(&response.bytes).ok();
-        match about {
-            Some(about) if about.service == "gumminet" => Ok(about
-                .name
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(60)
-                .collect()),
-            _ => Err(CommunityError::NotACommunity),
-        }
     }
 
     pub fn access(&self, access: &Access, token: Option<&str>) -> Result<Option<Session>> {
@@ -262,8 +239,8 @@ impl Community {
     }
 
     fn within(&self, path: &str) -> Result<WebAddress> {
-        WebAddress::parse(&format!("{}/v1{path}", self.address))
-            .ok_or(CommunityError::NotACommunity)
+        let address = WebAddress::parse(&format!("{}/v1{path}", self.address));
+        Ok(address.ok_or(WebError::Forbidden)?)
     }
 }
 

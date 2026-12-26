@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CommunityServer } from "./community";
 import {
   asFailure,
   loadDownloads,
@@ -47,7 +48,10 @@ const RETRY_MS = 4000;
 const FRESH = 0.3;
 const MOVING: Download["stage"][] = ["waiting", "downloading", "checking"];
 
-export function useNetwork(library: Library | null): Network {
+export function useNetwork(
+  library: Library | null,
+  server: CommunityServer | null | undefined,
+): Network {
   const [explore, setExplore] = useState<Explore | null>(null);
   const [downloads, setDownloads] = useState<Download[] | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -88,7 +92,7 @@ export function useNetwork(library: Library | null): Network {
     );
   }, []);
 
-  // What each source offers depends on what is already in the library.
+  // It depends on what is in the library and on who has signed in.
   const [turns, setTurns] = useState(0);
   useEffect(() => {
     let current = true;
@@ -104,7 +108,7 @@ export function useNetwork(library: Library | null): Network {
     return () => {
       current = false;
     };
-  }, [library, turns, refreshDownloads]);
+  }, [library, server, turns, refreshDownloads]);
 
   // Another window may have the queue, and it can be closed at any time.
   const blocked = unavailable !== null;

@@ -38,6 +38,8 @@ Cualquier otro almacén compatible con S3 sirve igual, cambiando las variables `
 | `GUMMINET_BUCKET`        | `gumminet`               |
 | `GUMMINET_CLIENT_HEADER` | `x-vercel-forwarded-for` |
 
+Cuando el instalador esté publicado en GitHub, añade `GUMMINET_APP_VERSION` con su versión, por ejemplo `0.1.0`, y la [web](gumminet.md#la-web) mostrará el botón de descarga.
+
 La contraseña de la tarea diaria se inventa y se guarda sola con este comando, sin enseñarla:
 
 ```powershell

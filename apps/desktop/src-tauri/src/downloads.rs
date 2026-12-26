@@ -13,7 +13,7 @@ use tauri::State;
 
 use crate::SettingsFile;
 use crate::community::Visit;
-use crate::explore::{Network, Shared, parse_provider};
+use crate::explore::{Network, Shared, needs_the_team, parse_provider};
 use crate::mods::{
     FailedFile, Failure, ImportReport, ImportedMod, OriginView, Outcome, change, hex,
     in_background, note_origin, open_library,
@@ -165,7 +165,7 @@ pub async fn download_file(
             install(&network, &path, profile, &wanted.project)?;
             return list(&*network.downloads()?);
         }
-        let entry = network.entry(provider, &wanted.project)?;
+        let entry = network.entry(&path, provider, &wanted.project)?;
         let mut releases = entry.releases.iter();
         let release = releases.find(|release| release.tag == wanted.tag);
         let release = release.ok_or_else(gone)?;
@@ -383,6 +383,7 @@ pub async fn download_missing(
         let (file, origin) = if origin.provider() == Provider::Network {
             in_network(&Visit::needed(&path)?.server, &origin)?
         } else {
+            needs_the_team(&path)?;
             (network.services.find(&network.web, &origin)?, origin)
         };
         let downloads = network.downloads()?;

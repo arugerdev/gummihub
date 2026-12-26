@@ -175,8 +175,13 @@ export const en: typeof es = {
   behaviour: "Behaviour",
   minimizeOnPlay: "Minimise when playing",
   checkOnStart: "Look for news when opening",
-  checkOnStartNote:
-    "Asks the network and your sources whether there are new versions. It downloads nothing.",
+  checkOnStartNote: "Asks the network whether there are new versions. It downloads nothing.",
+  createMods: "Make mods",
+  createModsNote: "Shows the tools to make your own mods.",
+  networkHeading: "GummiHub network",
+  useNetwork: "Use the network",
+  networkPrivacy:
+    "It brings the reviewed mods, the shared profiles and the community. It is optional and needs no account. When it opens, GummiHub asks for the list of mods withdrawn as harmful, and never says which ones you have. Whoever runs the network sees your internet address, your username and what you publish or keep in the cloud.",
   textSize: "Text size",
   textSizes: { normal: "Normal", large: "Large", larger: "Very large" },
   contrast: "More contrast",
@@ -323,7 +328,7 @@ export const en: typeof es = {
   languageHeading: "Language",
   dataHeading: "Your data",
   dataBody:
-    'Everything is stored only on this PC. GummiHub only connects to the internet when you look for or download mods, without sending data about you, and when you use Community, where only what you publish, do or sync there is sent. If you are in a community, when it starts it also asks for the list of mods withdrawn for being harmful, without saying which ones you have. In the game folder it creates ".gummihub", to be able to undo its changes, and "~GummiHub", with the PAK mods. If you use UE4SS, also "ue4ss" and "dwmapi.dll", next to the executable. Saved games only change when you restore a copy.',
+    'Everything is kept on this computer, except what you publish or sync on the GummiHub network. In the game folder it creates ".gummihub", to be able to undo its changes, and "~GummiHub", with the PAK mods. If you use UE4SS, also "ue4ss" and "dwmapi.dll", next to the executable. Saved games only change when you restore a copy.',
 
   activeProfile: "Profile",
   noModsYet: "Your library has no mods yet.",
@@ -408,6 +413,9 @@ export const en: typeof es = {
       : `${String(count)} have code: you will have to review and accept them before using them.`,
   importVariants: (count) =>
     `${String(count)} ${count === 1 ? "stays" : "stay"} off because they change the same files as others in the same download. Turn on the one you prefer.`,
+  importUnreviewed:
+    "You brought them in and nobody from the network has reviewed them. Use them only if you trust where they come from.",
+  modUnreviewed: "Nobody from the network has reviewed this version.",
   importSpareLoader:
     "One of the mods brought its own UE4SS. The one you had is still in use. If the mod does not work, you can choose the other in the versions of UE4SS.",
   modKind: { code: "Has code", loader: "Loader", loaderSettings: "Loader settings" },
@@ -613,8 +621,11 @@ export const en: typeof es = {
   seeSheet: "See its sheet",
   theNetwork: "The network",
   fromSources: "From your sources",
-  noNetwork:
-    "Here are the mods that the review team has tried, to install them with one click. To see them, connect to the community first.",
+  networkOff:
+    "The GummiHub network is turned off on this computer. Your mods and profiles work the same without it.",
+  turnNetworkOn: "Turn the network on",
+  onlyTheTeam:
+    "Only the review team sees this, to bring mods to the network. Nobody has reviewed what is here.",
   importDownloaded: "Import what you downloaded…",
   browse: (provider) => `See mods on ${provider}`,
   provider: {
@@ -787,15 +798,6 @@ export const en: typeof es = {
     remove: "Uninstall it",
   },
   net: {
-    intro:
-      "Here you can share your profiles, discover those of other people and show your captures. It is optional: the rest of GummiHub works the same without it.",
-    introServer:
-      "Each community lives on a server that someone looks after. Write the address of yours to go in.",
-    introPrivacy:
-      "Nothing is sent before connecting. After that, GummiHub only talks to that server when you use this part or if you turn on the cloud, and whoever runs it sees what you publish, your username and your internet address. Of your mods, only the files that you send are uploaded. When it starts it also asks for the list of mods withdrawn for being harmful, without saying which ones you have. When it checks for news it asks for the whole list of versions, for the same reason.",
-    serverAddress: "Server address",
-    connect: "Connect",
-    leave: "Leave this community",
     signIn: "Sign in",
     tabs: {
       packs: "Discover",
@@ -1120,7 +1122,6 @@ export const en: typeof es = {
     shareProfile: "Publish to the community",
     shareCapture: "Share a capture",
     needsAccount: "To publish you need an account in the community.",
-    needsServer: "To publish, connect to a community first.",
     goThere: "Go to Community",
     nextVersion: (title) =>
       `You already published this profile. It will be another version of "${title}".`,
@@ -1323,11 +1324,11 @@ export const en: typeof es = {
     tooLargeToShare: () => "It is too large for the community. The limit is 200 MB.",
     noFileChosen: () => "Choose the file of the mod first.",
     notReceived: () => "The file did not reach the server. Send it again.",
-    notACommunity: () => "There is no GummiHub community server at that address.",
-    badServerAddress: () =>
-      "That address is not valid. It must be a name such as community.example.org, and the connection will be encrypted.",
     onlyALink: () =>
       "The network does not have its file, only the link to its page. See its sheet.",
+    networkOff: () =>
+      "The GummiHub network is turned off on this computer. Your mods and profiles work the same without it.",
+    onlyTheTeam: () => "Only the review team can bring mods from other places.",
     badCode: () => "That code is not valid. It has 8 letters or numbers, such as ABCD-2345.",
     credentials: () => "Windows did not let the session be kept in or read from its credentials.",
     anotherMod: (name) =>

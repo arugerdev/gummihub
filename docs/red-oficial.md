@@ -2,7 +2,7 @@
 
 # La red oficial
 
-**Estado: aceptada el 2026-12-26. Fase 10 funcionando en internet, cerrada al público**, con unas [comprobaciones pendientes](despliegue-red.md#6-qué-se-ha-comprobado). La fase 11 está hecha en el código y [cómo funciona](gumminet.md#mods) está descrito, y también la 12. Falta ponerlas en ese servidor. El resto, sin implementar. Datos consultados el 2026-12-26. Los precios y límites cambian: hay que volver a mirarlos antes de abrir cuentas.
+**Estado: aceptada el 2026-12-26. Fase 10 funcionando en internet, cerrada al público**, con unas [comprobaciones pendientes](despliegue-red.md#6-qué-se-ha-comprobado). La fase 11 está hecha en el código y [cómo funciona](gumminet.md#mods) está descrito, y también la 12 y la 13. Falta ponerlas en ese servidor. El resto, sin implementar. Datos consultados el 2026-12-26. Los precios y límites cambian: hay que volver a mirarlos antes de abrir cuentas.
 
 ## Qué cambia
 
@@ -70,7 +70,7 @@ Aprobar reduce el riesgo, no lo elimina. Se avisa a quien descarga, pero traslad
 
 ## Crear e importar
 
-| Función                           | Propuesta                                                             |
+| Función                           | Cómo queda                                                            |
 | --------------------------------- | --------------------------------------------------------------------- |
 | Buscar en GitHub, URL y catálogos | Se quita para el público. Moderación los usa para traer mods a la red |
 | Importar un archivo del equipo    | Se mantiene, con aviso de que nadie lo ha revisado                    |

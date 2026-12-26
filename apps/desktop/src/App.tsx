@@ -79,7 +79,7 @@ export function App() {
             )}
           </main>
           {/* It stays while another view is shown, so nothing typed or running is lost. */}
-          {overview && (
+          {overview && hub.preferences.createMods && (
             <main hidden={view !== "create"}>
               {view === "create" && <Alerts />}
               <Create visible={view === "create"} />

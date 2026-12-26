@@ -2,7 +2,7 @@
 
 # Catálogos
 
-Un catálogo es una lista de mods en un archivo `.json`. Lo puede publicar cualquiera en una dirección `https`, sin pedir permiso a GummiHub. Quien quiera usarlo pega el enlace en «Explorar», «Orígenes».
+Un catálogo es una lista de mods en un archivo `.json`. Lo puede publicar cualquiera en una dirección `https`, sin pedir permiso a GummiHub. El equipo de revisión de la red puede pegar el enlace en «Explorar», «Orígenes», para traer sus mods. Los demás no ven esa parte.
 
 - Esquema: [gummihub-catalog-1.schema.json](schemas/gummihub-catalog-1.schema.json)
 - Ejemplo: [ejemplo-catalogo.json](schemas/ejemplo-catalogo.json), con mods inventados

@@ -176,8 +176,8 @@ export interface Failure {
     | "unexpectedAnswer"
     | "stopped"
     | "community"
-    | "notACommunity"
-    | "badServerAddress"
+    | "networkOff"
+    | "onlyTheTeam"
     | "badCode"
     | "onlyALink"
     | "credentials"
@@ -640,6 +640,8 @@ export interface Preferences {
   checkOnStart: boolean;
   /** What is behind the start page: the artwork that Steam has, a drawing, or a picture. */
   backdrop: "steam" | "scene" | "picture";
+  /** Shows GummiForge. */
+  createMods: boolean;
 }
 
 export const savePreferences = (preferences: Preferences) =>

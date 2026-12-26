@@ -182,15 +182,8 @@ impl SettingsStore {
         self.preference(COMMUNITY)
     }
 
-    pub fn set_community(&self, value: Option<&str>) -> Result<(), StorageError> {
-        match value {
-            Some(value) => self.set_preference(COMMUNITY, value),
-            None => {
-                self.connection
-                    .execute("DELETE FROM preference WHERE key = ?1", [COMMUNITY])?;
-                Ok(())
-            }
-        }
+    pub fn set_community(&self, value: &str) -> Result<(), StorageError> {
+        self.set_preference(COMMUNITY, value)
     }
 
     /// The last list of harmful mods that the community gave, as whoever asked for it keeps it.

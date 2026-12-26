@@ -319,6 +319,26 @@ When a profile is asked for by its code, the server compares the hashes with the
 
 There were two places to look for mods. Those of the network are now the first thing in Explore. GitHub and catalogues stay in other tabs until phase 13.
 
+## 070 · A single network, on from the start (2026-12-26)
+
+The address is inside GummiHub and is not asked for. It can be turned off in Settings, and then no request goes out to it. It is on without asking because that is where the mods come from. No account is needed, and the only thing requested without the person doing anything is the list of harmful mods, without saying which ones they have.
+
+If someone had another address saved, it is ignored along with its session: that account is not one of this network.
+
+## 071 · Other sources depend on the role (2026-12-26)
+
+GitHub and catalogues are kept because the review team uses them to bring mods. GummiHub remembers whether the server said that the account reviews, and without that it refuses those actions, not just hides them. Whoever modifies their copy can get past it and only affects themselves: what is handed out is decided by the server.
+
+Mods already installed from there stay. Removing them would break profiles that work.
+
+## 072 · The website, inside the server and without JavaScript (2026-12-26)
+
+Another web project would have to ask the server for the data, and there would be two things to maintain and publish. The pages are few and only to be read, so the server itself writes them.
+
+`maud` is added, which checks the HTML when compiling and neutralises all text written by people. Doing it by hand in each place is how attacks get in. As a second barrier, the pages forbid any script.
+
+The website does not give out the file of a mod. Outside GummiHub nobody would check its hash or ask for permission for code.
+
 ## Pending on the owner
 
 - Official network: before opening it, decide the storage for mods (065), rules, privacy text with contact details and who else reviews.

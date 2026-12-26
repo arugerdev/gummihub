@@ -40,7 +40,7 @@ El primer juego compatible es **Kingdom Hearts III + Re Mind** en Steam.
 | 🗂️  | **Perfiles**             | Varias combinaciones de mods, con prioridad, comparación y vuelta a un estado anterior. Se comparten en un archivo. [Cómo](docs/gummipack.md)  |
 | ↩️  | **Cambios reversibles**  | Anota cada archivo que pone en el juego. Si algo se corta a medias, lo recupera al volver a abrir. [Cómo](docs/despliegue.md)                  |
 | 💾  | **Copias de partidas**   | Copia tus partidas antes de jugar con mods y avisa antes de sustituir una más reciente. [Cómo](docs/partidas.md)                               |
-| ⬇️  | **Descargas**            | Busca en GitHub y en catálogos, comprueba cada archivo y continúa las descargas cortadas. [Cómo](docs/descargas.md)                            |
+| ⬇️  | **Descargas**            | Trae los mods revisados de la red, comprueba cada archivo y continúa las descargas cortadas. [Cómo](docs/descargas.md)                         |
 | 🔨  | **GummiForge**           | Comprueba y empaqueta tus propios mods, desde la aplicación o la terminal. [Cómo](docs/gummiforge.md)                                          |
 | 🌐  | **Comunidad y nube**     | Perfiles, capturas y retos con revisión previa, y los mismos perfiles en varios equipos. **Todavía no está abierta.** [Cómo](docs/gumminet.md) |
 
@@ -71,7 +71,7 @@ El [plan](docs/plan.md) detalla qué se ha comprobado, cómo y con qué resultad
 - [x] Servidor de la red oficial, en marcha y cerrado
 - [x] Mods en la red: envío, cuarentena y revisión antes de publicarse
 - [x] **Explorar e instalar con un clic**: actualizaciones y perfiles completos con un código
-- [ ] **Una sola red ya configurada**, sin escribir direcciones, y una web para descargar GummiHub
+- [x] **Una sola red ya configurada**, sin escribir direcciones, y una web para descargar GummiHub
 - [ ] **Beta pública** y versión 1.0
 
 No hay fechas. El diseño de la red está en [la red oficial](docs/red-oficial.md). El multijugador queda fuera de la versión 1.0.
@@ -106,7 +106,7 @@ Define otra carpeta de datos antes de arrancar:
 $env:GUMMIHUB_DATA_DIR = "$env:TEMP\gummihub-dev"
 ```
 
-Y otra carpeta de documentos:
+Y otra carpeta de documentos. Para usar un servidor de prueba en vez de la red, mira [GummiNet](docs/gumminet.md#probar-un-servidor-en-tu-equipo):
 
 ```powershell
 $env:GUMMIHUB_DOCUMENTS_DIR = "$env:TEMP\gummihub-documentos"

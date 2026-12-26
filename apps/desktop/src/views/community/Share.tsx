@@ -14,7 +14,7 @@ export function Outside({ onClose }: { onClose: () => void }) {
   const { go, community } = useHub();
   return (
     <>
-      <p>{community.server ? t.net.needsAccount : t.net.needsServer}</p>
+      <p>{community.server ? t.net.needsAccount : t.networkOff}</p>
       <div className="actions">
         <button
           type="button"

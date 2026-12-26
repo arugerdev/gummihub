@@ -184,7 +184,13 @@ export const es = {
   behaviour: "Comportamiento",
   minimizeOnPlay: "Minimizar al jugar",
   checkOnStart: "Buscar novedades al abrir",
-  checkOnStartNote: "Pregunta a la red y a tus orígenes si hay versiones nuevas. No descarga nada.",
+  checkOnStartNote: "Pregunta a la red si hay versiones nuevas. No descarga nada.",
+  createMods: "Crear mods",
+  createModsNote: "Muestra las herramientas para hacer tus propios mods.",
+  networkHeading: "Red de GummiHub",
+  useNetwork: "Usar la red",
+  networkPrivacy:
+    "Trae los mods revisados, los perfiles compartidos y la comunidad. Es opcional y no hace falta cuenta. Al abrirse, GummiHub pide la lista de mods retirados por ser dañinos, y nunca dice cuáles tienes. Quien mantiene la red ve tu dirección de internet, tu usuario y lo que publicas o guardas en la nube.",
   textSize: "Tamaño del texto",
   textSizes: { normal: "Normal", large: "Grande", larger: "Muy grande" },
   contrast: "Más contraste",
@@ -332,7 +338,7 @@ export const es = {
   languageHeading: "Idioma",
   dataHeading: "Tus datos",
   dataBody:
-    "Todo se guarda solo en este equipo. GummiHub solo se conecta a internet cuando buscas o descargas mods, sin enviar datos tuyos, y cuando usas Comunidad, donde solo se envía lo que tú publicas, haces o sincronizas allí. Si estás en una comunidad, también le pide al empezar la lista de mods retirados por ser dañinos, sin decir cuáles tienes. En la carpeta del juego crea «.gummihub», para poder deshacer sus cambios, y «~GummiHub», con los mods PAK. Si usas UE4SS, también «ue4ss» y «dwmapi.dll», junto al ejecutable. Las partidas solo se cambian cuando tú restauras una copia.",
+    "Todo se guarda en este equipo, salvo lo que tú publicas o sincronizas en la red de GummiHub. En la carpeta del juego crea «.gummihub», para poder deshacer sus cambios, y «~GummiHub», con los mods PAK. Si usas UE4SS, también «ue4ss» y «dwmapi.dll», junto al ejecutable. Las partidas solo se cambian cuando tú restauras una copia.",
 
   activeProfile: "Perfil",
   noModsYet: "Todavía no tienes mods en la biblioteca.",
@@ -416,6 +422,9 @@ export const es = {
       : `${String(count)} tienen código: antes de usarlos tendrás que revisarlos y aceptarlos.`,
   importVariants: (count: number) =>
     `${String(count)} ${count === 1 ? "queda desactivado" : "quedan desactivados"} porque cambian los mismos archivos que otros de la misma descarga. Activa el que prefieras.`,
+  importUnreviewed:
+    "Los has traído tú y nadie de la red los ha revisado. Úsalos solo si confías en su origen.",
+  modUnreviewed: "Nadie de la red ha revisado esta versión.",
   importSpareLoader:
     "Uno de los mods traía su propio UE4SS. Se sigue usando el que ya tenías. Si el mod no funciona, puedes elegir el otro en las versiones de UE4SS.",
   modKind: { code: "Con código", loader: "Cargador", loaderSettings: "Ajustes del cargador" },
@@ -625,8 +634,11 @@ export const es = {
   seeSheet: "Ver ficha",
   theNetwork: "La red",
   fromSources: "De tus orígenes",
-  noNetwork:
-    "Aquí están los mods que el equipo de revisión ha probado, para instalarlos con un clic. Para verlos, conecta antes con la comunidad.",
+  networkOff:
+    "La red de GummiHub está apagada en este equipo. Tus mods y perfiles funcionan igual sin ella.",
+  turnNetworkOn: "Encender la red",
+  onlyTheTeam:
+    "Solo lo ve el equipo de revisión, para traer mods a la red. Nadie ha revisado lo que hay aquí.",
   importDownloaded: "Importar lo descargado…",
   browse: (provider: string) => `Ver mods en ${provider}`,
   provider: {
@@ -804,15 +816,6 @@ export const es = {
     remove: "Desinstalarlo",
   },
   net: {
-    intro:
-      "Aquí puedes compartir tus perfiles, descubrir los de otras personas y enseñar tus capturas. Es opcional: el resto de GummiHub funciona igual sin ella.",
-    introServer:
-      "Cada comunidad vive en un servidor que alguien mantiene. Escribe la dirección de la tuya para entrar.",
-    introPrivacy:
-      "Antes de conectar no se envía nada. Después, GummiHub solo habla con ese servidor cuando usas esta parte o si activas la nube, y quienes lo mantienen ven lo que publicas, tu usuario y tu dirección de internet. De tus mods solo se suben los archivos que tú envíes. También pide al empezar la lista de mods retirados por ser dañinos, sin decir cuáles tienes. Al buscar novedades pide entera la lista de versiones, por lo mismo.",
-    serverAddress: "Dirección del servidor",
-    connect: "Conectar",
-    leave: "Salir de esta comunidad",
     signIn: "Entrar",
     tabs: {
       packs: "Descubrir",
@@ -1138,7 +1141,6 @@ export const es = {
     shareProfile: "Publicar en la comunidad",
     shareCapture: "Compartir captura",
     needsAccount: "Para publicar necesitas una cuenta en la comunidad.",
-    needsServer: "Para publicar, conéctate antes a una comunidad.",
     goThere: "Ir a Comunidad",
     nextVersion: (title: string) => `Ya publicaste este perfil. Será otra versión de «${title}».`,
     summary: "Descripción",
@@ -1342,10 +1344,10 @@ export const es = {
     tooLargeToShare: () => "Es demasiado grande para la comunidad. El límite es de 200 MB.",
     noFileChosen: () => "Elige antes el archivo del mod.",
     notReceived: () => "El archivo no ha llegado al servidor. Vuelve a enviarlo.",
-    notACommunity: () => "En esa dirección no hay un servidor de comunidad de GummiHub.",
-    badServerAddress: () =>
-      "Esa dirección no vale. Tiene que ser un nombre como comunidad.ejemplo.org, y la conexión será cifrada.",
     onlyALink: () => "La red no tiene su archivo, solo el enlace a su página. Mira su ficha.",
+    networkOff: () =>
+      "La red de GummiHub está apagada en este equipo. Tus mods y perfiles funcionan igual sin ella.",
+    onlyTheTeam: () => "Solo el equipo de revisión puede traer mods de otros sitios.",
     badCode: () => "Ese código no vale. Tiene 8 letras o números, como ABCD-2345.",
     credentials: () => "Windows no ha dejado guardar o leer la sesión en sus credenciales.",
     anotherMod: (name: string) =>

@@ -2,17 +2,19 @@
 
 # Orígenes y descargas
 
-GummiHub busca y descarga mods con `crates/providers`. Solo se conecta cuando la persona lo pide: al buscar, añadir un origen, buscar novedades o descargar. En Ajustes se puede activar que busque novedades al abrirse, sin descargar nada. No hay cuentas, claves ni datos de uso.
+GummiHub busca y descarga mods con `crates/providers`. Solo se conecta para ello cuando la persona lo pide: al buscar, buscar novedades o descargar. En Ajustes se puede activar que busque novedades al abrirse, sin descargar nada. No hay cuentas, claves ni datos de uso.
 
 ## De dónde vienen los mods
 
 | Origen                              | Qué hace GummiHub                                                                                          |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Un archivo o una carpeta del equipo | Los importa. No necesita internet.                                                                         |
-| La [red](gumminet.md#mods)          | Muestra los mods revisados y los instala con un clic, con lo que necesiten. Hay que estar en la comunidad. |
+| La [red](gumminet.md#mods)          | Muestra los mods revisados y los instala con un clic, con lo que necesiten. No hace falta cuenta.          |
 | GitHub                              | Busca proyectos, muestra sus publicaciones y descarga los ZIP y PAK. Usa la API pública, sin cuenta.       |
 | Un [catálogo](catalogo.md)          | Muestra y descarga lo que publica alguien en un archivo JSON.                                              |
 | Nexus Mods y GameBanana             | Abre la página en el navegador. La persona descarga el archivo y lo importa, y queda anotado de qué página |
+
+**GitHub y los catálogos son para el equipo de revisión**, que los usa para traer mods a la red. Aparecen en Explorar al entrar con una cuenta que revisa o administra. Los mods que alguien instaló desde allí siguen funcionando, pero sin ese papel no reciben versiones nuevas. Lo que alguien importa de su equipo lleva el aviso de que nadie lo ha revisado.
 
 De cada versión importada se guarda su origen: proveedor, proyecto, publicación, archivo y página. Se ve en los detalles de cada mod, al aceptar código y en los [perfiles compartidos](gummipack.md). Si solo lo afirma quien compartió un perfil, se indica.
 
@@ -70,7 +72,7 @@ Si no está claro qué archivo sustituye al instalado, se pregunta. Cuando una d
 
 Al crear un perfil a partir de un código se descarga solo todo lo que esté en la red, y se dice antes cuánto ocupa. Quedan por conseguir los que no estén.
 
-A un perfil incompleto se le puede descargar lo que falta, si quien lo compartió indicó de dónde. Solo sirve el archivo exacto: con otra versión no se completa. El origen lo escribe quien comparte, así que se muestra para que la persona decida.
+A un perfil incompleto se le puede descargar lo que falta de la red. El equipo de revisión, también de GitHub o de un catálogo si quien lo compartió lo indicó. Los demás pueden abrir la página y elegir el archivo a mano. Solo sirve el archivo exacto: con otra versión no se completa. El origen lo escribe quien comparte, así que se muestra para que la persona decida.
 
 Lo descargado entra solo en el perfil que estaba en uso al pedirlo. Si después se cambia de perfil, espera a que la persona lo añada.
 
