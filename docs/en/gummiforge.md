@@ -2,7 +2,7 @@
 
 # GummiForge
 
-A tool for people who make mods. It turns a folder into a package that GummiHub can import, and first says what would fail and how to fix it. It is in the application, under "Make mods", and in the terminal, as `gummiforge`. Both use the same engine (`crates/forge`) and create the same file.
+A tool for people who make mods. It turns a folder into a package that GummiHub can import, and first says what would fail and how to fix it. It is in the application, under "Make mods", which is turned on in Settings, and in the terminal, as `gummiforge`. Both use the same engine (`crates/forge`) and create the same file.
 
 It does not prepare Unreal assets or compile code: it starts from what you have already made with your tools. **It cannot know whether a mod works inside the game.**
 

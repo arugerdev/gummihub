@@ -399,14 +399,13 @@ export const exportAccount = (title: string) => invoke<string | null>("export_ac
 
 export interface CommunityServer {
   address: string;
-  name: string;
   signedIn: boolean;
+  /** They review or administer, so they can bring mods from other places. */
+  team: boolean;
 }
 
 export const loadCommunity = () => invoke<CommunityServer | null>("load_community");
-export const connectCommunity = (address: string) =>
-  invoke<CommunityServer>("connect_community", { address });
-export const leaveCommunity = () => invoke<null>("leave_community");
+export const switchNetwork = (on: boolean) => invoke<null>("use_network", { on });
 export const communityAccess = (access: Access) => invoke<Shown>("community_access", { access });
 export const communityImage = (id: number) => invoke<ArrayBuffer>("community_image", { id });
 export const publish = (profile: number | null, submission: Submission) =>

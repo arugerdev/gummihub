@@ -40,7 +40,7 @@ The first supported game is **Kingdom Hearts III + Re Mind** on Steam.
 | 🗂️  | **Profiles**                  | Several combinations of mods, with priority, comparison and a way back to a previous state. Shared as a file. [How](docs/en/gummipack.md)        |
 | ↩️  | **Reversible changes**        | Records every file it puts in the game. If something is cut off halfway, it recovers the next time you open it. [How](docs/en/deployment.md)     |
 | 💾  | **Save backups**              | Backs up your saves before you play with mods, and warns before replacing a newer one. [How](docs/en/saves.md)                                   |
-| ⬇️  | **Downloads**                 | Searches GitHub and catalogues, checks every file and resumes interrupted downloads. [How](docs/en/downloads.md)                                 |
+| ⬇️  | **Downloads**                 | Brings the reviewed mods of the network, checks each file and resumes interrupted downloads. [How](docs/en/downloads.md)                         |
 | 🔨  | **GummiForge**                | Checks and packages your own mods, from the application or the terminal. [How](docs/en/gummiforge.md)                                            |
 | 🌐  | **Community and cloud**       | Profiles, screenshots and challenges with prior review, and the same profiles on several computers. **Not open yet.** [How](docs/en/gumminet.md) |
 
@@ -71,7 +71,7 @@ The [plan](docs/en/plan.md) details what has been checked, how, and with what re
 - [x] Server of the official network, running and closed
 - [x] Mods on the network: submission, quarantine and review before publication
 - [x] **Explore and install with one click**: updates and complete profiles from a code
-- [ ] **A single network, already set up**, with no addresses to type, and a website to download GummiHub
+- [x] **A single network, already set up**, with no addresses to type, and a website to download GummiHub
 - [ ] **Public beta** and version 1.0
 
 There are no dates. The design of the network is in [the official network](docs/en/official-network.md). Multiplayer is out of scope for version 1.0.
@@ -106,7 +106,7 @@ Set another data folder before starting:
 $env:GUMMIHUB_DATA_DIR = "$env:TEMP\gummihub-dev"
 ```
 
-And another documents folder:
+And another documents folder. To use a test server instead of the network, see [GummiNet](docs/en/gumminet.md#trying-a-server-on-your-computer):
 
 ```powershell
 $env:GUMMIHUB_DOCUMENTS_DIR = "$env:TEMP\gummihub-documents"

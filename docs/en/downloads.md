@@ -2,19 +2,21 @@
 
 # Sources and downloads
 
-GummiHub searches for and downloads mods with `crates/providers`. It only connects when the person asks: when searching, adding a source, checking for news or downloading. In Settings you can have it check for news when it opens, without downloading anything. There are no accounts, keys or usage data.
+GummiHub searches for and downloads mods with `crates/providers`. It only connects for that when the person asks: when searching, checking for news or downloading. In Settings you can have it check for news when it opens, without downloading anything. There are no accounts, keys or usage data.
 
 ## Where mods come from
 
 | Source                           | What GummiHub does                                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | A file or folder on the computer | Imports them. No internet needed.                                                                                  |
-| The [network](gumminet.md#mods)  | Shows the reviewed mods and installs them with one click, with what they need. You have to be in the community.    |
+| The [network](gumminet.md#mods)  | Shows the reviewed mods and installs them with one click, with what they need. No account is needed.               |
 | GitHub                           | Searches projects, shows their releases and downloads ZIPs and PAKs. It uses the public API, with no account.      |
 | A [catalogue](catalogue.md)      | Shows and downloads what someone publishes in a JSON file.                                                         |
 | Nexus Mods and GameBanana        | Opens the page in the browser. The person downloads the file and imports it, and the page it came from is recorded |
 
 For every imported version its origin is stored: provider, project, release, file and page. It is shown in each mod's details, when accepting code and in [shared profiles](gummipack.md). If it is only claimed by whoever shared a profile, that is indicated.
+
+**GitHub and catalogues are for the review team**, who use them to bring mods to the network. They appear in Explore when signing in with an account that reviews or administers. Mods that someone installed from there keep working, but without that role they get no new versions. What someone imports from their computer carries the warning that nobody has reviewed it.
 
 ### Why there are no downloads from Nexus Mods
 
@@ -70,7 +72,7 @@ If it is not clear which file replaces the installed one, it asks. When a downlo
 
 When a profile is created from a code, all that is in the network is downloaded by itself, and its size is shown beforehand. Those that are not there have to be found.
 
-An incomplete profile can have what is missing downloaded, if whoever shared it said where from. Only the exact file works: another version does not complete it. The source is written by whoever shares, so it is shown for the person to decide.
+An incomplete profile can have what is missing downloaded from the network. The review team can also get it from GitHub or a catalogue, if whoever shared it said so. Everyone else can open the page and choose the file by hand. Only the exact file works: another version does not complete it. The source is written by whoever shares, so it is shown for the person to decide.
 
 What is downloaded goes only into the profile that was in use when it was requested. If the profile is changed afterwards, it waits for the person to add it.
 

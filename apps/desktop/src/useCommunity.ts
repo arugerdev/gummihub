@@ -13,7 +13,7 @@ import { useHub } from "./hub";
 import { asFailure, type Failure, type Library } from "./ipc";
 
 export interface CommunityState {
-  /** `null` if none has been chosen, `undefined` until it is known. */
+  /** `null` while it is turned off, `undefined` until it is known. */
   server: CommunityServer | null | undefined;
   /** Whoever has signed in, once the server has said it. */
   me: Me | null;
@@ -21,7 +21,7 @@ export interface CommunityState {
   /** Goes up when something changes, so that what is on screen is asked for again. */
   turn: number;
   changed: () => void;
-  /** Reads again which server there is and whether there is a session. Does not connect. */
+  /** Reads again whether it is on and whether there is a session. Does not connect. */
   reload: () => Promise<void>;
   /** What there is in the library that was withdrawn for being harmful. */
   recalled: RecalledMod[];
@@ -115,10 +115,17 @@ export function useAnswer<Kind extends keyof Answers>(kind: Kind, call: Question
 
 /** Who has signed in. Only asked for where it is needed. */
 export function useMe() {
-  const { server, me, setMe } = useHub().community;
+  const { server, me, setMe, reload } = useHub().community;
   const { value, failure } = useAnswer("me", server?.signedIn ? { do: "me" } : null);
   useEffect(() => {
-    if (value) setMe(value);
+    if (!value) return;
+    setMe(value);
+    // What this computer remembers of their role was old, and it has just been changed.
+    if (server?.signedIn && server.team !== (value.role !== "member" && !value.locked)) {
+      void reload();
+    }
+    // Only with each answer: the server is read again because of it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, setMe]);
   return { me: server?.signedIn ? (value ?? me) : null, failure };
 }

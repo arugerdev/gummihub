@@ -2,9 +2,9 @@
 
 # GummiNet
 
-La parte de comunidad: compartir perfiles y capturas, encontrar los de otras personas y participar. Es opcional. Sin elegir un servidor, GummiHub no se conecta a ninguno.
+La parte de comunidad: compartir perfiles y capturas, encontrar los de otras personas y participar. Es opcional: se puede apagar en Ajustes, y entonces GummiHub no se conecta a ella.
 
-**No existe ningún servidor público.** Habrá uno solo, la [red oficial](red-oficial.md). El programa está preparado para ella y probado en un equipo. Ponerlo en internet se explica en [Poner en marcha la red](despliegue-red.md).
+**Todavía no está abierta.** Hay una sola, la [red oficial](red-oficial.md), y GummiHub ya trae su dirección puesta. Lo descrito aquí está probado en un equipo. Ponerlo en internet se explica en [Poner en marcha la red](despliegue-red.md).
 
 ## Qué guarda el servidor
 
@@ -171,7 +171,13 @@ $env:GUMMINET_FILES = "$env:TEMP\gumminet-archivos"
 cargo run -p gumminet -- serve
 ```
 
-En GummiHub, abre Comunidad y escribe `http://127.0.0.1:8790`. Crea dos cuentas, porque un miembro no puede aprobar nada.
+La web está en `http://127.0.0.1:8790`. Para que GummiHub use ese servidor en lugar de la red, inícialo así. Solo vale en una compilación de desarrollo:
+
+```powershell
+$env:GUMMIHUB_NETWORK = "http://127.0.0.1:8790"; pnpm dev
+```
+
+Crea dos cuentas, porque un miembro no puede aprobar nada.
 
 GummiHub rechaza una dirección sin cifrar que no sea la del propio equipo. En un VPS, delante tiene que haber un proxy con HTTPS. Con la base de datos pasa igual: fuera del propio equipo se exige cifrado y un certificado válido.
 
@@ -218,13 +224,25 @@ Al restaurar:
 - Los avisos de mods dañinos posteriores a la copia se conservan.
 - Una nube que vuelve atrás no pisa lo que hay en los equipos: se muestra como conflicto.
 
+## La web
+
+El mismo servidor muestra una web en español e inglés: qué es GummiHub, cómo descargarlo y los mods publicados, con búsqueda y ficha. Enseña lo mismo que vería cualquiera sin cuenta.
+
+- La dirección `/mods/ABCD-2345` abre la ficha en el idioma del navegador. Sirve para compartir.
+- No reparte archivos: dice el código para instalarlo desde GummiHub.
+- Un mod sin listar se abre con su código, y pide a los buscadores que no lo incluyan.
+- No tiene _scripts_, _cookies_ ni nada de otros sitios, salvo las imágenes, que vienen del almacén.
+- Cada página puede quedarse guardada un minuto delante del servidor. Es lo que puede tardar en desaparecer un mod retirado. La instalación lo comprueba siempre en el momento.
+
+El botón de descarga aparece con `GUMMINET_APP_VERSION`, por ejemplo `0.1.0`, y lleva al instalador de esa versión en GitHub. Sin esa variable, la web dice que todavía no se puede descargar.
+
 ## Protocolo
 
 JSON sobre HTTP, con las estructuras de `crates/community`, que comparten el servidor y la aplicación.
 
 | Petición                   | Para qué                                                                                 |
 | -------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET /v1`                  | Saber que es una comunidad y cómo se llama                                               |
+| `GET /v1`                  | Saber que es un servidor de GummiNet                                                     |
 | `POST /v1/account`         | Crear cuenta, entrar, recuperar, cambiar contraseña, borrar y salir                      |
 | `POST /v1/call`            | Todo lo demás: buscar, versiones, participar y moderar                                   |
 | `POST /v1/publish`         | Enviar una versión a revisión. Responde con su código y, si lleva archivo, dónde subirlo |

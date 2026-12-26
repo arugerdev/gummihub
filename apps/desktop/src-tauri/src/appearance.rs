@@ -34,6 +34,8 @@ pub struct Preferences {
     minimize_on_play: bool,
     check_on_start: bool,
     backdrop: Backdrop,
+    /// Shows GummiForge.
+    create_mods: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

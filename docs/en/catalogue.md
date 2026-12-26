@@ -2,7 +2,7 @@
 
 # Catalogues
 
-A catalogue is a list of mods in a `.json` file. Anyone can publish one at an `https` address, without asking GummiHub for permission. Whoever wants to use it pastes the link in "Explore", "Sources".
+A catalogue is a list of mods in a `.json` file. Anyone can publish one at an `https` address, without asking GummiHub for permission. The review team of the network can paste the link in "Explore", "Sources", to bring its mods. Nobody else sees that part.
 
 - Schema: [gummihub-catalog-1.schema.json](../schemas/gummihub-catalog-1.schema.json)
 - Example: [ejemplo-catalogo.json](../schemas/ejemplo-catalogo.json), with made-up mods

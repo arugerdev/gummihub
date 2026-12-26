@@ -1392,3 +1392,79 @@ fn a_role_only_counts_with_a_second_factor() {
     town.community.end_second("ana").unwrap();
     assert!(access(with(None), None).is_ok());
 }
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn the_website_shows_only_what_anyone_can_see_and_nobody_writes_in_its_pages() {
+    use axum::body::{Body, to_bytes};
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+
+    let town = Town::new();
+    let ana = town.person("ana", Role::Member);
+    let rita = town.person("rita", Role::Reviewer);
+    let send = |title: &str, listed: bool| {
+        let (file, bytes) = content(title);
+        let submission = Submission {
+            title: format!("<script>{title}</script>"),
+            listed,
+            ..a_mod(title, Some(file))
+        };
+        town.sends(&ana, submission, &bytes).unwrap().0
+    };
+    let approved = |title: &str, listed: bool| {
+        let code = send(title, listed);
+        town.decide(&rita, true);
+        code
+    };
+    let seen = approved("visto", true);
+    let unlisted = approved("suelto", false);
+    let harmful = approved("retirado", true);
+    town.did(&rita, withdraw(&harmful, "Es de otra persona"));
+    let pack = town.published(&ana, &rita);
+    let waiting = send("espera", true);
+
+    let database = std::env::var("GUMMINET_TEST_DATABASE").unwrap();
+    let open = || {
+        let pool = Pool::new(&database, &town.community.pool.schema)?;
+        let store = Store::Folder(town.dir.path().join("files"));
+        Community::open(pool, store, Guard::new("a secret"), room(1 << 30))
+    };
+    // Outside the runtime, because its connections cannot be closed inside.
+    let server = std::sync::Arc::new(crate::http::Server::new(open().unwrap(), None, None, None));
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let ask = |address: &str| {
+        let request = Request::get(address).body(Body::empty()).unwrap();
+        let router = crate::http::router(std::sync::Arc::clone(&server));
+        runtime.block_on(async {
+            let answer = router.oneshot(request).await.unwrap();
+            let (status, headers) = (answer.status(), answer.headers().clone());
+            let body = to_bytes(answer.into_body(), 1 << 20).await.unwrap();
+            (status, headers, String::from_utf8(body.to_vec()).unwrap())
+        })
+    };
+
+    let (status, headers, list) = ask("/es/mods");
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["cache-control"], "public, max-age=0, s-maxage=60");
+    assert!(headers.contains_key("content-security-policy"));
+    assert!(list.contains(&seen) && list.contains("&lt;script&gt;visto"));
+    for hidden in [&unlisted, &harmful, &waiting, &pack] {
+        assert!(!list.contains(hidden.as_str()), "{list}");
+    }
+    let (_, _, found) = ask("/en/mods?q=%22%3E%3Cscript%3E&order=rated");
+    assert!(!found.contains("<script"), "{found}");
+
+    let (_, _, page) = ask(&format!("/en/mods/{}", seen.to_lowercase()));
+    assert!(page.contains(&seen) && !page.contains("<script"), "{page}");
+    let (status, _, page) = ask(&format!("/en/mods/{unlisted}"));
+    assert!(status == StatusCode::OK && page.contains("noindex"));
+    for hidden in [&harmful, &waiting, &pack] {
+        let (status, headers, _) = ask(&format!("/en/mods/{hidden}"));
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(headers["cache-control"], "no-store");
+    }
+    // The answers of the programs are not kept.
+    assert_eq!(ask("/v1").1["cache-control"], "no-store");
+    drop(runtime);
+}

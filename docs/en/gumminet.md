@@ -2,9 +2,9 @@
 
 # GummiNet
 
-The community part: sharing profiles and screenshots, finding other people's and taking part. It is optional. Without choosing a server, GummiHub does not connect to any.
+The community part: sharing profiles and screenshots, finding other people's and taking part. It is optional: it can be turned off in Settings, and then GummiHub does not connect to it.
 
-**There is no public server.** There will be only one, the [official network](official-network.md). The program is ready for it and has been tested on one computer. Putting it on the internet is explained in [Setting up the network](network-setup.md).
+**It is not open yet.** There is only one, the [official network](official-network.md), and GummiHub already comes with its address. What is described here has been tested on one computer. Putting it on the internet is explained in [Setting up the network](network-setup.md).
 
 ## What the server stores
 
@@ -171,7 +171,13 @@ $env:GUMMINET_FILES = "$env:TEMP\gumminet-archivos"
 cargo run -p gumminet -- serve
 ```
 
-In GummiHub, open Community and type `http://127.0.0.1:8790`. Create two accounts, because a member cannot approve anything.
+The website is at `http://127.0.0.1:8790`. To make GummiHub use that server instead of the network, start it like this. It only works in a development build:
+
+```powershell
+$env:GUMMIHUB_NETWORK = "http://127.0.0.1:8790"; pnpm dev
+```
+
+Create two accounts, because a member cannot approve anything.
 
 GummiHub rejects an unencrypted address that is not the computer's own. On a VPS, there has to be a proxy with HTTPS in front. The same goes for the database: outside the computer itself, encryption and a valid certificate are required.
 
@@ -218,13 +224,25 @@ When restoring:
 - Warnings about harmful mods that came after the backup are kept.
 - A cloud that goes back does not overwrite what is on the computers: it is shown as a conflict.
 
+## The website
+
+The same server shows a website in Spanish and English: what GummiHub is, how to download it and the published mods, with search and sheets. It shows the same as anyone without an account would see.
+
+- The address `/mods/ABCD-2345` opens the sheet in the language of the browser. It is the one to share.
+- It hands out no files: it gives the code to install the mod from GummiHub.
+- An unlisted mod opens with its code, and asks search engines not to include it.
+- It has no scripts, cookies or anything from other sites, except the pictures, which come from the storage.
+- Each page can be kept for a minute in front of the server. That is how long a withdrawn mod can take to disappear. Installing always checks at that moment.
+
+The download button appears with `GUMMINET_APP_VERSION`, for example `0.1.0`, and leads to the installer of that version on GitHub. Without that variable, the website says that it cannot be downloaded yet.
+
 ## Protocol
 
 JSON over HTTP, with the structures in `crates/community`, shared by the server and the application.
 
 | Request                    | What it is for                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /v1`                  | Knowing that it is a community and what it is called                                       |
+| `GET /v1`                  | Knowing that it is a GummiNet server                                                       |
 | `POST /v1/account`         | Create an account, sign in, recover, change password, delete and sign out                  |
 | `POST /v1/call`            | Everything else: search, versions, take part and moderate                                  |
 | `POST /v1/publish`         | Send a version for review. Replies with its code and, if it has a file, where to upload it |

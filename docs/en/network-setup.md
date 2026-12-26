@@ -38,6 +38,8 @@ Any other S3-compatible storage works just as well, by changing the `AWS_…` va
 | `GUMMINET_BUCKET`        | `gumminet`               |
 | `GUMMINET_CLIENT_HEADER` | `x-vercel-forwarded-for` |
 
+When the installer is published on GitHub, add `GUMMINET_APP_VERSION` with its version, for example `0.1.0`, and the [website](gumminet.md#the-website) will show the download button.
+
 The password for the daily task is made up and saved on its own with this command, without showing it:
 
 ```powershell

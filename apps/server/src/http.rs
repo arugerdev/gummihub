@@ -32,8 +32,8 @@ const FILES_AT_ONCE: usize = 1;
 
 pub struct Server {
     pub community: Community,
-    /// What people read when they connect.
-    pub name: String,
+    /// The version of GummiHub that the website offers. Without one, it says that there is none yet.
+    pub app: Option<String>,
     /// The header where whoever receives the connections says who asks.
     pub client_header: Option<String>,
     /// What has to be said to ask for the work of each day.
@@ -49,13 +49,13 @@ struct Client(String);
 impl Server {
     pub fn new(
         community: Community,
-        name: String,
+        app: Option<String>,
         client_header: Option<String>,
         keep_secret: Option<String>,
     ) -> Self {
         Self {
             community,
-            name,
+            app,
             client_header,
             keep_secret,
             passwords: Semaphore::new(PASSWORDS_AT_ONCE),
@@ -81,7 +81,7 @@ impl Server {
     }
 }
 
-type Shared = State<Arc<Server>>;
+pub type Shared = State<Arc<Server>>;
 
 pub fn router(server: Arc<Server>) -> Router {
     Router::new()
@@ -107,6 +107,7 @@ pub fn router(server: Arc<Server>) -> Router {
                 .route("/v1/cloud", post(save))
                 .layer(DefaultBodyLimit::max(A_PACK)),
         )
+        .merge(crate::web::routes())
         .layer(from_fn_with_state(Arc::clone(&server), limit))
         .with_state(server)
 }
@@ -125,7 +126,8 @@ async fn limit(State(server): Shared, mut request: Request, next: Next) -> Respo
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let kept = HeaderValue::from_static("no-store");
+    headers.entry(header::CACHE_CONTROL).or_insert(kept);
     response
 }
 
@@ -173,13 +175,11 @@ async fn answer<T: IntoResponse + Send + 'static>(
 #[derive(Serialize)]
 struct About {
     service: &'static str,
-    name: String,
 }
 
-async fn about(State(server): Shared) -> impl IntoResponse {
+async fn about() -> impl IntoResponse {
     axum::Json(About {
         service: "gumminet",
-        name: server.name.clone(),
     })
 }
 

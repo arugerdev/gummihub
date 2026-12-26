@@ -2,7 +2,7 @@
 
 # GummiForge
 
-Herramienta para quien hace mods. Convierte una carpeta en un paquete que GummiHub puede importar, y antes dice qué fallaría y cómo resolverlo. Está en la aplicación, en «Crear mods», y en la terminal, con `gummiforge`. Las dos usan el mismo motor (`crates/forge`) y crean el mismo archivo.
+Herramienta para quien hace mods. Convierte una carpeta en un paquete que GummiHub puede importar, y antes dice qué fallaría y cómo resolverlo. Está en la aplicación, en «Crear mods», que se activa en Ajustes, y en la terminal, con `gummiforge`. Las dos usan el mismo motor (`crates/forge`) y crean el mismo archivo.
 
 No prepara recursos de Unreal ni compila código: parte de lo que ya has hecho con tus herramientas. **No puede saber si un mod funciona dentro del juego.**
 

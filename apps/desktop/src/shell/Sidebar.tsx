@@ -31,14 +31,15 @@ const VIEWS: [View, LucideIcon][] = [
 
 export function Sidebar() {
   const { t } = useText();
-  const { overview, route, go, network } = useHub();
+  const { overview, route, go, network, preferences } = useHub();
+  const views = VIEWS.filter(([view]) => view !== "create" || preferences.createMods);
   const pending = network.downloads?.length ?? 0;
   return (
     <header className="sidebar">
       <Logo />
       {overview && <GameMenu overview={overview} />}
       <nav aria-label={t.navigation}>
-        {VIEWS.map(([view, Icon]) => {
+        {views.map(([view, Icon]) => {
           const current = view === route.view || (view === "profiles" && route.view === "profile");
           return (
             <button

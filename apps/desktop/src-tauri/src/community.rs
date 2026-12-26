@@ -1,8 +1,8 @@
-//! Commands about the community. Without a server chosen by the user, none of them connects.
+//! Commands about the network. While the user has it turned off, none of them connects.
 
 use std::path::Path;
 
-use gummi_community::{Access, Call, Refusal, Reply, Submission, read_code};
+use gummi_community::{Access, Call, Refusal, Reply, Role, Submission, read_code};
 use gummi_core::ProfileId;
 use gummi_providers::{Community, CommunityError, web_reason};
 use gummi_storage::SettingsStore;
@@ -18,21 +18,34 @@ use crate::packs::{PackView, look_at_pack, write_pack};
 /// How Windows shows it among the credentials of the user.
 const CREDENTIAL: &str = "GummiHub";
 
-#[derive(Serialize, Deserialize)]
-struct Chosen {
+/// The only one. Its address can lead to another place without changing GummiHub.
+const ADDRESS: &str = "https://gummihub.aruger.dev";
+pub const NAME: &str = "GummiHub";
+/// Puts another server in its place. Only for whoever develops.
+#[cfg(debug_assertions)]
+const ADDRESS_OVERRIDE: &str = "GUMMIHUB_NETWORK";
+
+/// What this computer remembers of the network.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Saved {
+    /// Where the account is.
     address: String,
-    name: String,
     /// Whoever signed in last from here.
-    #[serde(default)]
     handle: Option<String>,
+    /// The server said that they review or administer. It only decides what is shown and asked
+    /// for here: the server checks it every time.
+    team: bool,
+    off: bool,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CommunityView {
     address: String,
-    name: String,
     signed_in: bool,
+    /// Can bring mods from other places.
+    team: bool,
 }
 
 impl From<CommunityError> for Failure {
@@ -45,7 +58,6 @@ impl From<CommunityError> for Failure {
                 let name = name.and_then(|name| name.as_str().map(str::to_owned));
                 ("community", name)
             }
-            CommunityError::NotACommunity => ("notACommunity", None),
             CommunityError::Unexpected(_) => ("unexpectedAnswer", None),
             CommunityError::NotReceived(_) => ("notReceived", None),
             CommunityError::Altered => ("altered", None),
@@ -63,40 +75,59 @@ pub fn store(settings_file: &Path) -> Outcome<SettingsStore> {
     SettingsStore::open(settings_file).map_err(|error| Failure::new("settings", error))
 }
 
-/// The server that is in use and the session there.
+fn official() -> Outcome<Community> {
+    #[cfg_attr(not(debug_assertions), expect(unused_mut))]
+    let mut address = ADDRESS.to_owned();
+    #[cfg(debug_assertions)]
+    if let Ok(other) = std::env::var(ADDRESS_OVERRIDE) {
+        address = other;
+    }
+    Community::at(&address).ok_or_else(|| Failure::new("other", "it is not a valid address"))
+}
+
+fn saved(settings_file: &Path) -> Outcome<Saved> {
+    let saved = store(settings_file)?.community();
+    let saved = saved.map_err(|error| Failure::new("settings", error))?;
+    Ok(saved
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default())
+}
+
+fn save(settings_file: &Path, saved: &Saved) -> Outcome<()> {
+    let text = serde_json::to_string(saved).map_err(|error| Failure::new("other", error))?;
+    store(settings_file)?
+        .set_community(&text)
+        .map_err(|error| Failure::new("settings", error))
+}
+
+/// The network and the session there.
 pub struct Visit {
-    pub name: String,
     handle: Option<String>,
+    team: bool,
     pub server: Community,
     credential: Entry,
 }
 
 impl Visit {
-    fn new(server: Community, name: String, handle: Option<String>) -> Outcome<Self> {
-        let credential = Entry::new(CREDENTIAL, server.address()).map_err(credentials)?;
-        Ok(Self {
-            name,
-            handle,
-            server,
-            credential,
-        })
-    }
-
+    /// `None` while it is turned off.
     pub fn current(settings_file: &Path) -> Outcome<Option<Self>> {
-        let chosen = store(settings_file)?.community();
-        let chosen = chosen.map_err(|error| Failure::new("settings", error))?;
-        let chosen: Option<Chosen> = chosen.and_then(|text| serde_json::from_str(&text).ok());
-        let Some(chosen) = chosen else {
+        let saved = saved(settings_file)?;
+        if saved.off {
             return Ok(None);
-        };
-        match Community::at(&chosen.address) {
-            Some(server) => Self::new(server, chosen.name, chosen.handle).map(Some),
-            None => Ok(None),
         }
+        let server = official()?;
+        // An account of another server is not one of this one.
+        let is_here = saved.address == server.address();
+        Ok(Some(Self {
+            handle: saved.handle.filter(|_| is_here),
+            team: saved.team && is_here,
+            credential: Entry::new(CREDENTIAL, server.address()).map_err(credentials)?,
+            server,
+        }))
     }
 
     pub fn needed(settings_file: &Path) -> Outcome<Self> {
-        Self::current(settings_file)?.ok_or_else(|| Failure::new("outdated", "there is no server"))
+        Self::current(settings_file)?.ok_or_else(|| Failure::new("networkOff", "it is turned off"))
     }
 
     pub fn token(&self) -> Outcome<Option<String>> {
@@ -118,17 +149,33 @@ impl Visit {
         Some(format!("{handle}@{}", self.server.address()))
     }
 
-    fn remember(&mut self, settings_file: &Path, handle: Option<String>) -> Outcome<()> {
+    fn remember(
+        &mut self,
+        settings_file: &Path,
+        handle: Option<String>,
+        team: bool,
+    ) -> Outcome<()> {
         self.handle = handle;
-        let chosen = Chosen {
+        self.team = team;
+        let saved = Saved {
             address: self.server.address().to_owned(),
-            name: self.name.clone(),
             handle: self.handle.clone(),
+            team,
+            off: false,
         };
-        let text = serde_json::to_string(&chosen).map_err(|error| Failure::new("other", error))?;
-        store(settings_file)?
-            .set_community(Some(&text))
-            .map_err(|error| Failure::new("settings", error))
+        save(settings_file, &saved)
+    }
+
+    fn is_signed_in(&self) -> Outcome<bool> {
+        Ok(self.handle.is_some() && self.token()?.is_some())
+    }
+
+    /// Whoever brings mods to the network can get them from other places.
+    pub fn may_look_elsewhere(settings_file: &Path) -> Outcome<bool> {
+        match Self::current(settings_file)? {
+            Some(visit) => Ok(visit.team && visit.is_signed_in()?),
+            None => Ok(false),
+        }
     }
 
     fn forget(&self) -> Outcome<()> {
@@ -147,10 +194,11 @@ impl Visit {
     }
 
     fn view(&self) -> Outcome<CommunityView> {
+        let signed_in = self.is_signed_in()?;
         Ok(CommunityView {
             address: self.server.address().to_owned(),
-            name: self.name.clone(),
-            signed_in: self.handle.is_some() && self.token()?.is_some(),
+            team: self.team && signed_in,
+            signed_in,
         })
     }
 }
@@ -170,34 +218,13 @@ pub async fn load_community(file: State<'_, SettingsFile>) -> Outcome<Option<Com
     .await
 }
 
+/// Turning it off does not connect either, so the session stays for when it is on again.
 #[tauri::command]
-pub async fn connect_community(
-    file: State<'_, SettingsFile>,
-    address: String,
-) -> Outcome<CommunityView> {
+pub async fn use_network(file: State<'_, SettingsFile>, on: bool) -> Outcome<()> {
     let path = file.0.clone();
     in_background(move || {
-        let server = Community::at(&address)
-            .ok_or_else(|| Failure::new("badServerAddress", "it is not a valid address"))?;
-        let name = server.name()?;
-        let mut visit = Visit::new(server, name, None)?;
-        visit.remember(&path, None)?;
-        visit.view()
-    })
-    .await
-}
-
-/// Ends the session, even if the server does not answer.
-#[tauri::command]
-pub async fn leave_community(file: State<'_, SettingsFile>) -> Outcome<()> {
-    let path = file.0.clone();
-    in_background(move || {
-        if let Some(visit) = Visit::current(&path)? {
-            sign_out(&visit)?;
-        }
-        store(&path)?
-            .set_community(None)
-            .map_err(|error| Failure::new("settings", error))
+        let saved = saved(&path)?;
+        save(&path, &Saved { off: !on, ..saved })
     })
     .await
 }
@@ -278,7 +305,7 @@ pub async fn community_access(file: State<'_, SettingsFile>, access: Access) -> 
             .set_password(&session.token)
             .map_err(credentials)?;
         if entering.is_some() {
-            visit.remember(&path, entering)?;
+            visit.remember(&path, entering, false)?;
         }
         let authenticator = session.authenticator.as_deref();
         Ok(Shown {
@@ -293,9 +320,16 @@ pub async fn community_access(file: State<'_, SettingsFile>, access: Access) -> 
 pub async fn community_call(file: State<'_, SettingsFile>, call: Call) -> Outcome<Reply> {
     let path = file.0.clone();
     in_background(move || {
-        let visit = Visit::needed(&path)?;
+        let mut visit = Visit::needed(&path)?;
         let token = visit.token()?;
-        visit.check(visit.server.call(&call, token.as_deref()))
+        let reply = visit.check(visit.server.call(&call, token.as_deref()))?;
+        if let Reply::Me(me) = &reply {
+            let team = me.role != Role::Member && !me.locked;
+            if team != visit.team {
+                visit.remember(&path, Some(me.handle.clone()), team)?;
+            }
+        }
+        Ok(reply)
     })
     .await
 }
@@ -358,5 +392,32 @@ mod tests {
         // The corner of every QR code.
         assert!(shown.drawing.starts_with("M0 0h1v1h-1zM1 0"));
         assert!(shown.side > 20);
+    }
+
+    #[test]
+    fn the_network_is_on_from_the_start_and_an_account_of_another_server_does_not_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = dir.path().join("settings.db");
+        let known = |text: String| {
+            store(&settings).unwrap().set_community(&text).unwrap();
+            let visit = Visit::current(&settings).unwrap();
+            visit.map(|visit| (visit.handle, visit.team))
+        };
+        let first = Visit::current(&settings).unwrap().unwrap();
+        assert_eq!((first.handle, first.team), (None, false));
+
+        // As it was kept when the server could be chosen.
+        let before = r#"{"address":"https://otra.example.org","name":"Otra","handle":"ana"}"#;
+        assert_eq!(known(before.into()), Some((None, false)));
+        let team = |address: &str, off| {
+            format!(r#"{{"address":"{address}","handle":"ana","team":true,"off":{off}}}"#)
+        };
+        let elsewhere = team("https://otra.example.org", false);
+        assert_eq!(known(elsewhere), Some((None, false)));
+        assert_eq!(
+            known(team(ADDRESS, false)),
+            Some((Some("ana".into()), true))
+        );
+        assert_eq!(known(team(ADDRESS, true)), None);
     }
 }

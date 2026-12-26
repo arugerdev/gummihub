@@ -2,7 +2,7 @@
 
 # The official network
 
-**Status: accepted on 2026-12-26. Phase 10 working on the internet, closed to the public**, with some [checks pending](network-setup.md#6-what-has-been-checked). Phase 11 is done in the code and [how it works](gumminet.md#mods) is described, and so is phase 12. They have yet to be put on that server. The rest is not implemented. Data looked up on 2026-12-26. Prices and limits change: they must be checked again before opening accounts.
+**Status: accepted on 2026-12-26. Phase 10 working on the internet, closed to the public**, with some [checks pending](network-setup.md#6-what-has-been-checked). Phase 11 is done in the code and [how it works](gumminet.md#mods) is described, and so are phases 12 and 13. They have yet to be put on that server. The rest is not implemented. Data looked up on 2026-12-26. Prices and limits change: they must be checked again before opening accounts.
 
 ## What changes
 
@@ -70,7 +70,7 @@ Approving reduces the risk, it does not remove it. Whoever downloads is warned, 
 
 ## Making and importing
 
-| Function                              | Proposal                                                                  |
+| Function                              | How it is                                                                 |
 | ------------------------------------- | ------------------------------------------------------------------------- |
 | Searching GitHub, URLs and catalogues | Removed for the public. Moderation uses them to bring mods to the network |
 | Importing a file from the computer    | Kept, with a warning that nobody has reviewed it                          |

@@ -312,6 +312,27 @@ Evidence from 2026-12-26, on one computer, with PostgreSQL 17, two test storages
 
 Not checked: a storage on a server of one's own, a Cloudflare tunnel, and many downloads at once.
 
-## Phases 13 and 14
+## Phase 13 · A single network and the website
 
-Not started. Multiplayer stays out until the full version is accepted.
+- [x] GummiHub comes with the official network set up. It asks for no address, and it can be turned off in Settings.
+- [x] GitHub, links and catalogues are left for the review team.
+- [x] When importing a file of one's own, it warns that nobody has reviewed it.
+- [x] "Make mods" is hidden until it is turned on in Settings.
+- [x] The server shows a website in Spanish and English, with the sheets of the mods and the download button.
+- [ ] Putting it on the internet server. It needs the approval of the owner.
+
+Evidence of 2026-12-26, on one computer, with PostgreSQL 17, the real application and made-up mods:
+
+| Criterion     | Evidence                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| First start   | With nothing set up, Explore shows the mods of the network and one click installs one with what it needs. No account.                                              |
+| Network off   | Explore and Community say so and let you turn it on. No request is made to the network.                                                                            |
+| Other sources | Without an account they are not seen, and asking for them without the screen is refused. With an administration account they appear, and without the role they go. |
+| Own files     | The warning shows when adding two PAKs.                                                                                                                            |
+| Website       | Seen on a computer and at the width of a phone, with light and dark themes. It does not show withdrawn, unapproved or unlisted mods, nor run a title with code.    |
+
+Not checked: the website on Vercel and downloading the installer, which is not published yet.
+
+## Phase 14
+
+Not started: public beta and 1.0. Multiplayer stays out until the full version is accepted.

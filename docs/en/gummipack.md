@@ -36,7 +36,7 @@ The hash proves that a file is the same one, not who made it or that it is safe.
 1. Anything that does not follow the format, is for another game or uses a newer schema is rejected.
 2. The files already in the library are read in full. An altered one counts as missing and is set aside with the name `.damaged` until there is a good copy.
 3. It shows what is missing and, if the profile already exists, what would change. No profile is modified until you confirm.
-4. The profile can be created even if files are missing. Those in the [network](gumminet.md#mods) are downloaded by themselves. The others can be [downloaded](downloads.md), if it is known from where, or chosen by hand. Only the exact ones are accepted. While any is missing, you cannot play with it.
+4. The profile can be created even if files are missing. Those in the [network](gumminet.md#mods) are downloaded by themselves. The others are chosen by hand ([more details](downloads.md#shared-profiles)). Only the exact ones are accepted. While any is missing, you cannot play with it.
 
 If two files in the pack are versions of the same mod in the destination library, it is rejected and explained, because a profile can only use one version of each mod.
 
