@@ -172,6 +172,7 @@ fn convert(release: GitHubRelease) -> Release {
         })
     });
     Release {
+        label: None,
         files: files.collect(),
         date: release
             .published_at

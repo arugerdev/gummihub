@@ -14,6 +14,7 @@ import { Cover } from "../../ui/Cover";
 import { useSharedPicture } from "../../ui/picture";
 import { FailureText } from "../FailureText";
 import { fileSize } from "../format";
+import { InstallItem } from "./InstallItem";
 
 /** Sends something to the community and shows again what there is. */
 export function useSend() {
@@ -107,7 +108,7 @@ export function ItemCard({ item }: { item: Item }) {
   return (
     <li className="card">
       <Shot image={item.image} code={item.code} alt="" />
-      <div className="card-text last">
+      <div className={item.kind === "mod" ? "card-text" : "card-text last"}>
         <h2>
           <button
             type="button"
@@ -122,6 +123,7 @@ export function ItemCard({ item }: { item: Item }) {
         <p className="aside">
           {t.by(item.author.name)}
           {item.kind === "pack" && `. ${t.modCount(item.mods)}`}
+          {item.label !== null && `. ${t.net.modVersion}: ${item.label}`}
         </p>
         {item.summary !== "" && <p className="aside summary">{item.summary}</p>}
         <p className="aside spread">
@@ -129,6 +131,11 @@ export function ItemCard({ item }: { item: Item }) {
           {item.users > 0 && <span>{t.net.usersOf(item.users)}</span>}
         </p>
       </div>
+      {item.kind === "mod" && (
+        <div className="card-actions">
+          <InstallItem item={item} />
+        </div>
+      )}
     </li>
   );
 }
@@ -146,13 +153,37 @@ export function ModList({ mods }: { mods: PackMod[] }) {
               {mod.file}, {fileSize(mod.size, language)}
             </span>
           </p>
-          <p className="aside">
-            {mod.page === null ? t.net.noOrigin : mod.page}
-            {mod.page !== null && !mod.downloadable && `. ${t.net.byHand}`}
-          </p>
+          {mod.code !== null ? (
+            <InNetwork code={mod.code} name={mod.name} />
+          ) : (
+            <p className="aside">
+              {mod.page === null ? t.net.noOrigin : mod.page}
+              {mod.page !== null && !mod.downloadable && `. ${t.net.byHand}`}
+            </p>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+function InNetwork({ code, name }: { code: string; name: string }) {
+  const { t } = useText();
+  const { show } = useHub();
+  return (
+    <p className="aside">
+      {t.net.inNetwork}{" "}
+      <button
+        type="button"
+        className="link"
+        aria-label={t.actionOn(t.seeSheet, name)}
+        onClick={() => {
+          show({ kind: "publication", code });
+        }}
+      >
+        {t.seeSheet}
+      </button>
+    </p>
   );
 }
 

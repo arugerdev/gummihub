@@ -7,15 +7,16 @@ use std::path::Path;
 
 use gummi_community::{
     LIMITS, MAX_FIRST_MOD_BYTES, MAX_MOD_BYTES, MAX_NEEDS, ModFile, ModSheet, Need, Permission,
-    Recall, Refusal, Report, Sheet, State, read_code,
+    Recall, Refusal, Release, Report, Sheet, State, read_code,
 };
 use gummi_contents::{InsideError, Inspection, SourceError, hex, inspect};
-use gummi_core::{GameNames, RelativePath, WebAddress};
+use gummi_core::{GameNames, Origin, Provider, RelativePath, WebAddress};
+use gummi_packages::Pack;
 
 use crate::check::{fold, text};
 use crate::community::{Account, Outcome, Trouble, Viewer, now, other, refuse, require};
 use crate::db::{Db, Row, Word, values};
-use crate::store::Store;
+use crate::store::{MODS, Store};
 
 /// What was sent is deleted from where it arrived after this.
 pub const ARRIVING_SECONDS: i64 = 24 * 3600;
@@ -26,7 +27,7 @@ pub fn incoming(file: i64) -> String {
 }
 
 pub fn kept(file: i64) -> String {
-    format!("mods/{file}")
+    format!("{MODS}/{file}")
 }
 
 /// A sheet whose words can be kept.
@@ -400,6 +401,103 @@ pub fn file(db: &Db, viewer: Viewer<'_>, version: i64) -> Outcome<String> {
         |row| row.get(0),
     )?;
     Ok(kept(found.ok_or(Refusal::NotFound)?))
+}
+
+/// The versions of a mod that anyone can have.
+const RELEASES: &str = "
+    SELECT p.code, v.number, v.id, s.label, v.title, a.name, v.decided_at, s.file_name, s.size,
+        s.sha256, v.mods, s.needs
+    FROM publication p JOIN account a ON a.id = p.author AND a.suspended IS NULL
+    JOIN version v ON v.publication = p.id AND v.state = 'approved'
+    JOIN sheet s ON s.version = v.id
+    WHERE p.kind = 'mod'";
+
+fn read_release(row: &Row<'_>) -> Outcome<Release> {
+    let name: Option<String> = row.get(7)?;
+    let sha256: Option<Vec<u8>> = row.get(9)?;
+    let size: i64 = row.get(8)?;
+    Ok(Release {
+        code: row.get(0)?,
+        number: row.get(1)?,
+        version: row.get(2)?,
+        label: row.get(3)?,
+        title: row.get(4)?,
+        author: row.get(5)?,
+        at: row.get(6)?,
+        file: name.zip(sha256).map(|(name, sha256)| ModFile {
+            name,
+            size: size.unsigned_abs(),
+            sha256: hex(&sha256),
+        }),
+        mods: row.get(10)?,
+        needs: serde_json::from_str(&row.get::<String>(11)?).map_err(other)?,
+    })
+}
+
+pub fn release(db: &Db, code: &str, number: Option<i64>) -> Outcome<Release> {
+    let query = format!(
+        "{RELEASES} AND p.code = $1 AND ($2::int8 IS NULL OR v.number = $2)
+         ORDER BY v.number DESC LIMIT 1"
+    );
+    let found = db.first(&query, &values![read_code(code), number], read_release)?;
+    Ok(found.ok_or(Refusal::NotFound)?)
+}
+
+pub fn releases(db: &Db) -> Outcome<Vec<Release>> {
+    let query = format!(
+        "{RELEASES} AND p.listed AND v.number = (SELECT max(number) FROM version
+            WHERE publication = p.id AND state = 'approved') ORDER BY p.id"
+    );
+    db.all(&query, &[], read_release)
+}
+
+/// Says of each mod of a pack where it is in the network, whatever whoever sent it said. One
+/// that is only found with its code is only told if they already gave that code.
+pub fn place(db: &Db, pack: &mut Pack) -> Outcome<()> {
+    let wanted: Vec<_> = pack.mods.iter().map(|m| hex(&m.content.sha256)).collect();
+    let found = db.all(
+        "SELECT DISTINCT ON (c.sha256, p.id) c.sha256, p.code, v.number, s.file_name, p.listed
+         FROM content c JOIN version v ON v.id = c.version AND v.state = 'approved'
+         JOIN sheet s ON s.version = v.id AND s.file IS NOT NULL
+         JOIN publication p ON p.id = v.publication
+         JOIN account a ON a.id = p.author AND a.suspended IS NULL
+         WHERE c.sha256 IN (SELECT decode(wanted, 'hex')
+            FROM jsonb_array_elements_text($1::text::jsonb) AS wanted)
+         ORDER BY c.sha256, p.id, v.number DESC",
+        &values![serde_json::to_string(&wanted).map_err(other)?],
+        |row| {
+            let release = gummi_core::Release {
+                tag: row.get::<i64>(2)?.to_string(),
+                file: row.get(3)?,
+            };
+            let origin = Origin::new(
+                Provider::Network,
+                &row.get::<String>(1)?,
+                Some(release),
+                None,
+            );
+            let sha256: [u8; 32] = row
+                .get::<Vec<u8>>(0)?
+                .try_into()
+                .map_err(|_| other("a content has no valid hash"))?;
+            Ok((sha256, origin, row.get::<bool>(4)?))
+        },
+    )?;
+    let mut said = std::mem::take(&mut pack.origins);
+    for (sha256, origin, listed) in found {
+        let Some(origin) = origin else { continue };
+        let given = said
+            .get(&sha256)
+            .is_some_and(|said| said.is_same_project(Provider::Network, origin.project()));
+        if listed || given {
+            pack.origins.insert(sha256, origin);
+        }
+    }
+    said.retain(|sha256, origin| {
+        origin.provider() != Provider::Network && !pack.origins.contains_key(sha256)
+    });
+    pack.origins.append(&mut said);
+    Ok(())
 }
 
 /// Someone already refused or withdrew that same file.

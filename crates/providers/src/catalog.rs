@@ -182,6 +182,7 @@ fn release(version: Version, project: &str, page: &str, at: &str) -> Result<Rele
         });
     }
     Ok(Release {
+        label: None,
         tag: version.version,
         date: version.date,
         preview: version.preview,

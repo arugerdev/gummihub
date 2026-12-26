@@ -4,6 +4,8 @@ use std::fmt;
 
 const MAX_ADDRESS: usize = 2048;
 const MAX_TEXT: usize = 255;
+/// There is only one network, and its mods have no page outside GummiHub.
+const NETWORK: &str = "https://gummihub.aruger.dev/";
 /// The same limit as in the manifest of a mod.
 const MAX_ID: usize = 64;
 
@@ -76,6 +78,8 @@ fn is_label(label: &str) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Provider {
+    /// The network of GummiHub, where a person has reviewed each file.
+    Network,
     GitHub,
     /// A list of mods that someone publishes in the format of GummiHub.
     Catalog,
@@ -85,7 +89,8 @@ pub enum Provider {
 }
 
 impl Provider {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
+        Self::Network,
         Self::GitHub,
         Self::Catalog,
         Self::NexusMods,
@@ -94,6 +99,7 @@ impl Provider {
 
     pub fn name(self) -> &'static str {
         match self {
+            Self::Network => "gumminet",
             Self::GitHub => "github",
             Self::Catalog => "catalog",
             Self::NexusMods => "nexusmods",
@@ -107,7 +113,7 @@ impl Provider {
 
     /// Whether GummiHub can download from it.
     pub fn offers_files(self) -> bool {
-        matches!(self, Self::GitHub | Self::Catalog)
+        matches!(self, Self::Network | Self::GitHub | Self::Catalog)
     }
 }
 
@@ -128,8 +134,8 @@ pub struct Release {
 }
 
 impl Origin {
-    /// `project` identifies the mod for its provider: "owner/repository" on GitHub,
-    /// "address#id" in a catalogue, and the end of its address on a site. `page` only counts
+    /// `project` identifies the mod for its provider: its code in the network, where the tag of a
+    /// release is its number, "owner/repository" on GitHub, "address#id" in a catalogue, and the end of its address on a site. `page` only counts
     /// for a catalogue. The others have theirs, so nobody can give another in their name.
     pub fn new(
         provider: Provider,
@@ -147,6 +153,13 @@ impl Origin {
             return None;
         }
         let page = match provider {
+            Provider::Network => {
+                let is_letter = |b: u8| b.is_ascii_uppercase() || b.is_ascii_digit();
+                let (first, second) = project.split_once('-')?;
+                let half = |half: &str| half.len() == 4 && half.bytes().all(is_letter);
+                let numbered = release.as_ref().is_none_or(|r| is_number(&r.tag));
+                (half(first) && half(second) && numbered).then(|| NETWORK.to_owned())?
+            }
             Provider::GitHub => {
                 let (owner, name) = project.split_once('/')?;
                 let is_name = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
@@ -300,6 +313,18 @@ mod tests {
                 "{bad}"
             );
         }
+        let numbered = |tag: &str| {
+            let file = "a.zip".into();
+            Some(Release {
+                tag: tag.into(),
+                file,
+            })
+        };
+        let network = |code, tag| Origin::new(Provider::Network, code, numbered(tag), evil);
+        assert_eq!(network("ABCD-2345", "3").unwrap().page().as_str(), NETWORK);
+        assert_eq!(network("ABCD-2345", "v3"), None);
+        assert_eq!(network("abcd2345", "3"), None);
+
         let catalog = "https://example.com/mods.json#autora.mod";
         assert!(Origin::new(Provider::Catalog, catalog, release(), evil).is_some());
         assert_eq!(

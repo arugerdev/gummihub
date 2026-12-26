@@ -9,12 +9,11 @@ use gummi_community::{
 
 use crate::check::text;
 use crate::community::{
-    Account, Notice, Outcome, end_sessions, notify, now, other, pack_mods, refuse, require,
-    write_record,
+    Account, Notice, Outcome, end_sessions, notify, now, other, refuse, require, write_record,
 };
 use crate::mods;
 use crate::people::other_person;
-use crate::publications::{find, images_of, person_line, tell_interested};
+use crate::publications::{find, images_of, pack_mods, person_line, tell_interested};
 
 fn reason_of(reason: &str) -> Outcome<String> {
     require(!reason.trim().is_empty(), Refusal::ReasonNeeded)?;
@@ -134,7 +133,7 @@ fn queue(db: &Db, me: &Account) -> Outcome<Vec<Waiting>> {
         .into_iter()
         .map(|(mut waiting, pack)| {
             waiting.images = images_of(db, waiting.version)?;
-            waiting.mods = pack_mods(waiting.kind, pack.as_deref())?;
+            waiting.mods = pack_mods(db, waiting.kind, pack.as_deref())?;
             waiting.sheet = mods::sheet(db, waiting.version)?;
             waiting.refused_before = mods::was_refused(db, waiting.version)?;
             Ok(waiting)

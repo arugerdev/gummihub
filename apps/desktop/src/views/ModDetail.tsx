@@ -217,7 +217,7 @@ function UpdateOffer({ update, profile }: { update: Update; profile: number }) {
   const queued = queuedUpdate(network, update);
   return (
     <section className="notice calm">
-      <h3>{t.newVersion(update.tag)}</h3>
+      <h3>{t.newVersion(update.label)}</h3>
       {queued ? (
         <p>
           {t.downloadStage[queued.stage]}.{" "}

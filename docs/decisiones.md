@@ -246,7 +246,7 @@ Restaurar cambia de sitio lo que había en lugar de borrarlo.
 
 La persona titular prefiere no dar una tarjeta, y Cloudflare R2 puede pedirla. El almacén de Neon da 5 GB sin ella, está junto a la base de datos y no añade otra cuenta.
 
-**Su límite son las descargas**: 5 GB al mes, compartidos con la base de datos. Al pasarlos se detiene todo hasta el mes siguiente. Basta para imágenes y pruebas, no para repartir mods en público: serían unas 100 descargas de un mod de 50 MB. Antes de la fase 12 hay que elegir otro. Cambiar solo exige copiar los archivos y otras claves.
+**Su límite son las descargas**: 5 GB al mes, compartidos con la base de datos. Al pasarlos se detiene todo hasta el mes siguiente. Basta para imágenes y pruebas, no para repartir mods en público: serían unas 100 descargas de un mod de 50 MB. Hay que elegir otro antes de abrirla (065). Cambiar solo exige copiar los archivos y otras claves.
 
 ## 057 · Una nave de bloques (2026-12-26)
 
@@ -288,9 +288,40 @@ TOTP funciona sin correo, SMS ni otro servicio. Se añade `qrcode` para dibujar 
 
 El servidor guarda la clave de forma que se puede leer, porque la necesita. Cifrarla con otra guardada al lado protegería poco.
 
+## 065 · Los mods, en un almacén aparte (2026-12-26)
+
+El plan gratuito de Neon no da para repartir mods (056). Una opción es un servidor propio en casa con un túnel de Cloudflare. Es posible, así que los mods revisados pueden ir a otro almacén. Las imágenes, las copias y la cuarentena siguen donde estaban, y sin configurarlo no cambia nada.
+
+- **Un túnel no necesita IP pública**, porque sale desde casa. Cloudflare gratis [corta cada envío en 100 MB](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/), así que el servidor manda los archivos grandes en partes de 64 MiB.
+- **Cloudflare puede limitar** una cuenta gratuita que reparta sobre todo archivos grandes. [Sus condiciones](https://www.cloudflare.com/service-specific-terms-application-services/) no dan una cifra.
+- **Si se apaga la casa, no hay descargas**, pero lo demás funciona. Lo pendiente de borrar allí espera y la copia diaria se hace igual.
+- **Hace falta un programa que hable S3.** MinIO ya no se mantiene en su edición gratuita. [Garage](https://garagehq.deuxfleurs.fr/documentation/reference-manual/s3-compatibility/) sí, aunque avisa de que un solo equipo no protege de perder el disco.
+
+Otras opciones sin tarjeta: Tigris (5 GB) y las publicaciones de GitHub, cuyas normas permiten frenar un uso excesivo. Cambiar de una a otra es copiar los archivos y poner otras claves.
+
+## 066 · La red es un proveedor más (2026-12-26)
+
+Un mod de la red se guarda con su código y el número de versión, como uno de GitHub con su proyecto y su etiqueta. Así usa la misma cola, las mismas comprobaciones y la misma forma de volver atrás.
+
+La interfaz manda un código, no una dirección. El servidor dice en ese momento qué archivo, tamaño y huella le corresponden. Un mod retirado deja de instalarse aunque la lista de la pantalla sea vieja.
+
+Que esté revisado no salta ningún paso: el código sigue pidiendo permiso.
+
+## 067 · Las versiones nuevas, sin preguntar por las propias (2026-12-26)
+
+Como con los avisos (063), el servidor da la lista entera de versiones y cada GummiHub compara. Los mods que solo se encuentran con su código no están en ella, para no revelarlos: se actualizan desde su ficha. La respuesta puede ocupar 4 MB, unos miles de mods. Si se acerca, habrá que pedirla por partes.
+
+## 068 · El servidor dice dónde está cada mod de un perfil (2026-12-26)
+
+Al pedir un perfil por su código, el servidor compara las huellas con las versiones aprobadas y corrige la procedencia. Funciona aunque quien lo compartió tuviera el mod por otra vía o mintiera, y se recalcula cada vez. Un mod sin listar solo se señala si el perfil ya llevaba su código.
+
+## 069 · Los mods, en Explorar y no en Comunidad (2026-12-26)
+
+Había dos sitios para buscar mods. Los de la red pasan a ser lo primero de Explorar. GitHub y los catálogos siguen en otras pestañas hasta la fase 13.
+
 ## Pendientes de la persona titular
 
-- Red oficial: antes de abrirla, decidir el almacén de los mods (056), normas, texto de privacidad con contacto y quién más revisa.
+- Red oficial: antes de abrirla, decidir el almacén de los mods (065), normas, texto de privacidad con contacto y quién más revisa.
 - Registrar GummiHub en Nexus Mods y en GameBanana, si se quiere descargar desde ahí.
 - Identificador definitivo de la aplicación. Ahora es `dev.gummihub.launcher`. Cambiarlo después de publicar movería la carpeta de datos.
 - Antes de repartir el instalador: incluir en él los avisos de licencia de las dependencias y decidir si se firma.

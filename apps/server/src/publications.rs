@@ -1,14 +1,15 @@
 //! What people publish. Whoever is not its author or a reviewer only gets what was approved.
 
 use gummi_community::{
-    Browse, Challenge, Comment, Item, Kind, News, Order, PAGE, Page, PersonLine, Publication,
-    Refusal, Reply, State, Submission, VersionLine, read_code,
+    Browse, Challenge, Comment, Item, Kind, News, Order, PAGE, PackMod, Page, PersonLine,
+    Publication, Refusal, Reply, State, Submission, VersionLine, read_code,
 };
+use gummi_core::Provider;
 use gummi_packages::Pack;
 
 use crate::check::{fold, text};
 use crate::community::{
-    Account, GAME, Notice, Outcome, Viewer, count_waiting, notify, now, pack_mods, random_code,
+    Account, GAME, Notice, Outcome, Room, Viewer, count_waiting, notify, now, other, random_code,
     random_id, refuse, require,
 };
 use crate::db::{Db, Row, Value, Word, values};
@@ -27,11 +28,13 @@ const ITEMS: &str = "
         (SELECT count(*) FROM rating WHERE publication = p.id),
         (SELECT count(*) FROM usage WHERE publication = p.id) AS users,
         (SELECT count(*) FROM favourite WHERE publication = p.id),
+        v.number, s.label, CASE WHEN s.file IS NOT NULL THEN s.size END,
         p.id, v.id, p.author
     FROM publication p
     JOIN version v ON v.publication = p.id AND v.number = (
         SELECT max(number) FROM version WHERE publication = p.id AND state = 'approved')
     JOIN account a ON a.id = p.author AND a.suspended IS NULL
+    LEFT JOIN sheet s ON s.version = v.id
     WHERE true";
 
 fn item(row: &Row<'_>) -> Outcome<Item> {
@@ -52,6 +55,9 @@ fn item(row: &Row<'_>) -> Outcome<Item> {
         ratings: row.get(11)?,
         users: row.get(12)?,
         favourites: row.get(13)?,
+        number: row.get(14)?,
+        label: row.get(15)?,
+        size: row.get::<Option<i64>>(16)?.map(i64::unsigned_abs),
     })
 }
 
@@ -143,7 +149,7 @@ pub fn browse(db: &Db, viewer: Viewer<'_>, wanted: Browse) -> Outcome<Page> {
 fn visible(db: &Db, code: &str) -> Outcome<(Item, i64, i64, i64)> {
     let code = read_code(code).ok_or(Refusal::NotFound)?;
     let found = db.first(&format!("{ITEMS} AND p.code = $1"), &values![code], |row| {
-        Ok((item(row)?, row.get(14)?, row.get(15)?, row.get(16)?))
+        Ok((item(row)?, row.get(17)?, row.get(18)?, row.get(19)?))
     })?;
     Ok(found.ok_or(Refusal::NotFound)?)
 }
@@ -208,7 +214,7 @@ pub fn publication(db: &Db, viewer: Viewer<'_>, code: &str) -> Outcome<Publicati
         |row| row.get(0),
     )?;
     Ok(Publication {
-        mods: pack_mods(item.kind, pack.as_deref())?,
+        mods: pack_mods(db, item.kind, pack.as_deref())?,
         listed,
         notes,
         challenge,
@@ -240,7 +246,41 @@ pub fn pack(db: &Db, code: &str) -> Outcome<String> {
         &values![version],
         |row| row.get(0),
     )?;
-    Ok(pack.ok_or(Refusal::NotFound)?)
+    let pack = read_pack(db, &pack.ok_or(Refusal::NotFound)?)?;
+    pack.to_json().map_err(other)
+}
+
+/// What is kept is what its author sent. Which of its mods are in the network is known each
+/// time that it is asked for.
+fn read_pack(db: &Db, text: &str) -> Outcome<Pack> {
+    let mut pack = Pack::parse(text, GAME).map_err(other)?;
+    mods::place(db, &mut pack)?;
+    Ok(pack)
+}
+
+pub fn pack_mods(db: &Db, kind: Kind, text: Option<&str>) -> Outcome<Vec<PackMod>> {
+    let (Kind::Pack, Some(text)) = (kind, text) else {
+        return Ok(Vec::new());
+    };
+    let pack = read_pack(db, text)?;
+    let mods = pack.mods.iter().map(|reference| {
+        let origin = pack.origins.get(&reference.content.sha256);
+        let (code, elsewhere) = match origin {
+            Some(origin) if origin.provider() == Provider::Network => {
+                (Some(origin.project().to_owned()), None)
+            }
+            origin => (None, origin),
+        };
+        PackMod {
+            name: reference.name.clone(),
+            file: reference.file_name.clone(),
+            size: reference.content.size,
+            page: elsewhere.map(|origin| origin.page().to_string()),
+            downloadable: origin.is_some_and(|origin| origin.release().is_some()),
+            code,
+        }
+    });
+    Ok(mods.collect())
 }
 
 /// Where it is in the store, if they can see it.
@@ -272,20 +312,24 @@ impl Picture {
 
 /// Reserves a place for them, if there is room. If they are not published, they will be deleted.
 /// Mods leave a quarter of it for what is not one.
-pub fn make_room(db: &Db, pictures: &[Picture], file: u64, limit: i64) -> Outcome<()> {
-    let (images, files): (i64, i64) = db.one(
+pub fn make_room(db: &Db, pictures: &[Picture], file: u64, room: Room) -> Outcome<()> {
+    let (images, files, arriving): (i64, i64, i64) = db.one(
         "SELECT (SELECT coalesce(sum(size), 0)::int8 FROM image),
-            (SELECT coalesce(sum(size), 0)::int8 FROM sheet WHERE file IS NOT NULL)",
+            (SELECT coalesce(sum(size), 0)::int8 FROM sheet WHERE file IS NOT NULL),
+            (SELECT coalesce(sum(size), 0)::int8 FROM sheet
+                WHERE file IS NOT NULL AND report IS NULL)",
         &[],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
     )?;
     let new: usize = pictures.iter().map(|picture| picture.bytes.len()).sum();
-    let files = files.saturating_add(i64::try_from(file).unwrap_or(i64::MAX));
-    let all = files.saturating_add(images + new as i64);
-    require(
-        all <= limit && (file == 0 || files <= limit / 4 * 3),
-        Refusal::NoRoom,
-    )?;
+    let with = |files: i64| files.saturating_add(i64::try_from(file).unwrap_or(i64::MAX));
+    let here = with(if room.mods.is_some() { arriving } else { files });
+    let all = here.saturating_add(images + new as i64);
+    let fits = all <= room.all && (file == 0 || here <= room.all / 4 * 3);
+    let fits_apart = room
+        .mods
+        .is_none_or(|limit| file == 0 || with(files) <= limit);
+    require(fits && fits_apart, Refusal::NoRoom)?;
     for picture in pictures {
         db.execute(
             "INSERT INTO leftover VALUES ($1, $2)",
@@ -419,7 +463,7 @@ pub fn submit(
             &title,
             &summary,
             notes,
-            kept.map_err(crate::community::other)?,
+            kept.map_err(other)?,
             mods.len(),
             pack.as_ref().and_then(|pack| pack.steam_build.as_ref()),
             fold(&words.join(" ")),

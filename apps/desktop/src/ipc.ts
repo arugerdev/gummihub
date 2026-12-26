@@ -179,6 +179,7 @@ export interface Failure {
     | "notACommunity"
     | "badServerAddress"
     | "badCode"
+    | "onlyALink"
     | "credentials"
     | "other";
   subject: string | null;
@@ -222,7 +223,7 @@ export interface Profile {
   playedAt: number | null;
 }
 
-export type Provider = "github" | "catalog" | "nexusmods" | "gamebanana";
+export type Provider = "gumminet" | "github" | "catalog" | "nexusmods" | "gamebanana";
 
 /** Where a mod is published. */
 export interface Origin {
@@ -414,6 +415,8 @@ export interface Explore {
   }[];
   entries: Entry[];
   updates: Update[];
+  /** The mods of the network that are in the library, with the highest version that is here. */
+  installed: { code: string; modId: number; number: number }[];
 }
 
 /** A mod that a source offers. */
@@ -453,6 +456,8 @@ export interface Update {
   provider: Provider;
   project: string;
   tag: string;
+  /** How its author calls that version. */
+  label: string;
   /** The one that takes the place of the current one, if there is no doubt. */
   file: string | null;
   files: string[];
@@ -598,6 +603,20 @@ export const downloadFile = (profile: number, wanted: Wanted) =>
   invoke<Download[]>("download_file", { profile, wanted });
 export const downloadMissing = (profile: number, id: string) =>
   invoke<Download[]>("download_missing", { profile, id });
+/** Brings a mod of the network, with the others that it needs. */
+export const installMod = (profile: number, code: string) =>
+  invoke<{
+    downloads: Download[];
+    /** What it needs and is not in the network. */
+    byHand: string[];
+    /** What it needs that is in the library but not on. */
+    off: string[];
+  }>("install_mod", { profile, code });
+/** Downloads all that a profile lacks and the network has. */
+export const completeProfile = (profile: number) =>
+  invoke<{ downloads: Download[]; failures: ImportReport["failures"] }>("complete_profile", {
+    profile,
+  });
 export const pauseDownload = (id: number) => invoke<Download[]>("pause_download", { id });
 export const resumeDownload = (id: number) => invoke<Download[]>("resume_download", { id });
 export const removeDownload = (id: number) => invoke<Download[]>("remove_download", { id });

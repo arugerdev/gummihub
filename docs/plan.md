@@ -289,6 +289,29 @@ Sin comprobar: archivos grandes en el almacén real, un mod que el antivirus det
 
 **Fallo conocido, anterior a esta fase.** Después de elegir un archivo o una carpeta, a veces el proceso de GummiHub no termina al cerrar la ventana. Pasa también al importar mods. Falta encontrar la causa.
 
-## Fases 12 a 14
+## Fase 12 · Explorar e instalar
+
+- [x] Explorar se abre con los mods de la red, para buscarlos e instalarlos con un clic junto con lo que necesiten.
+- [x] «Buscar novedades» y actualizar, sin decir al servidor qué tiene cada persona.
+- [x] Un código trae un perfil y descarga solo todo lo que esté en la red.
+- [x] Los mods revisados pueden guardarse en un almacén aparte, con su propio límite de espacio.
+- [ ] Elegir y poner en marcha ese almacén. Lo decide la persona titular.
+- [ ] Ponerlo en el servidor de internet. Necesita la aprobación de la persona titular.
+
+Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, dos almacenes de prueba que comprueban las firmas como S3, un juego simulado y mods inventados. Dos aplicaciones reales a la vez:
+
+| Criterio           | Evidencia                                                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Instalar           | Un clic trae el mod y el otro que necesita, y avisa de lo que no está en la red. Funciona sin cuenta.                                  |
+| Código             | Un mod con código entra desactivado y pide permiso, aunque esté revisado.                                                              |
+| Actualizar         | «Buscar novedades» encuentra la versión nueva. Al actualizar, la anterior se conserva.                                                 |
+| Perfil por código  | En el segundo programa, tres mods se descargan y quedan activados sin hacer nada más. El que se retiró de la red se señala como falta. |
+| Almacén aparte     | Un mod de 73 MB llega en dos partes al almacén de mods. Lo que está en cuarentena se queda en el otro.                                 |
+| Almacén apagado    | Explorar funciona y la descarga reintenta. Al volver, sigue.                                                                           |
+| Archivo manipulado | Uno cambiado dentro del almacén se rechaza y no entra en la biblioteca.                                                                |
+
+Sin comprobar: un almacén en un servidor propio, un túnel de Cloudflare, y muchas descargas a la vez.
+
+## Fases 13 y 14
 
 Sin empezar. El multijugador queda fuera hasta aceptar la versión completa.

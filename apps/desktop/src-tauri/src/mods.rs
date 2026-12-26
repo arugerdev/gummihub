@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use gummi_core::{
     Content, DesiredFile, ManagedFile, Mod, ModId, ModVersion, Origin, Problem, Profile, ProfileId,
-    RelativePath, Resolution, RestoreReason, Role, Settings, VersionId,
+    Provider, RelativePath, Resolution, RestoreReason, Role, Settings, VersionId,
 };
 use gummi_deployment::{DeployError, Deployment};
 use gummi_games::kh3;
@@ -885,7 +885,9 @@ pub fn note_origin(library: &mut Library, found: &[Imported], origin: &Origin) -
     let only_loader = found.iter().all(|item| is_loader(&item));
     for item in found.iter().filter(|item| only_loader || !is_loader(item)) {
         let exact = origins.get(&item.content.sha256).is_some_and(|known| {
-            known.seen
+            // The network has reviewed that same file, and says when there is another.
+            origin.provider() != Provider::Network
+                && known.seen
                 && known.origin.release().is_some()
                 && !known
                     .origin

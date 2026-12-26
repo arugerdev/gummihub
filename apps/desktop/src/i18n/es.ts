@@ -184,7 +184,7 @@ export const es = {
   behaviour: "Comportamiento",
   minimizeOnPlay: "Minimizar al jugar",
   checkOnStart: "Buscar novedades al abrir",
-  checkOnStartNote: "Pregunta a tus orígenes si hay versiones nuevas. No descarga nada.",
+  checkOnStartNote: "Pregunta a la red y a tus orígenes si hay versiones nuevas. No descarga nada.",
   textSize: "Tamaño del texto",
   textSizes: { normal: "Normal", large: "Grande", larger: "Muy grande" },
   contrast: "Más contraste",
@@ -555,6 +555,14 @@ export const es = {
   packAvailable: "Lo tienes",
   packMissingNote:
     "Puedes crear el perfil ahora y añadir después los archivos que faltan. GummiHub solo aceptará exactamente esos.",
+  packFromNetwork: (count: number, size: string) =>
+    count === 1
+      ? `Falta 1 que está en la red (${size}): GummiHub lo descargará al crear el perfil.`
+      : `Faltan ${String(count)} que están en la red (${size}): GummiHub los descargará al crear el perfil.`,
+  downloadFromNetwork: (count: number, size: string) =>
+    count === 1
+      ? `Descargar el que está en la red (${size})`
+      : `Descargar los ${String(count)} que están en la red (${size})`,
   packOtherBuild:
     "Se exportó desde otra versión del juego. Puede que algún mod no funcione igual en la tuya.",
   packExisting: (name: string) => `Tu perfil «${name}» viene de aquí`,
@@ -607,17 +615,22 @@ export const es = {
   addLink: "Añadir",
   connecting: "Conectando…",
   checkSources: "Buscar novedades",
-  sourcesChecked:
-    "Orígenes comprobados. Si un mod tuyo tiene versión nueva, lo verás en tu perfil.",
+  sourcesChecked: "Comprobado. Si un mod tuyo tiene versión nueva, lo verás en tu perfil.",
   sourceAdded: (name: string) => `${name} está ahora entre tus orígenes.`,
   sourceFailed: (name: string) => `No se ha podido comprobar ${name}`,
   pageTitle: (provider: string) => `Es una página de ${provider}`,
   pageBody:
     "GummiHub no descarga de ahí por ti. Abre la página, descarga el archivo con tu navegador y después impórtalo aquí: quedará anotado de dónde viene.",
   openPage: "Abrir página",
+  seeSheet: "Ver ficha",
+  theNetwork: "La red",
+  fromSources: "De tus orígenes",
+  noNetwork:
+    "Aquí están los mods que el equipo de revisión ha probado, para instalarlos con un clic. Para verlos, conecta antes con la comunidad.",
   importDownloaded: "Importar lo descargado…",
   browse: (provider: string) => `Ver mods en ${provider}`,
   provider: {
+    gumminet: "Red de GummiHub",
     github: "GitHub",
     catalog: "Catálogo",
     nexusmods: "Nexus Mods",
@@ -796,14 +809,13 @@ export const es = {
     introServer:
       "Cada comunidad vive en un servidor que alguien mantiene. Escribe la dirección de la tuya para entrar.",
     introPrivacy:
-      "Antes de conectar no se envía nada. Después, GummiHub solo habla con ese servidor cuando usas esta parte o si activas la nube, y quienes lo mantienen ven lo que publicas, tu usuario y tu dirección de internet. De tus mods solo se suben los archivos que tú envíes. También pide al empezar la lista de mods retirados por ser dañinos, sin decir cuáles tienes.",
+      "Antes de conectar no se envía nada. Después, GummiHub solo habla con ese servidor cuando usas esta parte o si activas la nube, y quienes lo mantienen ven lo que publicas, tu usuario y tu dirección de internet. De tus mods solo se suben los archivos que tú envíes. También pide al empezar la lista de mods retirados por ser dañinos, sin decir cuáles tienes. Al buscar novedades pide entera la lista de versiones, por lo mismo.",
     serverAddress: "Dirección del servidor",
     connect: "Conectar",
     leave: "Salir de esta comunidad",
     signIn: "Entrar",
     tabs: {
       packs: "Descubrir",
-      mods: "Mods",
       captures: "Capturas",
       challenges: "Desafíos",
       people: "Personas",
@@ -829,8 +841,11 @@ export const es = {
       "Cada archivo se publica con el permiso de su autor y después de que el equipo de revisión lo haya analizado y probado. Eso reduce el riesgo, pero no garantiza que sea seguro.",
     linkNote:
       "El equipo de revisión ha comprobado el enlace, no el archivo. Se descarga en su página, fuera de GummiHub.",
-    noInstallYet:
-      "De momento aquí solo se consulta su ficha: GummiHub todavía no instala estos mods.",
+    update: "Actualizar",
+    inNetwork: "Está en la red, así que se descarga solo.",
+    needsByHand: (names: string) =>
+      `También necesita ${names}, que no se descarga desde la red. Mira su ficha.`,
+    needsOn: (names: string) => `Necesita ${names}. Lo tienes, pero no está activo en este perfil.`,
     noCaptures: "Todavía no hay capturas.",
     packsNote:
       "Un perfil compartido solo dice qué mods lleva y en qué orden. Que esté aprobado no garantiza que sus mods sean seguros ni que funcionen.",
@@ -1330,6 +1345,7 @@ export const es = {
     notACommunity: () => "En esa dirección no hay un servidor de comunidad de GummiHub.",
     badServerAddress: () =>
       "Esa dirección no vale. Tiene que ser un nombre como comunidad.ejemplo.org, y la conexión será cifrada.",
+    onlyALink: () => "La red no tiene su archivo, solo el enlace a su página. Mira su ficha.",
     badCode: () => "Ese código no vale. Tiene 8 letras o números, como ABCD-2345.",
     credentials: () => "Windows no ha dejado guardar o leer la sesión en sus credenciales.",
     anotherMod: (name: string) =>

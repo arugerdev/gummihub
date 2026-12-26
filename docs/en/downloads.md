@@ -9,6 +9,7 @@ GummiHub searches for and downloads mods with `crates/providers`. It only connec
 | Source                           | What GummiHub does                                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | A file or folder on the computer | Imports them. No internet needed.                                                                                  |
+| The [network](gumminet.md#mods)  | Shows the reviewed mods and installs them with one click, with what they need. You have to be in the community.    |
 | GitHub                           | Searches projects, shows their releases and downloads ZIPs and PAKs. It uses the public API, with no account.      |
 | A [catalogue](catalogue.md)      | Shows and downloads what someone publishes in a JSON file.                                                         |
 | Nexus Mods and GameBanana        | Opens the page in the browser. The person downloads the file and imports it, and the page it came from is recorded |
@@ -58,7 +59,16 @@ A correct SHA-256 says it is the published file. It does not say who made it or 
 
 If it is not clear which file replaces the installed one, it asks. When a download brings several mods, each one updates the one with the same name, and those that were turned off stay that way.
 
+### Mods of the network
+
+- They are asked for by their code. The server answers with the approved version, its size and its hash. If it has been withdrawn, it is not installed.
+- What a mod needs is downloaded first, if it is in the network and not in the library. The rest is mentioned, to look for it by hand.
+- "Check for news" asks for the whole list of versions and compares on the computer: the server does not know which mods each person has. Those only found with their code are updated from their sheet.
+- After going back to a previous version, the one left behind is not offered again.
+
 ### Shared profiles
+
+When a profile is created from a code, all that is in the network is downloaded by itself, and its size is shown beforehand. Those that are not there have to be found.
 
 An incomplete profile can have what is missing downloaded, if whoever shared it said where from. Only the exact file works: another version does not complete it. The source is written by whoever shares, so it is shown for the person to decide.
 
@@ -67,7 +77,7 @@ What is downloaded goes only into the profile that was in use when it was reques
 ## Security
 
 - Only `https`, with the Windows certificates and its proxy.
-- Addresses with a username or password are not accepted, nor are those that lead to the computer itself or to the local network, not even after a redirect.
+- Addresses with a username or password are not accepted, nor are those that lead to the computer itself or to the local network, not even after a redirect. The exception is a community server on the computer itself, for testing.
 - The name of a downloaded file does not decide where it is saved.
 - Responses have a maximum size. A web page instead of the file is rejected.
 - The interface does not send addresses to Windows: it asks to open the page of a known source.

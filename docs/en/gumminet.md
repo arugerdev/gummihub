@@ -54,7 +54,7 @@ Suspending an account closes its sessions and hides its things. It can be undone
 
 ## Mods
 
-For now they can be sent and reviewed, and their sheet can be read. Installing them from here comes with phase 12.
+They are sent, reviewed and installed from Explore, also without an account. [What happens with each download](downloads.md#mods-of-the-network).
 
 **The sheet** gives name, version, description, authors, permission, page, what it needs and up to 4 pictures. The permission is one of these:
 
@@ -145,11 +145,12 @@ The log may name a deleted account until it expires.
 
 They are counted in the database, with a hash of the address or account that is deleted within a day or two. That way they hold even if there are several copies of the server at once. The exception is requests per minute, which each copy counts in memory.
 
-Pictures and mods take up at most 4 GB, and mods three quarters of that. When that is reached, the server accepts no more, so as not to go beyond what is free.
+Pictures and mods take up at most 4 GB, and mods three quarters of that. When that is reached, the server accepts no more, so as not to go beyond what is free. `GUMMINET_ROOM_GIB` changes that figure. With a separate storage, reviewed mods only count towards theirs.
 
 ## Where the data is
 
 - **PostgreSQL**: everything except the files.
+- **Separate storage for mods**, optional: only those already reviewed. It is explained in [Setting up the network](network-setup.md#7-storage-for-the-mods).
 - **File storage**: pictures, mods and daily backups. It can be a folder or an S3-compatible service. The network uses Neon's. It is private: the server checks the permission and gives an address that expires in 5 minutes.
 
 There are two ways to run it, with the same code: `gumminet serve`, a normal program, and `apps/vercel`, for Vercel.
@@ -225,9 +226,9 @@ JSON over HTTP, with the structures in `crates/community`, shared by the server 
 | -------------------------- | ------------------------------------------------------------------------------------------ |
 | `GET /v1`                  | Knowing that it is a community and what it is called                                       |
 | `POST /v1/account`         | Create an account, sign in, recover, change password, delete and sign out                  |
-| `POST /v1/call`            | Everything else: search, take part and moderate                                            |
+| `POST /v1/call`            | Everything else: search, versions, take part and moderate                                  |
 | `POST /v1/publish`         | Send a version for review. Replies with its code and, if it has a file, where to upload it |
-| `GET /v1/packs/{code}`     | The approved GummiPack                                                                     |
+| `GET /v1/packs/{code}`     | The approved GummiPack, with the mods that the network has                                 |
 | `GET /v1/images/{id}`      | A picture, or the temporary address where it is                                            |
 | `PUT /v1/files/{version}`  | Upload the file of a mod, if the server stores in a folder                                 |
 | `POST /v1/files/{version}` | Check what was uploaded and send it for review                                             |

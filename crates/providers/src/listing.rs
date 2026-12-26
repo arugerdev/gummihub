@@ -26,6 +26,9 @@ pub struct Entry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Release {
     pub tag: String,
+    /// How its author calls it, if the tag is only for its source.
+    #[serde(default)]
+    pub label: Option<String>,
     /// "2026-12-25".
     pub date: Option<String>,
     /// Its author does not consider it finished.
@@ -167,6 +170,7 @@ mod tests {
         };
         Release {
             tag: tag.into(),
+            label: None,
             date: None,
             preview,
             tested_on: Vec::new(),

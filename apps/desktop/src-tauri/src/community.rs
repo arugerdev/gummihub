@@ -65,7 +65,7 @@ pub fn store(settings_file: &Path) -> Outcome<SettingsStore> {
 
 /// The server that is in use and the session there.
 pub struct Visit {
-    name: String,
+    pub name: String,
     handle: Option<String>,
     pub server: Community,
     credential: Entry,

@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gummi_core::Content;
-use rusty_s3::actions::ListObjectsV2;
+use rusty_s3::actions::{CreateMultipartUpload, ListObjectsV2};
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 use sha2::{Digest, Sha256};
-use ureq::Agent;
+use ureq::{Agent, SendBody};
 
 use crate::community::{Outcome, Trouble, other};
 
@@ -20,10 +20,20 @@ const THEIRS: Duration = Duration::from_secs(300);
 /// To begin sending a file. It can take longer to arrive.
 const SENDING: Duration = Duration::from_secs(900);
 const MAX_FILE: u64 = 1 << 30;
+/// A larger file goes in parts: there can be someone in between who does not take it whole, as
+/// Cloudflare over 100 MB.
+const PART: u64 = 64 << 20;
+/// What is looked at of an answer that confirms a file.
+const MAX_WORDS: u64 = 1 << 20;
 
 pub enum Store {
     Folder(PathBuf),
     Bucket(Box<Remote>),
+    /// The mods that have been checked are somewhere else than the rest.
+    Apart {
+        own: Box<Store>,
+        mods: Box<Store>,
+    },
 }
 
 pub struct Remote {
@@ -67,8 +77,13 @@ impl Store {
         })))
     }
 
+    fn of<'a>(own: &'a Self, mods: &'a Self, key: &str) -> &'a Self {
+        if folder_of(key) == MODS { mods } else { own }
+    }
+
     pub fn put(&self, key: &str, bytes: &[u8]) -> Outcome<()> {
         match self {
+            Self::Apart { own, mods } => Self::of(own, mods, key).put(key, bytes),
             Self::Folder(folder) => {
                 let path = folder.join(key);
                 let partial = path.with_extension("partial");
@@ -93,6 +108,7 @@ impl Store {
     /// The same with one that is not held in memory.
     pub fn put_file(&self, key: &str, file: &File) -> Outcome<()> {
         match self {
+            Self::Apart { own, mods } => Self::of(own, mods, key).put_file(key, file),
             Self::Folder(folder) => {
                 let path = folder.join(key);
                 let write = || {
@@ -104,6 +120,10 @@ impl Store {
                 write().map_err(other)
             }
             Self::Bucket(remote) => {
+                let size = file.metadata().map_err(other)?.len();
+                if size > PART {
+                    return remote.put_parts(key, file, size, PART);
+                }
                 let action = remote
                     .bucket
                     .put_object(Some(&remote.credentials), key)
@@ -118,6 +138,7 @@ impl Store {
     pub fn fetch(&self, key: &str, to: &Path, size: u64) -> Outcome<Option<Content>> {
         let mut answer;
         let mut from: Box<dyn Read> = match self {
+            Self::Apart { own, mods } => return Self::of(own, mods, key).fetch(key, to, size),
             Self::Folder(folder) => match File::open(folder.join(key)) {
                 Ok(file) => Box::new(file),
                 Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -157,8 +178,10 @@ impl Store {
     /// Where whoever has the address can leave a file of exactly that size, without passing
     /// through this server. A folder has none.
     pub fn place(&self, key: &str, size: u64) -> Option<String> {
-        let Self::Bucket(remote) = self else {
-            return None;
+        let remote = match self {
+            Self::Apart { own, mods } => return Self::of(own, mods, key).place(key, size),
+            Self::Bucket(remote) => remote,
+            Self::Folder(_) => return None,
         };
         let credentials = Some(&remote.credentials);
         let mut action = remote.bucket.put_object(credentials, key);
@@ -169,6 +192,7 @@ impl Store {
 
     pub fn get(&self, key: &str) -> Outcome<Option<Vec<u8>>> {
         match self {
+            Self::Apart { own, mods } => Self::of(own, mods, key).get(key),
             Self::Folder(folder) => match fs::read(folder.join(key)) {
                 Ok(bytes) => Ok(Some(bytes)),
                 Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
@@ -188,6 +212,7 @@ impl Store {
 
     pub fn give(&self, key: &str) -> Outcome<Option<Given>> {
         match self {
+            Self::Apart { own, mods } => Self::of(own, mods, key).give(key),
             Self::Folder(_) => Ok(self.get(key)?.map(Given::Bytes)),
             Self::Bucket(remote) => {
                 let action = remote
@@ -202,6 +227,7 @@ impl Store {
     /// It is also right if there was none.
     pub fn delete(&self, key: &str) -> Outcome<()> {
         match self {
+            Self::Apart { own, mods } => Self::of(own, mods, key).delete(key),
             Self::Folder(folder) => match fs::remove_file(folder.join(key)) {
                 Err(error) if error.kind() != ErrorKind::NotFound => Err(other(error)),
                 _ => Ok(()),
@@ -220,6 +246,7 @@ impl Store {
     /// The names of what is directly in one of its folders.
     pub fn names(&self, folder: &str) -> Outcome<Vec<String>> {
         match self {
+            Self::Apart { own, mods } => Self::of(own, mods, folder).names(folder),
             Self::Folder(root) => names_in(&root.join(folder)),
             Self::Bucket(remote) => {
                 let prefix = format!("{folder}/");
@@ -247,6 +274,68 @@ impl Store {
             }
         }
     }
+}
+
+impl Remote {
+    fn put_parts(&self, key: &str, file: &File, size: u64, part: u64) -> Outcome<()> {
+        let credentials = Some(&self.credentials);
+        let action = self.bucket.create_multipart_upload(credentials, key);
+        let begun = self.agent.post(action.sign(OURS).as_str()).send_empty();
+        let (_, begun) = expect(begun, &[200])?;
+        let begun = String::from_utf8(begun).map_err(other)?;
+        let begun = CreateMultipartUpload::parse_response(&begun)
+            .map_err(|_| other("the store does not begin a file in parts"))?;
+        let id = begun.upload_id();
+        let sent = self.send_parts(key, id, file, size, part);
+        if sent.is_err() {
+            // Otherwise what did arrive would go on taking room.
+            let action = self.bucket.abort_multipart_upload(credentials, key, id);
+            let _ = self.agent.delete(action.sign(OURS).as_str()).call();
+        }
+        sent
+    }
+
+    fn send_parts(&self, key: &str, id: &str, file: &File, size: u64, part: u64) -> Outcome<()> {
+        let credentials = Some(&self.credentials);
+        let mut marks = Vec::new();
+        for (number, start) in (1..).zip((0..size).step_by(part as usize)) {
+            let action = self.bucket.upload_part(credentials, key, number, id);
+            let length = part.min(size - start);
+            let mut content = file.take(length);
+            let request = self.agent.put(action.sign(OURS).as_str());
+            let request = request.header("content-length", length.to_string());
+            let answer = request.send(SendBody::from_reader(&mut content));
+            let answer = right(answer, &[200])?;
+            let mark = answer.headers().get("etag");
+            let mark = mark.and_then(|mark| mark.to_str().ok());
+            let mark = mark.ok_or_else(|| other("the store does not confirm a part"))?;
+            marks.push(mark.to_owned());
+        }
+        let marks = marks.iter().map(String::as_str);
+        let action = self
+            .bucket
+            .complete_multipart_upload(credentials, key, id, marks);
+        let address = action.sign(OURS);
+        let done = self.agent.post(address.as_str()).send(action.body());
+        let mut done = right(done, &[200])?;
+        // It can say that it failed with the status of a success.
+        let mut words = String::new();
+        let mut body = done.body_mut().as_reader().take(MAX_WORDS);
+        body.read_to_string(&mut words).map_err(failed)?;
+        let whole = words.contains("CompleteMultipartUploadResult");
+        if whole {
+            Ok(())
+        } else {
+            Err(other("the store does not join the parts"))
+        }
+    }
+}
+
+/// Where the mods that have been checked are.
+pub const MODS: &str = "mods";
+
+pub fn folder_of(key: &str) -> &str {
+    key.split('/').next().unwrap_or(key)
 }
 
 pub fn names_in(folder: &Path) -> Outcome<Vec<String>> {
@@ -320,6 +409,29 @@ mod tests {
         )
     }
 
+    async fn join(
+        files: Files,
+        Path(key): Path<String>,
+        Query(asked): Query<BTreeMap<String, String>>,
+        said: String,
+    ) -> String {
+        let answer = |name: &str, inside: &str| {
+            let space = "http://s3.amazonaws.com/doc/2006-03-01/";
+            format!("<{name} xmlns=\"{space}\">{inside}</{name}>")
+        };
+        if asked.contains_key("uploads") {
+            let id = "<UploadId>one</UploadId>";
+            return answer("InitiateMultipartUploadResult", id);
+        }
+        assert_eq!(asked["uploadId"], "one");
+        let mut files = files.lock().unwrap();
+        let parts = said.matches("<PartNumber>").count();
+        let parts = (1..=parts).map(|number| files.remove(&format!("parts/{number}")).unwrap());
+        let whole = parts.collect::<Vec<_>>().concat();
+        files.insert(key, whole.into());
+        answer("CompleteMultipartUploadResult", "<ETag>all</ETag>")
+    }
+
     /// One that keeps things as S3 does, and gives the names one by one.
     fn bucket() -> Store {
         let router = Router::new()
@@ -327,10 +439,17 @@ mod tests {
             .route(
                 "/town/{*key}",
                 put(
-                    async |files: Files, Path(key): Path<String>, bytes: Bytes| {
-                        files.lock().unwrap().insert(key, bytes);
+                    async |files: Files,
+                           Path(key): Path<String>,
+                           Query(asked): Query<BTreeMap<String, String>>,
+                           bytes: Bytes| {
+                        // The parts are kept apart until they are joined.
+                        let part = asked.get("partNumber").map(|n| format!("parts/{n}"));
+                        files.lock().unwrap().insert(part.unwrap_or(key), bytes);
+                        [("etag", "\"a part\"")]
                     },
                 )
+                .post(join)
                 .get(async |files: Files, Path(key): Path<String>| {
                     let found = files.lock().unwrap().get(&key).cloned();
                     found.ok_or(StatusCode::NOT_FOUND)
@@ -354,9 +473,29 @@ mod tests {
     }
 
     #[test]
+    fn a_large_file_goes_in_parts() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("sent");
+        std::fs::write(&path, "seven..").unwrap();
+        let store = bucket();
+        let Store::Bucket(remote) = &store else {
+            panic!("it is a bucket");
+        };
+        let file = File::open(&path).unwrap();
+        remote.put_parts("mods/1", &file, 7, 3).unwrap();
+        assert_eq!(store.get("mods/1").unwrap().unwrap(), b"seven..");
+        assert_eq!(store.names("mods").unwrap(), ["1"]);
+    }
+
+    #[test]
     fn a_folder_and_a_bucket_do_the_same() {
         let dir = tempfile::TempDir::new().unwrap();
-        for store in [Store::Folder(dir.path().join("files")), bucket()] {
+        let folder = |name| Store::Folder(dir.path().join(name));
+        let apart = Store::Apart {
+            own: Box::new(folder("own")),
+            mods: Box::new(bucket()),
+        };
+        for store in [folder("files"), bucket(), apart] {
             assert_eq!(store.get("images/1").unwrap(), None);
             for key in ["images/1", "images/2", "images/3", "copies/a b"] {
                 store.put(key, key.as_bytes()).unwrap();

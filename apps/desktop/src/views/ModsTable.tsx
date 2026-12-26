@@ -348,8 +348,8 @@ function Status({
       <button
         type="button"
         className="small accent"
-        aria-label={t.actionOn(t.newVersion(update.tag), mod.name)}
-        title={t.newVersion(update.tag)}
+        aria-label={t.actionOn(t.newVersion(update.label), mod.name)}
+        title={t.newVersion(update.label)}
         onClick={() => {
           const { file } = update;
           if (file === null) hub.show({ kind: "mod", id: mod.id });

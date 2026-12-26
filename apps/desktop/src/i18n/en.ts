@@ -175,7 +175,8 @@ export const en: typeof es = {
   behaviour: "Behaviour",
   minimizeOnPlay: "Minimise when playing",
   checkOnStart: "Look for news when opening",
-  checkOnStartNote: "Asks your sources whether there are new versions. It downloads nothing.",
+  checkOnStartNote:
+    "Asks the network and your sources whether there are new versions. It downloads nothing.",
   textSize: "Text size",
   textSizes: { normal: "Normal", large: "Large", larger: "Very large" },
   contrast: "More contrast",
@@ -540,6 +541,14 @@ export const en: typeof es = {
   packAvailable: "You have it",
   packMissingNote:
     "You can create the profile now and add the missing files later. GummiHub will only accept exactly those.",
+  packFromNetwork: (count, size) =>
+    count === 1
+      ? `1 is missing and is in the network (${size}): GummiHub will download it when the profile is created.`
+      : `${String(count)} are missing and are in the network (${size}): GummiHub will download them when the profile is created.`,
+  downloadFromNetwork: (count, size) =>
+    count === 1
+      ? `Download the one in the network (${size})`
+      : `Download the ${String(count)} in the network (${size})`,
   packOtherBuild:
     "It was exported from another version of the game. Some mods may not work the same in yours.",
   packExisting: (name) => `Your profile "${name}" comes from here`,
@@ -594,16 +603,22 @@ export const en: typeof es = {
   connecting: "Connecting…",
   checkSources: "Check for news",
   sourcesChecked:
-    "Sources checked. If one of your mods has a new version, you will see it in your profile.",
+    "Checked. If one of your mods has a new version, you will see it in your profile.",
   sourceAdded: (name) => `${name} is now one of your sources.`,
   sourceFailed: (name) => `${name} could not be checked`,
   pageTitle: (provider) => `It is a page of ${provider}`,
   pageBody:
     "GummiHub does not download from there for you. Open the page, download the file with your browser and then import it here: where it came from will be noted.",
   openPage: "Open page",
+  seeSheet: "See its sheet",
+  theNetwork: "The network",
+  fromSources: "From your sources",
+  noNetwork:
+    "Here are the mods that the review team has tried, to install them with one click. To see them, connect to the community first.",
   importDownloaded: "Import what you downloaded…",
   browse: (provider) => `See mods on ${provider}`,
   provider: {
+    gumminet: "GummiHub network",
     github: "GitHub",
     catalog: "Catalogue",
     nexusmods: "Nexus Mods",
@@ -777,14 +792,13 @@ export const en: typeof es = {
     introServer:
       "Each community lives on a server that someone looks after. Write the address of yours to go in.",
     introPrivacy:
-      "Nothing is sent before connecting. After that, GummiHub only talks to that server when you use this part or if you turn on the cloud, and whoever runs it sees what you publish, your username and your internet address. Of your mods, only the files that you send are uploaded. When it starts it also asks for the list of mods withdrawn for being harmful, without saying which ones you have.",
+      "Nothing is sent before connecting. After that, GummiHub only talks to that server when you use this part or if you turn on the cloud, and whoever runs it sees what you publish, your username and your internet address. Of your mods, only the files that you send are uploaded. When it starts it also asks for the list of mods withdrawn for being harmful, without saying which ones you have. When it checks for news it asks for the whole list of versions, for the same reason.",
     serverAddress: "Server address",
     connect: "Connect",
     leave: "Leave this community",
     signIn: "Sign in",
     tabs: {
       packs: "Discover",
-      mods: "Mods",
       captures: "Captures",
       challenges: "Challenges",
       people: "People",
@@ -810,8 +824,11 @@ export const en: typeof es = {
       "Each file is published with the permission of its author and after the review team has scanned and tried it. That lowers the risk, but does not guarantee that it is safe.",
     linkNote:
       "The review team has checked the link, not the file. It is downloaded from its page, outside GummiHub.",
-    noInstallYet:
-      "For now only its sheet can be seen here: GummiHub does not install these mods yet.",
+    update: "Update",
+    inNetwork: "It is in the network, so it is downloaded by itself.",
+    needsByHand: (names) =>
+      `It also needs ${names}, which is not downloaded from the network. See its sheet.`,
+    needsOn: (names) => `It needs ${names}. You have it, but it is not on in this profile.`,
     noCaptures: "There are no captures yet.",
     packsNote:
       "A shared profile only says which mods it has and in which order. Being approved does not guarantee that its mods are safe or that they work.",
@@ -1309,6 +1326,8 @@ export const en: typeof es = {
     notACommunity: () => "There is no GummiHub community server at that address.",
     badServerAddress: () =>
       "That address is not valid. It must be a name such as community.example.org, and the connection will be encrypted.",
+    onlyALink: () =>
+      "The network does not have its file, only the link to its page. See its sheet.",
     badCode: () => "That code is not valid. It has 8 letters or numbers, such as ABCD-2345.",
     credentials: () => "Windows did not let the session be kept in or read from its credentials.",
     anotherMod: (name) =>

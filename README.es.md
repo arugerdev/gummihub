@@ -70,7 +70,7 @@ El [plan](docs/plan.md) detalla qué se ha comprobado, cómo y con qué resultad
 - [x] Comunidad y nube, con su servidor
 - [x] Servidor de la red oficial, en marcha y cerrado
 - [x] Mods en la red: envío, cuarentena y revisión antes de publicarse
-- [ ] **Explorar e instalar con un clic**: actualizaciones y perfiles completos con un código
+- [x] **Explorar e instalar con un clic**: actualizaciones y perfiles completos con un código
 - [ ] **Una sola red ya configurada**, sin escribir direcciones, y una web para descargar GummiHub
 - [ ] **Beta pública** y versión 1.0
 

@@ -8,6 +8,12 @@ export function fileSize(bytes: number, language: string) {
   }).format(bytes / scale);
 }
 
+export const totalSize = (files: { size: number }[], language: string) =>
+  fileSize(
+    files.reduce((sum, { size }) => sum + size, 0),
+    language,
+  );
+
 export function list(names: string[], language: string) {
   return new Intl.ListFormat(language).format(names);
 }

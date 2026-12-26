@@ -246,7 +246,7 @@ Restoring moves what was there somewhere else instead of deleting it.
 
 The owner prefers not to give a card, and Cloudflare R2 may ask for one. Neon's storage gives 5 GB without it, sits next to the database and does not add another account.
 
-**Its limit is downloads**: 5 GB a month, shared with the database. Once that is exceeded, everything stops until the following month. It is enough for images and tests, not for handing out mods to the public: it would be about 100 downloads of a 50 MB mod. Another one has to be chosen before phase 12. Changing only requires copying the files and other keys.
+**Its limit is downloads**: 5 GB a month, shared with the database. Once that is exceeded, everything stops until the following month. It is enough for images and tests, not for handing out mods to the public: it would be about 100 downloads of a 50 MB mod. Another one has to be chosen before opening it (065). Changing only requires copying the files and other keys.
 
 ## 057 · A ship made of blocks (2026-12-26)
 
@@ -288,9 +288,40 @@ TOTP works without e-mail, SMS or another service. `qrcode` is added to draw the
 
 The server stores the key in a way that can be read, because it needs it. Encrypting it with another key stored next to it would protect little.
 
+## 065 · The mods, in a separate storage (2026-12-26)
+
+Neon's free plan is not enough to distribute mods (056). One option is a server of one's own at home with a Cloudflare tunnel. It is possible, so reviewed mods can go to another storage. Pictures, backups and the quarantine stay where they were, and without setting it up nothing changes.
+
+- **A tunnel needs no public IP**, because it goes out from home. Free Cloudflare [cuts each upload at 100 MB](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/), so the server sends large files in parts of 64 MiB.
+- **Cloudflare may limit** a free account that mostly distributes large files. [Its terms](https://www.cloudflare.com/service-specific-terms-application-services/) give no figure.
+- **If the home goes down there are no downloads**, but the rest works. What is pending deletion there waits, and the daily backup is made all the same.
+- **A program that speaks S3 is needed.** The free edition of MinIO is no longer maintained. [Garage](https://garagehq.deuxfleurs.fr/documentation/reference-manual/s3-compatibility/) is, although it warns that a single computer does not protect from losing the disk.
+
+Other options without a card: Tigris (5 GB) and GitHub releases, whose rules allow excessive use to be slowed down. Changing from one to another means copying the files and setting other keys.
+
+## 066 · The network is one more provider (2026-12-26)
+
+A mod of the network is stored with its code and the version number, like one from GitHub with its project and tag. That way it uses the same queue, the same checks and the same way of going back.
+
+The interface sends a code, not an address. The server says at that moment which file, size and hash correspond to it. A withdrawn mod can no longer be installed, even if the list on screen is old.
+
+Having been reviewed skips no step: code still asks for permission.
+
+## 067 · New versions, without asking about one's own (2026-12-26)
+
+As with the warnings (063), the server gives the whole list of versions and each GummiHub compares. Mods that are only found with their code are not in it, so as not to reveal them: they are updated from their sheet. The answer can take 4 MB, a few thousand mods. If it gets close, it will have to be asked for in parts.
+
+## 068 · The server says where each mod of a profile is (2026-12-26)
+
+When a profile is asked for by its code, the server compares the hashes with the approved versions and corrects the origin. It works even if whoever shared it had the mod from elsewhere or lied, and it is worked out again each time. An unlisted mod is only pointed out if the profile already had its code.
+
+## 069 · Mods in Explore, not in Community (2026-12-26)
+
+There were two places to look for mods. Those of the network are now the first thing in Explore. GitHub and catalogues stay in other tabs until phase 13.
+
 ## Pending on the owner
 
-- Official network: before opening it, decide the storage for mods (056), rules, privacy text with contact details and who else reviews.
+- Official network: before opening it, decide the storage for mods (065), rules, privacy text with contact details and who else reviews.
 - Register GummiHub on Nexus Mods and GameBanana, if downloading from there is wanted.
 - Definitive identifier for the application. It is now `dev.gummihub.launcher`. Changing it after publishing would move the data folder.
 - Before distributing the installer: include in it the licence notices of the dependencies and decide whether it is signed.

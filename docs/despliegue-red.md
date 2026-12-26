@@ -89,6 +89,32 @@ npx vercel env run -e production -- cargo run -p gumminet -- role <usuario> admi
 
 Esa cuenta no puede moderar hasta activar la [verificación en dos pasos](gumminet.md#verificación-en-dos-pasos) en Mi cuenta. Lo mismo vale para las que ya tuvieran papel antes de la fase 11.
 
+## 7. Almacén de los mods
+
+**Sin hacer.** Es opcional: sin él, los mods van con lo demás. Con él, allí solo están los ya revisados. Sirve cualquier almacén compatible con S3 que admita el nombre del _bucket_ en la ruta (`https://servidor/bucket/archivo`). En Vercel se añade:
+
+| Nombre                   | Valor                                      |
+| ------------------------ | ------------------------------------------ |
+| `GUMMINET_MODS_ENDPOINT` | Dirección, con `https`                     |
+| `GUMMINET_MODS_REGION`   | La que indique el almacén                  |
+| `GUMMINET_MODS_BUCKET`   | Nombre del _bucket_, privado               |
+| `GUMMINET_MODS_KEY_ID`   | Identificador de la clave                  |
+| `GUMMINET_MODS_SECRET`   | Clave, como secreta                        |
+| `GUMMINET_MODS_ROOM_GIB` | Cuánto pueden ocupar los mods. Obligatoria |
+
+Si ya hay mods aprobados, antes hay que copiar allí la carpeta `mods`, con los mismos nombres.
+
+**En un servidor en casa:**
+
+1. Crea un contenedor o una máquina virtual solo para esto, separado del resto de la red de casa.
+2. Instala [Garage](https://garagehq.deuxfleurs.fr/documentation/quick-start/) y crea en él un _bucket_ privado y una clave que solo sirva para ese _bucket_.
+3. Instala `cloudflared` y crea un [túnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) con una dirección nueva, por ejemplo `mods.ejemplo.dev`, que lleve **solo** al puerto S3 de Garage. No publiques su puerto de administración ni el panel del servidor.
+4. No pongas delante Cloudflare Access ni otra página de acceso: GummiHub no podría entrar. Lo que protege es que cada descarga necesita una dirección firmada, que caduca en 5 minutos.
+5. En Cloudflare, desactiva la caché para esa dirección.
+6. Guarda copias de ese disco. `gumminet backup` también se lleva los mods.
+
+Antes de abrirlo hay que probar un mod de más de 100 MB y medir cuánto tarda desde fuera de casa.
+
 ## Si se queda pequeño
 
 El mismo servidor funciona como programa normal en un VPS con `gumminet serve`, con la misma base de datos y los mismos archivos o llevándolos con una copia.

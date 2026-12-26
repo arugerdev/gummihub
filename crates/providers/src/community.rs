@@ -6,7 +6,7 @@ use std::path::Path;
 
 use gummi_community::{
     Access, Call, CloudChange, CloudItem, CloudLine, MAX_IMAGE_BYTES, ModFile, Refusal, Refused,
-    Reply, Sent, Session, Submission, Upload,
+    Release, Reply, Sent, Session, Submission, Upload,
 };
 use gummi_contents::hex;
 use gummi_core::WebAddress;
@@ -14,6 +14,7 @@ use gummi_storage::write_new;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::listing::{self, Entry, File as Published, parse_hash};
 use crate::web::{Reach, Response, Web, WebError, whole};
 
 const MAX_ANSWER: u64 = 4 * 1024 * 1024;
@@ -99,6 +100,57 @@ impl Community {
 
     pub fn call(&self, call: &Call, token: Option<&str>) -> Result<Reply> {
         self.send("/call", call, token)
+    }
+
+    /// The last version of a mod, or the one with that number.
+    pub fn release(&self, code: &str, number: Option<i64>) -> Result<Release> {
+        let call = Call::Release {
+            code: code.to_owned(),
+            number,
+        };
+        match self.call(&call, None)? {
+            Reply::Release(release) if release.code == code => Ok(*release),
+            _ => Err(CommunityError::Unexpected("it is not that mod".into())),
+        }
+    }
+
+    /// The last version of each mod, as any other source.
+    pub fn releases(&self) -> Result<Vec<Entry>> {
+        match self.call(&Call::Releases, None)? {
+            Reply::Releases(releases) => Ok(releases.iter().map(|r| self.entry(r)).collect()),
+            _ => Err(CommunityError::Unexpected("they are not mods".into())),
+        }
+    }
+
+    fn entry(&self, release: &Release) -> Entry {
+        Entry {
+            project: release.code.clone(),
+            name: release.title.clone(),
+            author: release.author.clone(),
+            summary: String::new(),
+            category: None,
+            page: self.address.to_string(),
+            releases: vec![listing::Release {
+                tag: release.number.to_string(),
+                label: Some(release.label.clone()),
+                date: None,
+                preview: false,
+                tested_on: Vec::new(),
+                files: self.published(release).into_iter().collect(),
+            }],
+        }
+    }
+
+    /// Its file, to be downloaded. `None` if it is only a link, or if it could not be checked.
+    pub fn published(&self, release: &Release) -> Option<Published> {
+        let file = release.file.as_ref()?;
+        Some(Published {
+            name: file.name.clone(),
+            address: self.within(&format!("/files/{}", release.version)).ok()?,
+            size: file.size,
+            sha256: Some(parse_hash(&file.sha256)?),
+            downloads: None,
+        })
     }
 
     pub fn publish(&self, submission: &Submission, token: &str) -> Result<Sent> {

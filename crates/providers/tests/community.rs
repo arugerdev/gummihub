@@ -121,3 +121,55 @@ fn a_mod_goes_and_comes_whole_and_its_keeper_never_knows_the_session() {
         assert_eq!(says_who, head[0].contains("/v1/"), "{}", head[0]);
     }
 }
+
+#[test]
+fn a_release_is_only_downloaded_from_its_own_server_and_with_its_hash() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let sha256 = "0a".repeat(32);
+    let release = format!(
+        r#"{{"code": "ABCD-2345", "number": 2, "version": 7, "label": "1.2", "title": "Reloj",
+        "author": "Ana", "at": 1, "mods": 1, "needs": [],
+        "file": {{"name": "reloj.zip", "size": 5, "sha256": "{sha256}"}}}}"#
+    );
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let head: Vec<String> = reader
+                .by_ref()
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|line| !line.is_empty())
+                .map(|line| line.to_lowercase())
+                .collect();
+            let length = head.iter().find_map(|l| l.strip_prefix("content-length: "));
+            let mut body = vec![0; length.unwrap().parse().unwrap()];
+            reader.read_exact(&mut body).unwrap();
+            let one = String::from_utf8(body).unwrap().contains("\"release\"");
+            let answer = if one {
+                format!(r#"{{"kind": "release", "value": {release}}}"#)
+            } else {
+                format!(r#"{{"kind": "releases", "value": [{release}]}}"#)
+            };
+            let size = answer.len();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {size}\r\nconnection: close\r\n\r\n{answer}"
+            )
+            .unwrap();
+        }
+    });
+    let community = Community::at(&address).unwrap();
+    let mut release = community.release("ABCD-2345", None).unwrap();
+    // It answered about another one.
+    assert!(community.release("ZZZZ-2345", None).is_err());
+    let file = community.published(&release).unwrap();
+    assert_eq!(file.address.as_str(), format!("{address}/v1/files/7"));
+    assert_eq!((file.size, file.sha256), (5, Some([10; 32])));
+    let entry = &community.releases().unwrap()[0];
+    assert_eq!(entry.releases[0].tag, "2");
+    assert_eq!(entry.releases[0].files, [file]);
+    release.file.as_mut().unwrap().sha256 = "short".into();
+    assert!(community.published(&release).is_none());
+}

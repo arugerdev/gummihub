@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 use crate::check::tests::webp;
-use crate::community::{Account, Community, Trouble};
+use crate::community::{Account, Community, Room, Trouble};
 use crate::copies;
 use crate::db::{Pool, values};
 use crate::guard::Guard;
@@ -43,10 +43,10 @@ impl Town {
     fn new() -> Self {
         let dir = TempDir::new().unwrap();
         let store = Store::Folder(dir.path().join("files"));
-        Self::with(dir, store, 1 << 30)
+        Self::with(dir, store, room(1 << 30))
     }
 
-    fn with(dir: TempDir, store: Store, room: i64) -> Self {
+    fn with(dir: TempDir, store: Store, room: Room) -> Self {
         let database = std::env::var("GUMMINET_TEST_DATABASE").unwrap();
         let mut bytes = [0; 8];
         getrandom::fill(&mut bytes).unwrap();
@@ -111,6 +111,10 @@ impl Town {
         self.decide(reviewer, true);
         code.unwrap().code
     }
+}
+
+fn room(all: i64) -> Room {
+    Room { all, mods: None }
 }
 
 fn refusal<T>(result: Result<T, Trouble>) -> Refusal {
@@ -811,7 +815,7 @@ fn pictures_leave_the_store_with_what_had_them() {
 fn there_is_a_limit_of_room_and_of_haste_for_all_the_copies_of_the_server() {
     let dir = TempDir::new().unwrap();
     let store = Store::Folder(dir.path().join("files"));
-    let town = Town::with(dir, store, webp(&[]).len() as i64);
+    let town = Town::with(dir, store, room(webp(&[]).len() as i64));
     let ana = town.person("ana", Role::Member);
     town.community.publish(&ana, capture()).unwrap();
     assert_eq!(
@@ -824,7 +828,7 @@ fn there_is_a_limit_of_room_and_of_haste_for_all_the_copies_of_the_server() {
         Pool::new(&database, &town.community.pool.schema).unwrap(),
         Store::Folder(town.dir.path().join("files")),
         Guard::new("a secret"),
-        0,
+        room(0),
     )
     .unwrap();
     let done = std::thread::scope(|scope| {
@@ -1015,6 +1019,159 @@ fn a_mod_is_in_quarantine_until_a_person_approves_it() {
     assert_eq!(town.files(), 2);
 }
 
+/// The example, with only one mod: the one inside `bytes`, which says that it is from `source`.
+fn pack_with(bytes: &[u8], source: &str) -> String {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut inside = Vec::new();
+    std::io::Read::read_to_end(&mut zip.by_index(0).unwrap(), &mut inside).unwrap();
+    let mut pack: serde_json::Value = serde_json::from_str(PACK).unwrap();
+    pack["mods"].as_array_mut().unwrap().truncate(1);
+    let entry = &mut pack["mods"][0];
+    entry["sha256"] = hex(&Sha256::digest(&inside)).into();
+    entry["source"] = serde_json::from_str(source).unwrap();
+    pack.to_string()
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn a_code_says_what_it_takes_to_install_it() {
+    let town = Town::new();
+    let ana = town.person("ana", Role::Member);
+    let rita = town.person("rita", Role::Reviewer);
+    let (first, first_bytes) = content("uno");
+    let (second, second_bytes) = content("dos");
+    let release = |code: &str, number| Call::Release {
+        code: code.into(),
+        number,
+    };
+    let (code, _) = town
+        .sends(&ana, a_mod("Reloj", Some(first.clone())), &first_bytes)
+        .unwrap();
+    assert_eq!(town.refuses(None, release(&code, None)), Refusal::NotFound);
+    town.decide(&rita, true);
+    let update = Submission {
+        code: Some(code.clone()),
+        ..a_mod("Reloj 2", Some(second.clone()))
+    };
+    town.sends(&ana, update, &second_bytes).unwrap();
+    // The one that waits does not count.
+    let last = || ask!(town, None, release(&code, None), Release);
+    assert_eq!((last().number, last().file), (1, Some(first.clone())));
+    town.decide(&rita, true);
+    assert_eq!((last().number, last().file), (2, Some(second)));
+    let before = ask!(town, None, release(&code, Some(1)), Release);
+    assert_eq!((before.file, before.mods), (Some(first), 1));
+    assert_eq!(town.gets(None, before.version).as_ref(), Some(&first_bytes));
+    let item = &town.sees(None, &code).item;
+    assert_eq!((item.number, item.label.as_deref()), (2, Some("1.0")));
+    assert_eq!(item.size, Some(second_bytes.len() as u64));
+
+    // A pack says where its mods are, even if whoever sent it did not know or lied.
+    let sends_pack = |text: String| {
+        let submission = Submission {
+            pack: Some(text),
+            ..pack("Perfil")
+        };
+        let sent = town.community.publish(&ana, submission).unwrap();
+        town.decide(&rita, true);
+        sent.code
+    };
+    let lie = r#"{"provider": "github", "project": "otra/cosa", "release": "1", "file": "a.zip"}"#;
+    let shared = sends_pack(pack_with(&first_bytes, lie));
+    let shown = &town.sees(None, &shared).mods[0];
+    assert_eq!(
+        (shown.code.as_ref(), shown.downloadable),
+        (Some(&code), true)
+    );
+    let origin = |shared: &str| {
+        let text = town.community.pack(shared).unwrap();
+        let pack = gummi_packages::Pack::parse(&text, "kh3").unwrap();
+        pack.origins.into_values().next()
+    };
+    let found = origin(&shared).unwrap();
+    assert_eq!(found.project(), code);
+    assert_eq!(found.release().unwrap().tag, "1");
+
+    let listed = || ask!(town, None, Call::Releases, Releases);
+    assert_eq!(listed().len(), 1);
+    assert_eq!(listed()[0].number, 2);
+    // One that is not listed is only told by whoever already has its code.
+    town.community
+        .sql("UPDATE publication SET listed = false WHERE kind = 'mod'");
+    assert!(listed().is_empty());
+    assert_eq!(origin(&shared).unwrap().project(), "otra/cosa");
+    town.did(&ana, withdraw(&shared, ""));
+    let said = format!(
+        r#"{{"provider": "gumminet", "project": "{code}", "release": "1", "file": "mod.zip"}}"#
+    );
+    town.community.sql("UPDATE publication SET pack_id = NULL");
+    let told = sends_pack(pack_with(&first_bytes, &said));
+    assert_eq!(origin(&told).unwrap().project(), code);
+    town.did(&ana, withdraw(&code, ""));
+    assert_eq!(origin(&told), None);
+    assert_eq!(
+        town.refuses(None, release(&code, Some(1))),
+        Refusal::NotFound
+    );
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn the_mods_can_be_somewhere_else_that_is_not_always_there() {
+    let dir = TempDir::new().unwrap();
+    let place = |name: &str| dir.path().join(name);
+    let (own, mods) = (place("own"), place("mods"));
+    let (file, bytes) = content("uno");
+    let store = Store::Apart {
+        own: Box::new(Store::Folder(own.clone())),
+        mods: Box::new(Store::Folder(mods.clone())),
+    };
+    let limits = Room {
+        all: 1 << 20,
+        mods: Some(file.size as i64 * 3 / 2),
+    };
+    let mut town = Town::with(dir, store, limits);
+    let ana = town.person("ana", Role::Member);
+    let rita = town.person("rita", Role::Reviewer);
+    let (code, version) = town
+        .sends(&ana, a_mod("Reloj", Some(file)), &bytes)
+        .unwrap();
+    town.decide(&rita, true);
+    assert_eq!(town.gets(None, version), Some(bytes));
+    let count = |folder: &std::path::Path| std::fs::read_dir(folder).unwrap().count();
+    assert_eq!(
+        (count(&mods.join("mods")), own.join("mods").exists()),
+        (1, false)
+    );
+    let (next, _) = content("dos");
+    let full = town.community.publish(&ana, a_mod("Otro", Some(next)));
+    assert_eq!(refusal(full), Refusal::NoRoom);
+
+    // Without it, the day still has its copy, and what is left there is deleted another day.
+    town.did(&ana, withdraw(&code, ""));
+    town.community.sql(
+        "UPDATE version SET closed_at = 1;
+         INSERT INTO leftover VALUES ('images/1', 0)",
+    );
+    town.community.store.put("images/1", b"").unwrap();
+    let mut away = |mods: Store| {
+        town.community.store = Store::Apart {
+            own: Box::new(Store::Folder(own.clone())),
+            mods: Box::new(mods),
+        };
+        town.community.keep()
+    };
+    let nobody = Store::bucket("http://127.0.0.1:1", "auto", "town", "key", "secret");
+    assert!(away(nobody.unwrap()).is_err());
+    assert_eq!(
+        (count(&own.join("copies")), count(&own.join("images"))),
+        (1, 0)
+    );
+    assert_eq!(count(&mods.join("mods")), 1);
+    away(Store::Folder(mods.clone())).unwrap();
+    assert_eq!(count(&mods.join("mods")), 0);
+}
+
 #[test]
 #[ignore = "needs PostgreSQL"]
 fn code_and_programs_do_not_come_from_just_anyone() {
@@ -1155,7 +1312,7 @@ fn what_never_arrives_and_what_does_not_fit_leave_nothing() {
     let dir = TempDir::new().unwrap();
     let store = Store::Folder(dir.path().join("files"));
     let (file, bytes) = content("uno");
-    let town = Town::with(dir, store, file.size as i64 * 3 / 2);
+    let town = Town::with(dir, store, room(file.size as i64 * 3 / 2));
     let ana = town.person("ana", Role::Member);
     let (next, _) = content("dos");
     let sent = town
