@@ -138,8 +138,9 @@ fn wait(downloads: &Downloads, id: DownloadId, wanted: impl Fn(&Item) -> bool) -
         if wanted(&item) {
             return item;
         }
+        // The retries alone wait 15 seconds, and the CI computers are slow.
         assert!(
-            start.elapsed() < Duration::from_secs(20),
+            start.elapsed() < Duration::from_secs(60),
             "it stays as {item:?}"
         );
         thread::sleep(Duration::from_millis(20));
