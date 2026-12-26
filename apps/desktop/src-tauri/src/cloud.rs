@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use gummi_community::{
-    Call, CloudChange, CloudContent, CloudItem, CloudLine, Refusal, Reply, SETTINGS_ID,
+    Call, CloudChange, CloudContent, CloudItem, CloudLine, ModFile, Refusal, Reply, SETTINGS_ID,
 };
 use gummi_core::{Language, ModReference, ProfileId, Settings};
 use gummi_library::Library;
@@ -25,6 +25,7 @@ use crate::commands::load_settings;
 use crate::community::{Visit, store};
 use crate::mods::{Failure, Outcome, file_name, in_background, open_library};
 use crate::packs::{ComparisonView, GAME, pack_of, write_whole};
+use crate::review::safe_name;
 
 /// Two at once would take what the other sends for a change of another computer.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
@@ -589,6 +590,20 @@ fn write_account(visit: &Visit, token: Option<&str>, data: &Value, folder: &Path
             // It was deleted in the meantime.
             Err(CommunityError::Refused(Refusal::NotFound)) => {}
             Err(error) => return visit.check(Err(error)),
+        }
+    }
+    let mods = data["mods"].as_array().map_or(&[][..], Vec::as_slice);
+    for sheet in mods.iter().filter(|sheet| sheet["kept"] == true) {
+        let version = sheet["version"].as_i64().unwrap_or_default();
+        let wanted = ModFile {
+            name: sheet["fileName"].as_str().unwrap_or_default().to_owned(),
+            size: sheet["size"].as_u64().unwrap_or_default(),
+            sha256: sheet["sha256"].as_str().unwrap_or_default().to_owned(),
+        };
+        let place = folder.join(format!("{version}-{}", safe_name(&wanted.name)));
+        match visit.server.file(version, &wanted, token, &place) {
+            Err(CommunityError::Refused(Refusal::NotFound)) => {}
+            result => visit.check(result)?,
         }
     }
     Ok(())

@@ -21,6 +21,10 @@ pub enum Act {
     /// By address and also by account, because an attacker can have many addresses.
     SignIn,
     Publish,
+    /// Having a file read and checked, which takes the server a while.
+    Check,
+    /// Guessing a second factor, for whoever already knows the password.
+    Code,
     Comment,
     Report,
     /// Following, liking and the like.
@@ -36,6 +40,8 @@ impl Act {
             Self::Register => (10, HOUR),
             Self::SignIn => (20, Duration::from_secs(600)),
             Self::Publish => (20, DAY),
+            Self::Check => (60, DAY),
+            Self::Code => (10, HOUR),
             Self::Comment => (30, HOUR),
             Self::Report => (20, DAY),
             Self::Social => (200, HOUR),

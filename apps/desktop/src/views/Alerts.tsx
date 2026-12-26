@@ -41,6 +41,53 @@ export function Problems() {
   );
 }
 
+/** Mods of the library that the community withdrew for being harmful. */
+function Recalled() {
+  const { t } = useText();
+  const { community, library, show } = useHub();
+  // One that was removed a moment ago is no longer a problem.
+  const found = community.recalled.filter(({ id }) =>
+    library.content?.mods.some((mod) => mod.id === id),
+  );
+  if (found.length === 0) return null;
+  return (
+    <section className="notice" role="alert">
+      <h2>{found.length === 1 ? t.recalled.title : t.recalled.severalTitle}</h2>
+      <p>{t.recalled.body}</p>
+      <ul className="rows">
+        {found.map(({ id, name, reason }) => (
+          <li key={id} className="row">
+            <p className="row-main">{t.recalled.reason(name, reason)}</p>
+            <div className="actions">
+              {" "}
+              <button
+                type="button"
+                className="small"
+                aria-label={t.actionOn(t.recalled.see, name)}
+                onClick={() => {
+                  show({ kind: "mod", id });
+                }}
+              >
+                {t.recalled.see}
+              </button>
+              <button
+                type="button"
+                className="small danger"
+                aria-label={t.actionOn(t.recalled.remove, name)}
+                onClick={() => {
+                  show({ kind: "removeMod", id });
+                }}
+              >
+                {t.recalled.remove}
+              </button>
+            </div>{" "}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** What the user has to know wherever they are. */
 export function Alerts() {
   const { t } = useText();
@@ -63,6 +110,7 @@ export function Alerts() {
         </section>
       )}
       <Problems />
+      <Recalled />
       {network.unavailable && USES_NETWORK.includes(route.view) && (
         <section className="notice" role="alert">
           <FailureText failure={network.unavailable} />

@@ -7,6 +7,7 @@ import {
   EllipsisVertical,
   Gavel,
   LogOut,
+  Package,
   Trophy,
   Users,
 } from "lucide-react";
@@ -25,7 +26,8 @@ import { News } from "./News";
 import { People } from "./People";
 import { Review } from "./Review";
 
-type Tab = "packs" | "captures" | "challenges" | "people" | "account" | "cloud" | "news" | "review";
+type Tab =
+  "packs" | "mods" | "captures" | "challenges" | "people" | "account" | "cloud" | "news" | "review";
 
 export function Community() {
   const { t } = useText();
@@ -85,6 +87,7 @@ function Inside({ name, address }: { name: string; address: string }) {
   const { me } = useMe();
   const tabs: { id: Tab; label: string; icon: typeof Bell; count?: number }[] = [
     { id: "packs", label: t.net.tabs.packs, icon: Compass },
+    { id: "mods", label: t.net.tabs.mods, icon: Package },
     { id: "captures", label: t.net.tabs.captures, icon: Camera },
     { id: "challenges", label: t.net.tabs.challenges, icon: Trophy },
     { id: "people", label: t.net.tabs.people, icon: Users },
@@ -138,8 +141,9 @@ function Inside({ name, address }: { name: string; address: string }) {
           go("community", next);
         }}
       >
-        {tab === "packs" && <Browse key="packs" />}
-        {tab === "captures" && <Browse key="captures" captures />}
+        {tab === "packs" && <Browse key="packs" kind="pack" />}
+        {tab === "mods" && <Browse key="mods" kind="mod" />}
+        {tab === "captures" && <Browse key="captures" kind="capture" />}
         {tab === "challenges" && <Challenges />}
         {tab === "people" && <People />}
         {tab === "account" && <Account />}

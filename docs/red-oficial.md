@@ -2,7 +2,7 @@
 
 # La red oficial
 
-**Estado: aceptada el 2026-12-26. Fase 10 funcionando en internet, cerrada al público**, con unas [comprobaciones pendientes](despliegue-red.md#6-qué-se-ha-comprobado). El resto, sin implementar. Datos consultados el 2026-12-26. Los precios y límites cambian: hay que volver a mirarlos antes de abrir cuentas.
+**Estado: aceptada el 2026-12-26. Fase 10 funcionando en internet, cerrada al público**, con unas [comprobaciones pendientes](despliegue-red.md#6-qué-se-ha-comprobado). La fase 11 está hecha en el código y [cómo funciona](gumminet.md#mods) está descrito, pero falta ponerla en ese servidor. El resto, sin implementar. Datos consultados el 2026-12-26. Los precios y límites cambian: hay que volver a mirarlos antes de abrir cuentas.
 
 ## Qué cambia
 
@@ -28,7 +28,7 @@ Se aprovechan las cuentas, los papeles, la revisión, las denuncias, los código
 - **Neon y no Supabase.** El plan gratuito de Supabase se detiene tras una semana sin uso, no incluye copias y limita cada archivo a 50 MB, con 1 GB en total y 5 GB de descargas. Un mod de 50 MB agotaría esas descargas con unas 100 personas.
 - **Los archivos no pasan por Vercel**, que admite 4,5 MB por petición. El servidor da un permiso que caduca y GummiHub sube o descarga directamente. El almacén es privado.
 - **Coste al crecer.** R2 cobra 0,0185 $ por GB y mes a partir de 10 GB: unos 1,70 $ al mes con 100 GB y unos 9 $ con 500 GB.
-- **Sin sustos.** El servidor deja de aceptar archivos antes de llegar al límite de espacio. R2 puede pedir una tarjeta y la persona titular prefiere no darla, así que las imágenes están en Neon ([decisión 056](decisiones.md)).
+- **Sin sustos.** El servidor deja de aceptar archivos antes de llegar al límite de espacio. R2 puede pedir una tarjeta y la persona titular prefiere no darla, así que las imágenes y, de momento, los mods están en Neon ([decisión 056](decisiones.md)).
 - **Vercel gratis es solo para uso personal y no comercial.** Con anuncios o ingresos habría que pagar. No está claro qué pasa con las donaciones.
 - **Rust en Vercel está en beta.** El servidor ya funciona allí. La alternativa es otro alojamiento para el mismo programa.
 - **Mudarse a un VPS.** El servidor sigue siendo un programa normal con PostgreSQL y un almacén compatible con S3, así que se puede llevar entero.

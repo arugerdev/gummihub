@@ -263,6 +263,32 @@ It comes before pushing the code to GitHub, and nothing is pushed until the owne
 - [x] Approval, first commit and push.
 - [x] On GitHub: private vulnerability reporting, `main` protected and sharing image.
 
-## Phases 11 to 14
+## Phase 11 · Mods on the network
+
+- [x] A sheet for each mod and sending it from GummiHub, with authors, permission and dependencies.
+- [x] Automatic check, the same on the server and in the application.
+- [x] Quarantine and review, with the Windows antivirus.
+- [x] Mods with code only from authorised people.
+- [x] Urgent withdrawal, warning whoever has it.
+- [x] Two-step verification, required to review and administer.
+- [ ] Putting it on the internet server. It needs the owner's approval.
+
+Evidence from 2026-12-26, on one computer, with PostgreSQL 17, a test storage that checks signatures as S3 does, a simulated game and made-up mods. Two real applications at once, one of whoever sends and one of whoever administers:
+
+| Criterion         | Evidence                                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sending           | A ZIP reaches the storage without going through the server and without giving it the session. One with a program is rejected before it leaves the computer. |
+| Quarantine        | Nobody else sees it until it is approved. The reviewer downloads it separately, Windows scans it, and it goes to their library only when asked.             |
+| Approval          | It cannot be approved without confirming the three checks. What its own author approves is recorded separately.                                             |
+| Code              | It cannot be sent without authorisation. With it, the report shows the file and the line that opens other files.                                            |
+| Urgent withdrawal | It is no longer seen, and the other application warns when opened, with the reason and the option to uninstall it.                                          |
+| Second factor     | A role is of no use until it is turned on. Signing in again asks for the code, and a false or repeated one is rejected.                                     |
+| Tampered files    | Automatic tests: one that is not the one announced is not accepted, and one altered while downloading is deleted.                                           |
+
+Not checked: large files on the real storage, a mod that the antivirus detects, and codes from a real phone app.
+
+**Known fault, from before this phase.** After choosing a file or a folder, the GummiHub process sometimes does not end when the window is closed. It also happens when importing mods. The cause has yet to be found.
+
+## Phases 12 to 14
 
 Not started. Multiplayer stays out until the full version is accepted.

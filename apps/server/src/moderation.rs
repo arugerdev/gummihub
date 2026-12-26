@@ -1,4 +1,5 @@
-//! Decisions about what others publish. Nobody decides about their own, and each is recorded.
+//! Decisions about what is published. Only an administrator can decide about their own, and each
+//! one is recorded.
 
 use crate::db::{Db, Row, Word, values};
 use gummi_community::{
@@ -11,6 +12,7 @@ use crate::community::{
     Account, Notice, Outcome, end_sessions, notify, now, other, pack_mods, refuse, require,
     write_record,
 };
+use crate::mods;
 use crate::people::other_person;
 use crate::publications::{find, images_of, person_line, tell_interested};
 
@@ -27,7 +29,8 @@ pub fn review(db: &Db, me: &Account, call: Call) -> Outcome<Reply> {
             version,
             approve,
             reason,
-        } => decide(db, me, version, approve, &reason),
+            checked,
+        } => decide(db, me, version, approve, &reason, checked),
         Call::Reports => reports(db, me).map(Reply::Reports),
         Call::Resolve { id, upheld, note } => resolve(db, me, id, upheld, &note),
         Call::Suspend { handle, reason } => suspend(db, me, &handle, reason.as_deref()),
@@ -67,6 +70,24 @@ pub fn review(db: &Db, me: &Account, call: Call) -> Outcome<Reply> {
             write_record(db, &me.handle, "setRole", &handle, Word(role))?;
             Ok(Reply::Done)
         }
+        Call::Trust { handle, on } => {
+            require(me.role == Role::Admin, Refusal::NotAllowed)?;
+            let other = other_person(db, me, &handle)?;
+            db.execute(
+                "UPDATE account SET trusted = $2 WHERE id = $1",
+                &values![other, on],
+            )?;
+            let action = if on { "trust" } else { "distrust" };
+            write_record(db, &me.handle, action, &handle, "")?;
+            Ok(Reply::Done)
+        }
+        Call::EndRecall { code } => {
+            let code = read_code(&code).ok_or(Refusal::NotFound)?;
+            let gone = db.execute("DELETE FROM recall WHERE code = $1", &values![&code])?;
+            require(gone > 0, Refusal::NotFound)?;
+            write_record(db, &me.handle, "endRecall", &code, "")?;
+            Ok(Reply::Done)
+        }
         Call::Record => {
             require(me.role == Role::Admin, Refusal::NotAllowed)?;
             record(db).map(Reply::Record)
@@ -103,6 +124,8 @@ fn queue(db: &Db, me: &Account) -> Outcome<Vec<Waiting>> {
                 challenge: challenge.zip(title),
                 listed: row.get(13)?,
                 mine: row.get::<i64>(14)? == me.id,
+                sheet: None,
+                refused_before: false,
             };
             Ok((waiting, pack))
         },
@@ -112,14 +135,23 @@ fn queue(db: &Db, me: &Account) -> Outcome<Vec<Waiting>> {
         .map(|(mut waiting, pack)| {
             waiting.images = images_of(db, waiting.version)?;
             waiting.mods = pack_mods(waiting.kind, pack.as_deref())?;
+            waiting.sheet = mods::sheet(db, waiting.version)?;
+            waiting.refused_before = mods::was_refused(db, waiting.version)?;
             Ok(waiting)
         })
         .collect()
 }
 
-fn decide(db: &Db, me: &Account, version: i64, approve: bool, reason: &str) -> Outcome<Reply> {
-    let found: Option<(i64, i64, String, i64, String, bool)> = db.first(
-        "SELECT p.id, p.author, p.code, v.number, v.state, p.listed
+fn decide(
+    db: &Db,
+    me: &Account,
+    version: i64,
+    approve: bool,
+    reason: &str,
+    checked: bool,
+) -> Outcome<Reply> {
+    let found: Option<(i64, i64, String, i64, String, bool, bool)> = db.first(
+        "SELECT p.id, p.author, p.code, v.number, v.state, p.listed, p.kind = 'mod'
              FROM version v JOIN publication p ON p.id = v.publication WHERE v.id = $1",
         &values![version],
         |row| {
@@ -130,21 +162,28 @@ fn decide(db: &Db, me: &Account, version: i64, approve: bool, reason: &str) -> O
                 row.get(3)?,
                 row.get(4)?,
                 row.get(5)?,
+                row.get(6)?,
             ))
         },
     )?;
-    let Some((publication, author, code, number, state, listed)) = found else {
+    let Some((publication, author, code, number, state, listed, is_mod)) = found else {
         return refuse(Refusal::NotFound);
     };
-    require(author != me.id, Refusal::OwnContent)?;
+    let own = author == me.id;
+    require(!own || me.role == Role::Admin, Refusal::OwnContent)?;
     require(state == "pending", Refusal::AlreadyDecided)?;
+    require(!approve || !is_mod || checked, Refusal::NotChecked)?;
     let reason = if approve {
         None
     } else {
         Some(reason_of(reason)?)
     };
     let (state, news, action) = if approve {
-        (State::Approved, News::Approved, "approve")
+        (
+            State::Approved,
+            News::Approved,
+            if own { "approveOwn" } else { "approve" },
+        )
     } else {
         (State::Rejected, News::Rejected, "reject")
     };
@@ -181,23 +220,38 @@ pub fn withdraw(
     code: &str,
     version: Option<i64>,
     reason: &str,
+    urgent: bool,
 ) -> Outcome<Reply> {
     let (publication, author) = find(db, code)?;
     let code = read_code(code).unwrap_or_default();
     let own = author == me.id;
     require(own || me.reviews(), Refusal::NotFound)?;
-    let reason = if own { None } else { Some(reason_of(reason)?) };
+    require(!urgent || me.reviews(), Refusal::NotAllowed)?;
+    let explained = !own || urgent;
+    let reason = explained.then(|| reason_of(reason)).transpose()?;
+    let recalled = match &reason {
+        Some(reason) if urgent => mods::recall(db, publication, version, reason)?,
+        _ => 0,
+    };
     let was_visible = is_visible(db, publication)?;
-    let changed = db.execute("UPDATE version SET state = 'withdrawn', reason = $3, decided_at = coalesce(decided_at, $4),
-            closed_at = $4
-        
-         WHERE publication = $1 AND state IN ('approved', 'pending') AND ($2::int8 IS NULL OR id = $2)", &values![publication, version, &reason, now()])?;
-    require(changed > 0, Refusal::AlreadyDecided)?;
+    let changed = db.execute(
+        "UPDATE version SET state = 'withdrawn', reason = $3,
+            decided_at = coalesce(decided_at, $4), closed_at = $4
+         WHERE publication = $1 AND state IN ('approved', 'pending')
+            AND ($2::int8 IS NULL OR id = $2)",
+        &values![publication, version, &reason, now()],
+    )?;
+    let left = if own {
+        mods::discard(db, me.id, version)?
+    } else {
+        0
+    };
+    require(changed + recalled + left > 0, Refusal::AlreadyDecided)?;
     let note = reason.unwrap_or_default();
     if was_visible && !is_visible(db, publication)? {
         tell_interested(db, publication, News::NoLongerAvailable, &note, false)?;
     }
-    if !own {
+    if explained {
         let notice = Notice {
             news: News::Withdrawn,
             actor: None,
@@ -213,7 +267,8 @@ pub fn withdraw(
             }
             None => code,
         };
-        write_record(db, &me.handle, "withdraw", &subject, note)?;
+        let action = if urgent { "recall" } else { "withdraw" };
+        write_record(db, &me.handle, action, &subject, note)?;
     }
     Ok(Reply::Done)
 }

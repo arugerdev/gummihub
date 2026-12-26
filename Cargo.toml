@@ -12,6 +12,7 @@ repository = "https://github.com/arugerdev/gummihub"
 
 [workspace.dependencies]
 gummi-community = { path = "crates/community" }
+gummi-contents = { path = "crates/contents" }
 gummi-core = { path = "crates/gummi-core" }
 gummi-deployment = { path = "crates/deployment" }
 gummi-forge = { path = "crates/forge" }

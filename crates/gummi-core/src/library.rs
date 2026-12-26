@@ -129,6 +129,13 @@ pub struct GameNames {
     pub loader_settings: &'static str,
 }
 
+impl GameNames {
+    pub const KH3: Self = Self {
+        project: "KINGDOM HEARTS III",
+        loader_settings: "Kingdom Hearts 3",
+    };
+}
+
 /// One file of an enabled mod, with what is needed to give it a place in the game.
 #[derive(Debug, Clone, Copy)]
 pub struct Slot<'a> {

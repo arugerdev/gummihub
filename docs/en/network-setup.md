@@ -87,6 +87,8 @@ The first administration role is given from this computer, with the Vercel keys,
 npx vercel env run -e production -- cargo run -p gumminet -- role <user> admin
 ```
 
+That account cannot moderate until it turns on [two-step verification](gumminet.md#two-step-verification) in My account. The same goes for those that already had a role before phase 11.
+
 ## If it gets too small
 
 The same server works as a normal program on a VPS with `gumminet serve`, with the same database and the same files, or moving them with a backup.

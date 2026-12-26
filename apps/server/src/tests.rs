@@ -1,7 +1,10 @@
 use gummi_community::{
-    Access, Browse, Call, CloudChange, CloudContent, CloudLine, Friendship, Me, News, Notification,
-    Page, Person, Publication, Reason, Refusal, Reply, Role, State, Subject, Submission,
+    Access, Browse, Call, CloudChange, CloudContent, CloudLine, Friendship, Kind,
+    MAX_FIRST_MOD_BYTES, Me, ModFile, ModSheet, News, Notification, Page, Permission, Person,
+    Publication, Reason, Refusal, Reply, Role, Sent, State, Subject, Submission,
 };
+use gummi_contents::hex;
+use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 use crate::check::tests::webp;
@@ -9,6 +12,7 @@ use crate::community::{Account, Community, Trouble};
 use crate::copies;
 use crate::db::{Pool, values};
 use crate::guard::Guard;
+use crate::second::now_code;
 use crate::store::{Given, Store};
 
 const PACK: &str = include_str!("../../../docs/schemas/ejemplo.gummipack");
@@ -57,6 +61,8 @@ impl Town {
     fn person(&self, handle: &str, role: Role) -> Account {
         let session = self.community.access(register(handle), None).unwrap();
         self.community.set_role(handle, role).unwrap();
+        // As if they had signed in with a second factor.
+        self.community.sql("UPDATE session SET strong = true");
         let token = session.unwrap().token;
         self.community.viewer(Some(&token)).unwrap().unwrap()
     }
@@ -94,15 +100,16 @@ impl Town {
             version: queue[0].version,
             approve,
             reason: if approve { "" } else { "No es tuyo" }.into(),
+            checked: true,
         };
         self.did(who, call);
     }
 
     /// With an approved version.
     fn published(&self, author: &Account, reviewer: &Account) -> String {
-        let code = self.community.publish(author, pack("Llaves")).unwrap();
+        let code = self.community.publish(author, pack("Llaves"));
         self.decide(reviewer, true);
-        code
+        code.unwrap().code
     }
 }
 
@@ -125,6 +132,7 @@ fn sign_in(handle: &str, password: &str) -> Access {
     Access::SignIn {
         handle: handle.into(),
         password: password.into(),
+        code: None,
     }
 }
 
@@ -140,6 +148,8 @@ fn pack(title: &str) -> Submission {
         notes: String::new(),
         listed: true,
         pack: Some(PACK.into()),
+        sheet: None,
+        code: None,
         challenge: None,
         images: vec![base64::engine::general_purpose::STANDARD.encode(webp(&[]))],
     }
@@ -164,6 +174,7 @@ fn withdraw(code: &str, reason: &str) -> Call {
         code: code.into(),
         version: None,
         reason: reason.into(),
+        urgent: false,
     }
 }
 
@@ -181,7 +192,11 @@ fn a_pack_is_published_reviewed_found_updated_and_withdrawn() {
     town.did(&reader, follow);
 
     // In quarantine only its author and the reviewers know that it exists.
-    let code = town.community.publish(&author, pack("Llaves")).unwrap();
+    let code = town
+        .community
+        .publish(&author, pack("Llaves"))
+        .unwrap()
+        .code;
     let image = ask!(town, Some(&reviewer), Call::Queue, Queue)[0].images[0];
     for who in [None, Some(&reader)] {
         assert_eq!(town.refuses(who, publication(&code)), Refusal::NotFound);
@@ -219,7 +234,7 @@ fn a_pack_is_published_reviewed_found_updated_and_withdrawn() {
         },
     );
     let again = town.community.publish(&author, pack("Llaves 2")).unwrap();
-    assert_eq!(again, code);
+    assert_eq!(again.code, code);
     assert_eq!(
         refusal(town.community.publish(&author, pack("Llaves 3"))),
         Refusal::AlreadyWaiting
@@ -264,7 +279,7 @@ fn an_unlisted_one_is_only_found_with_its_code() {
     let reviewer = town.person("rita", Role::Reviewer);
     let mut hidden = pack("Secreto");
     hidden.listed = false;
-    let code = town.community.publish(&author, hidden).unwrap();
+    let code = town.community.publish(&author, hidden).unwrap().code;
     town.decide(&reviewer, true);
     assert!(town.page(None, Browse::default()).items.is_empty());
     let person = Call::Person {
@@ -281,12 +296,17 @@ fn nobody_does_what_their_role_does_not_allow() {
     let member = town.person("ana", Role::Member);
     let reviewer = town.person("rita", Role::Reviewer);
     let admin = town.person("alba", Role::Admin);
-    let code = town.community.publish(&reviewer, pack("Llaves")).unwrap();
+    let code = town
+        .community
+        .publish(&reviewer, pack("Llaves"))
+        .unwrap()
+        .code;
     let version = ask!(town, Some(&admin), Call::Queue, Queue)[0].version;
     let decide = || Call::Decide {
         version,
         approve: true,
         reason: String::new(),
+        checked: false,
     };
     let suspend = |handle: &str| Call::Suspend {
         handle: handle.into(),
@@ -486,7 +506,7 @@ fn a_challenge_takes_captures_until_it_ends() {
     let challenge = &ask!(town, Some(&author), Call::Challenges, Challenges)[0];
     assert!(challenge.taken_part && challenge.captures == 1);
     let browse = Browse {
-        captures: true,
+        kind: Kind::Capture,
         challenge: Some(id),
         ..Browse::default()
     };
@@ -594,7 +614,7 @@ fn deleting_an_account_leaves_nothing_of_it() {
         town.person("rosa", Role::Reviewer),
     );
     let code = town.published(&ana, &reviewer);
-    let other = town.community.publish(&reviewer, capture()).unwrap();
+    let other = town.community.publish(&reviewer, capture()).unwrap().code;
     town.community
         .sql("UPDATE version SET state = 'approved', decided_at = 1");
     town.did(
@@ -645,7 +665,7 @@ fn what_is_over_is_deleted_in_time() {
         town.person("rosa", Role::Admin),
     );
     let kept = town.published(&author, &reviewer);
-    let over = town.community.publish(&author, capture()).unwrap();
+    let over = town.community.publish(&author, capture()).unwrap().code;
     town.decide(&reviewer, false);
     town.community.purge().unwrap();
     assert_eq!(town.me(&author).publications.len(), 2);
@@ -821,4 +841,397 @@ fn there_is_a_limit_of_room_and_of_haste_for_all_the_copies_of_the_server() {
             .sum::<usize>()
     });
     assert_eq!(done, 10);
+}
+
+const SCRIPT: (&str, &[u8]) = ("Reloj/Scripts/main.lua", b"os.execute('dir')");
+
+/// One of the files of a mod, and what is said about it.
+fn archive(name: &str, files: &[(&str, &[u8])]) -> (ModFile, Vec<u8>) {
+    use std::io::Write;
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (path, content) in files {
+        let options = zip::write::SimpleFileOptions::default();
+        writer.start_file(*path, options).unwrap();
+        writer.write_all(content).unwrap();
+    }
+    let bytes = writer.finish().unwrap().into_inner();
+    let file = ModFile {
+        name: name.into(),
+        size: bytes.len() as u64,
+        sha256: hex(&Sha256::digest(&bytes)),
+    };
+    (file, bytes)
+}
+
+/// A PAK with one file of the game, that says `text`.
+fn content(text: &str) -> (ModFile, Vec<u8>) {
+    let entry = gummi_contents::pak::Entry {
+        name: "KINGDOM HEARTS III/Content/Reloj.uasset".into(),
+        size: text.len() as u64,
+        sha1: sha1::Sha1::digest(text).into(),
+    };
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    let open = |_| Ok(text.as_bytes());
+    gummi_contents::pak::write(&mut bytes, &[entry], open).unwrap();
+    let name = format!("{text}.pak");
+    archive("mod.zip", &[(&name, bytes.get_ref())])
+}
+
+fn a_mod(title: &str, file: Option<ModFile>) -> Submission {
+    Submission {
+        pack: None,
+        images: Vec::new(),
+        sheet: Some(ModSheet {
+            version: "1.0".into(),
+            authors: "Ana".into(),
+            permission: match file {
+                Some(_) => Permission::Own,
+                None => Permission::LinkOnly,
+            },
+            permission_note: String::new(),
+            page: Some("https://www.nexusmods.com/kingdomhearts3/mods/1".into()),
+            needs: vec!["UE4SS".into()],
+            file,
+        }),
+        ..pack(title)
+    }
+}
+
+impl Town {
+    fn sends(
+        &self,
+        who: &Account,
+        submission: Submission,
+        bytes: &[u8],
+    ) -> Result<(String, i64), Trouble> {
+        let Sent { code, upload } = self.community.publish(who, submission)?;
+        let version = upload.unwrap().version;
+        self.community.receive(who, version, bytes)?;
+        self.community.check_file(who, version)?;
+        Ok((code, version))
+    }
+
+    fn enters(&self, handle: &str) -> Account {
+        let session = self.community.access(sign_in(handle, PASSWORD), None);
+        let token = session.unwrap().unwrap().token;
+        self.community.viewer(Some(&token)).unwrap().unwrap()
+    }
+
+    fn gets(&self, who: Option<&Account>, version: i64) -> Option<Vec<u8>> {
+        match self.community.file(who, version) {
+            Ok(Given::Bytes(bytes)) => Some(bytes),
+            Err(Trouble::Refused(Refusal::NotFound)) => None,
+            _ => panic!("it is in a folder"),
+        }
+    }
+
+    fn files(&self) -> usize {
+        let names = |folder| self.community.store.names(folder).unwrap().len();
+        names("mods") + names("incoming")
+    }
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn a_mod_is_in_quarantine_until_a_person_approves_it() {
+    let town = Town::new();
+    let ana = town.person("ana", Role::Member);
+    let leo = town.person("leo", Role::Member);
+    let rita = town.person("rita", Role::Reviewer);
+    let (file, bytes) = content("uno");
+
+    let sent = town
+        .community
+        .publish(&ana, a_mod("Reloj", Some(file.clone())));
+    let version = sent.unwrap().upload.unwrap().version;
+    // Until it arrives nobody reviews it, and only whoever announced it can send it.
+    assert!(ask!(town, Some(&rita), Call::Queue, Queue).is_empty());
+    let other = town.community.receive(&leo, version, &bytes);
+    assert_eq!(refusal(other), Refusal::NotFound);
+    let early = town.community.check_file(&ana, version);
+    assert_eq!(refusal(early), Refusal::FileDiffers);
+    assert!(town.me(&ana).publications.is_empty());
+
+    let (code, version) = town
+        .sends(&ana, a_mod("Reloj", Some(file.clone())), &bytes)
+        .unwrap();
+    // Whoever did not get the answer can ask again.
+    town.community.check_file(&ana, version).unwrap();
+    assert_eq!(town.gets(Some(&leo), version), None);
+    assert_eq!(town.gets(None, version), None);
+    assert_eq!(town.refuses(None, publication(&code)), Refusal::NotFound);
+    assert_eq!(town.gets(Some(&rita), version), Some(bytes.clone()));
+    let waiting = &ask!(town, Some(&rita), Call::Queue, Queue)[0];
+    let sheet = waiting.sheet.as_ref().unwrap();
+    assert_eq!(sheet.report.as_ref().unwrap().mods, ["uno"]);
+    assert_eq!(sheet.file.as_ref(), Some(&file));
+
+    let approve = |checked| Call::Decide {
+        version,
+        approve: true,
+        reason: String::new(),
+        checked,
+    };
+    assert_eq!(
+        town.refuses(Some(&rita), approve(false)),
+        Refusal::NotChecked
+    );
+    town.did(&rita, approve(true));
+    assert_eq!(town.gets(None, version), Some(bytes.clone()));
+    let mods = Browse {
+        kind: Kind::Mod,
+        ..words("RELOJ")
+    };
+    assert_eq!(town.page(None, mods).items[0].code, code);
+
+    // The same in another mod, and what does not arrive as it was announced.
+    let again = town.community.publish(&leo, a_mod("Mío", Some(file)));
+    assert_eq!(refusal(again), Refusal::FileKnown);
+    let (repacked, inside) = {
+        let mut files = Vec::new();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+        std::io::Read::read_to_end(&mut zip.by_index(0).unwrap(), &mut files).unwrap();
+        archive("otro.zip", &[("uno.pak", &files), ("leeme.txt", b"mio")])
+    };
+    let same = town.sends(&leo, a_mod("Mío", Some(repacked.clone())), &inside);
+    assert_eq!(refusal(same), Refusal::FileKnown);
+    let (next, next_bytes) = content("dos");
+    let wrong = town.sends(&leo, a_mod("Otro", Some(next.clone())), &inside);
+    assert_eq!(refusal(wrong), Refusal::FileDiffers);
+
+    // An update is reviewed again, and meanwhile the one before is there.
+    let update = Submission {
+        code: Some(code.clone()),
+        ..a_mod("Reloj 2", Some(next))
+    };
+    assert_eq!(
+        refusal(town.community.publish(&leo, update.clone())),
+        Refusal::NotFound
+    );
+    town.sends(&ana, update, &next_bytes).unwrap();
+    assert_eq!(town.sees(None, &code).item.title, "Reloj");
+    town.decide(&rita, true);
+    assert_eq!(town.sees(None, &code).versions.len(), 2);
+    assert_eq!(town.files(), 2);
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn code_and_programs_do_not_come_from_just_anyone() {
+    let town = Town::new();
+    let ana = town.person("ana", Role::Member);
+    let alba = town.person("alba", Role::Admin);
+    let rita = town.person("rita", Role::Reviewer);
+    let (file, bytes) = archive("Reloj.zip", &[SCRIPT]);
+    let sends = |who: &Account| town.sends(who, a_mod("Reloj", Some(file.clone())), &bytes);
+    assert_eq!(refusal(sends(&ana)), Refusal::CodeNotAllowed);
+    let trust = |on| Call::Trust {
+        handle: "ana".into(),
+        on,
+    };
+    assert_eq!(town.refuses(Some(&rita), trust(true)), Refusal::NotAllowed);
+    town.did(&alba, trust(true));
+    let trusted = town.enters("ana");
+    let (code, _) = sends(&trusted).unwrap();
+    let queue = ask!(town, Some(&rita), Call::Queue, Queue);
+    let report = queue[0].sheet.as_ref().unwrap().report.as_ref().unwrap();
+    assert_eq!((report.code.len(), report.signs.len()), (1, 1));
+    town.did(&trusted, withdraw(&code, ""));
+
+    let program: (&str, &[u8]) = ("Reloj/instalar.png", b"MZ\x90");
+    let (bad, bad_bytes) = archive("Reloj.zip", &[SCRIPT, program]);
+    let refused = town.sends(&trusted, a_mod("Reloj", Some(bad)), &bad_bytes);
+    assert_eq!(refusal(refused), Refusal::FileHasPrograms);
+    let (empty, empty_bytes) = archive("nada.zip", &[("leeme.txt", b"hola")]);
+    let refused = town.sends(&ana, a_mod("Nada", Some(empty)), &empty_bytes);
+    assert_eq!(refusal(refused), Refusal::FileNotInstallable);
+    // Only the one that had been taken is left.
+    assert_eq!(town.files(), 1);
+
+    let mut large = file.clone();
+    large.size = MAX_FIRST_MOD_BYTES + 1;
+    let large = town.community.publish(&ana, a_mod("Grande", Some(large)));
+    assert_eq!(refusal(large), Refusal::NotYet);
+
+    // An administrator can approve their own, and it is written.
+    sends(&rita).unwrap();
+    let version = ask!(town, Some(&rita), Call::Queue, Queue)[0].version;
+    let decide = Call::Decide {
+        version,
+        approve: true,
+        reason: String::new(),
+        checked: true,
+    };
+    assert_eq!(town.refuses(Some(&rita), decide), Refusal::OwnContent);
+    town.decide(&alba, false);
+    sends(&alba).unwrap();
+    assert!(ask!(town, Some(&alba), Call::Queue, Queue)[0].refused_before);
+    town.decide(&alba, true);
+    let record = ask!(town, Some(&alba), Call::Record, Record);
+    assert_eq!(record[0].action, "approveOwn");
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn a_link_has_no_file_and_says_what_it_needs() {
+    let town = Town::new();
+    let ana = town.person("ana", Role::Member);
+    let alba = town.person("alba", Role::Admin);
+    let sent = town.community.publish(&ana, a_mod("Trajes", None)).unwrap();
+    assert!(sent.upload.is_none());
+    town.decide(&alba, true);
+    let needing = |need: &str| {
+        let mut submission = a_mod("Con trajes", None);
+        submission.sheet.as_mut().unwrap().needs = vec![need.into()];
+        town.community.publish(&ana, submission)
+    };
+    assert_eq!(refusal(needing("ZZZZ-2222")), Refusal::NeedUnknown);
+    let other = needing(&sent.code).unwrap().code;
+    town.decide(&alba, true);
+    let need = &town.sees(None, &other).sheet.unwrap().needs[0];
+    assert_eq!(
+        (need.name.as_str(), need.code.as_ref()),
+        ("Trajes", Some(&sent.code))
+    );
+    let mut without = a_mod("Sin página", None);
+    without.sheet.as_mut().unwrap().page = None;
+    let without = town.community.publish(&ana, without);
+    assert_eq!(refusal(without), Refusal::BadAddress);
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn what_is_harmful_is_told_and_does_not_come_back() {
+    let town = Town::new();
+    let folder = town.dir.path().join("copias");
+    let ana = town.person("ana", Role::Member);
+    let rita = town.person("rita", Role::Reviewer);
+    let (file, bytes) = content("uno");
+    let (code, version) = town
+        .sends(&ana, a_mod("Reloj", Some(file.clone())), &bytes)
+        .unwrap();
+    town.decide(&rita, true);
+    copies::back_up(&town.community, &folder).unwrap();
+    let copy = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
+    let copy = copy.into_iter().find(|path| path.is_file()).unwrap();
+    // Even if its author takes it away first.
+    town.did(&ana, withdraw(&code, ""));
+    let urgent = |reason: &str| Call::Withdraw {
+        code: code.clone(),
+        version: None,
+        reason: reason.into(),
+        urgent: true,
+    };
+    assert_eq!(town.refuses(Some(&ana), urgent("x")), Refusal::NotAllowed);
+    assert_eq!(
+        town.refuses(Some(&rita), urgent(" ")),
+        Refusal::ReasonNeeded
+    );
+    town.did(&rita, urgent("Borra partidas"));
+    let recalls = || ask!(town, None, Call::Recalls, Recalls);
+    let told = recalls();
+    assert_eq!((told.len(), told[0].reason.as_str()), (1, "Borra partidas"));
+    let again = town.sends(&ana, a_mod("Reloj", Some(file)), &bytes);
+    assert_eq!(refusal(again), Refusal::FileRecalled);
+
+    town.community.sql("UPDATE version SET closed_at = 1");
+    town.community.purge().unwrap();
+    assert_eq!((town.files(), recalls()), (0, told.clone()));
+    // Going back to when it was approved brings its file, but not to be used.
+    copies::restore(&town.community, copy.to_str().unwrap()).unwrap();
+    assert_eq!(recalls(), told);
+    assert_eq!(town.refuses(None, publication(&code)), Refusal::NotFound);
+    assert_eq!(town.gets(None, version), None);
+    assert_eq!(town.gets(Some(&rita), version), Some(bytes));
+    town.did(&rita, Call::EndRecall { code });
+    assert!(recalls().is_empty());
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn what_never_arrives_and_what_does_not_fit_leave_nothing() {
+    let dir = TempDir::new().unwrap();
+    let store = Store::Folder(dir.path().join("files"));
+    let (file, bytes) = content("uno");
+    let town = Town::with(dir, store, file.size as i64 * 3 / 2);
+    let ana = town.person("ana", Role::Member);
+    let (next, _) = content("dos");
+    let sent = town
+        .community
+        .publish(&ana, a_mod("Reloj", Some(file.clone())));
+    let version = sent.unwrap().upload.unwrap().version;
+    town.community.receive(&ana, version, &bytes).unwrap();
+    // The room is taken since it is announced, and announcing another leaves the first.
+    let full = town
+        .community
+        .publish(&ana, a_mod("Otro", Some(next.clone())));
+    assert_eq!(refusal(full), Refusal::NoRoom);
+    town.community
+        .sql("UPDATE version SET sent_at = 1; UPDATE leftover SET due = 0");
+    town.community.purge().unwrap();
+    assert!(town.me(&ana).publications.is_empty());
+    assert_eq!(town.files(), 0);
+    town.community
+        .publish(&ana, a_mod("Otro", Some(next)))
+        .unwrap();
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
+fn a_role_only_counts_with_a_second_factor() {
+    let town = Town::new();
+    let access = |access, token: Option<&str>| town.community.access(access, token);
+    let first = access(register("ana"), None).unwrap().unwrap();
+    let key = first.recovery_key.clone().unwrap();
+    town.community.set_role("ana", Role::Admin).unwrap();
+    let viewer = |token: &str| town.community.viewer(Some(token)).unwrap().unwrap();
+    let ana = viewer(&first.token);
+    assert_eq!(town.refuses(Some(&ana), Call::Queue), Refusal::NotAllowed);
+    let me = town.me(&ana);
+    assert!(me.locked && me.role == Role::Admin && !me.second_factor);
+
+    let begin = |password: &str| Access::BeginSecondFactor {
+        password: password.into(),
+    };
+    let token = Some(first.token.as_str());
+    assert_eq!(
+        refusal(access(begin("otra clave larga"), token)),
+        Refusal::WrongPassword
+    );
+    let begun = access(begin(PASSWORD), token).unwrap().unwrap();
+    let address = begun.authenticator.unwrap();
+    let secret = address.split("secret=").nth(1).unwrap();
+    let secret = secret.split('&').next().unwrap();
+    let confirm = |code: String| Access::ConfirmSecondFactor { code };
+    let wrong = access(confirm(now_code(secret, 50)), token);
+    assert_eq!(refusal(wrong), Refusal::WrongCode);
+    let used = now_code(secret, 0);
+    let second = access(confirm(used.clone()), token).unwrap().unwrap();
+    let ana = viewer(&second.token);
+    assert!(ask!(town, Some(&ana), Call::Queue, Queue).is_empty());
+
+    // From now on the password is not enough, and each code is for once.
+    let with = |code: Option<String>| Access::SignIn {
+        handle: "ana".into(),
+        password: PASSWORD.into(),
+        code,
+    };
+    assert_eq!(refusal(access(with(None), None)), Refusal::CodeNeeded);
+    assert_eq!(refusal(access(with(Some(used)), None)), Refusal::WrongCode);
+    let third = access(with(Some(now_code(secret, 1))), None).unwrap();
+    assert!(viewer(&third.unwrap().token).reviews());
+
+    // The key does not give the role away, and the console can turn the second factor off.
+    let recover = Access::Recover {
+        handle: "ana".into(),
+        key,
+        password: PASSWORD.into(),
+    };
+    let back = access(recover, None).unwrap().unwrap();
+    assert!(!viewer(&back.token).reviews());
+    assert_eq!(refusal(access(with(None), None)), Refusal::CodeNeeded);
+    town.community.end_second("ana").unwrap();
+    assert!(access(with(None), None).is_ok());
 }

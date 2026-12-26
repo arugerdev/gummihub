@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::Router;
-use axum::body::Bytes;
+use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
@@ -27,6 +27,8 @@ const WITH_IMAGES: usize = 4_400_000;
 const A_PACK: usize = 5 * 1024 * 1024 / 2;
 /// Each password that is checked takes 19 MiB.
 const PASSWORDS_AT_ONCE: usize = 4;
+/// Each one can take several hundred MiB, in memory or in the temporary folder.
+const FILES_AT_ONCE: usize = 1;
 
 pub struct Server {
     pub community: Community,
@@ -37,6 +39,7 @@ pub struct Server {
     /// What has to be said to ask for the work of each day.
     keep_secret: Option<String>,
     passwords: Semaphore,
+    files: Semaphore,
 }
 
 /// The address of who asks, as it is counted.
@@ -56,6 +59,7 @@ impl Server {
             client_header,
             keep_secret,
             passwords: Semaphore::new(PASSWORDS_AT_ONCE),
+            files: Semaphore::new(FILES_AT_ONCE),
         }
     }
 
@@ -86,6 +90,10 @@ pub fn router(server: Arc<Server>) -> Router {
         .route("/v1/call", post(call))
         .route("/v1/packs/{code}", get(pack))
         .route("/v1/images/{id}", get(image))
+        .route(
+            "/v1/files/{version}",
+            get(file).put(receive).post(check_file),
+        )
         .route("/v1/cloud/{id}", get(saved))
         .route("/v1/keep", get(keep))
         .layer(DefaultBodyLimit::max(SHORT))
@@ -248,17 +256,80 @@ async fn pack(State(server): Shared, Path(code): Path<String>) -> Response {
     answer(move || server.community.pack(&code)).await
 }
 
+fn give(given: Given, kind: &'static str) -> Response {
+    match given {
+        Given::Bytes(bytes) => ([(header::CONTENT_TYPE, kind)], bytes).into_response(),
+        Given::At(address) => (
+            StatusCode::TEMPORARY_REDIRECT,
+            [(header::LOCATION, address)],
+        )
+            .into_response(),
+    }
+}
+
 async fn image(State(server): Shared, headers: HeaderMap, Path(id): Path<i64>) -> Response {
     answer(move || {
         let viewer = server.community.viewer(token(&headers).as_deref())?;
-        Ok(match server.community.image(viewer.as_ref(), id)? {
-            Given::Bytes(bytes) => ([(header::CONTENT_TYPE, "image/webp")], bytes).into_response(),
-            Given::At(address) => (
-                StatusCode::TEMPORARY_REDIRECT,
-                [(header::LOCATION, address)],
-            )
-                .into_response(),
-        })
+        let given = server.community.image(viewer.as_ref(), id)?;
+        Ok(give(given, "image/webp"))
+    })
+    .await
+}
+
+async fn file(State(server): Shared, headers: HeaderMap, Path(version): Path<i64>) -> Response {
+    let Ok(_turn) = server.files.acquire().await else {
+        return refused(Refusal::Broken);
+    };
+    let server = Arc::clone(&server);
+    answer(move || {
+        let viewer = server.community.viewer(token(&headers).as_deref())?;
+        let given = server.community.file(viewer.as_ref(), version)?;
+        Ok(give(given, "application/octet-stream"))
+    })
+    .await
+}
+
+/// It is known who sends it and how much before reading any of it.
+async fn receive(
+    State(server): Shared,
+    headers: HeaderMap,
+    Path(version): Path<i64>,
+    body: Body,
+) -> Response {
+    let Ok(_turn) = server.files.acquire().await else {
+        return refused(Refusal::Broken);
+    };
+    let asked = Arc::clone(&server);
+    let expected = tokio::task::spawn_blocking(move || {
+        let viewer = asked.community.viewer(token(&headers).as_deref())?;
+        let viewer = viewer.ok_or(Refusal::SignInNeeded)?;
+        let size = asked.community.expects(&viewer, version)?;
+        Ok::<_, Trouble>((viewer, size))
+    });
+    let (viewer, size) = match expected.await {
+        Ok(Ok(expected)) => expected,
+        failed => return answer(move || failed.map_err(crate::community::other)?.map(drop)).await,
+    };
+    let Ok(bytes) = to_bytes(body, size as usize).await else {
+        return refused(Refusal::FileDiffers);
+    };
+    let server = Arc::clone(&server);
+    answer(move || server.community.receive(&viewer, version, &bytes)).await
+}
+
+async fn check_file(
+    State(server): Shared,
+    headers: HeaderMap,
+    Path(version): Path<i64>,
+) -> Response {
+    let Ok(_turn) = server.files.acquire().await else {
+        return refused(Refusal::Broken);
+    };
+    let server = Arc::clone(&server);
+    answer(move || {
+        let viewer = server.community.viewer(token(&headers).as_deref())?;
+        let viewer = viewer.ok_or(Refusal::SignInNeeded)?;
+        server.community.check_file(&viewer, version)
     })
     .await
 }

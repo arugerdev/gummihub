@@ -1,20 +1,24 @@
 //! Where the files are: a folder, or a bucket of any service that speaks as S3 does.
 
-use std::fs;
-use std::io::{ErrorKind, Read};
+use std::fs::{self, File};
+use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use gummi_core::Content;
 use rusty_s3::actions::ListObjectsV2;
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
+use sha2::{Digest, Sha256};
 use ureq::Agent;
 
-use crate::community::{Outcome, other};
+use crate::community::{Outcome, Trouble, other};
 
 /// What this server uses at once, not what whoever gets an address does.
 const OURS: Duration = Duration::from_secs(120);
 /// The address of a picture stops working soon, also for whoever it was passed on to.
 const THEIRS: Duration = Duration::from_secs(300);
+/// To begin sending a file. It can take longer to arrive.
+const SENDING: Duration = Duration::from_secs(900);
 const MAX_FILE: u64 = 1 << 30;
 
 pub enum Store {
@@ -84,6 +88,83 @@ impl Store {
                 expect(sent, &[200]).map(drop)
             }
         }
+    }
+
+    /// The same with one that is not held in memory.
+    pub fn put_file(&self, key: &str, file: &File) -> Outcome<()> {
+        match self {
+            Self::Folder(folder) => {
+                let path = folder.join(key);
+                let write = || {
+                    fs::create_dir_all(path.parent().unwrap_or(folder))?;
+                    let partial = path.with_extension("partial");
+                    io::copy(&mut &*file, &mut File::create(&partial)?)?;
+                    fs::rename(&partial, &path)
+                };
+                write().map_err(other)
+            }
+            Self::Bucket(remote) => {
+                let action = remote
+                    .bucket
+                    .put_object(Some(&remote.credentials), key)
+                    .sign(OURS);
+                let sent = remote.agent.put(action.as_str()).send(file);
+                expect(sent, &[200]).map(drop)
+            }
+        }
+    }
+
+    /// Copies one to a new file, with one byte more than `size` at most. Says what it copied.
+    pub fn fetch(&self, key: &str, to: &Path, size: u64) -> Outcome<Option<Content>> {
+        let mut answer;
+        let mut from: Box<dyn Read> = match self {
+            Self::Folder(folder) => match File::open(folder.join(key)) {
+                Ok(file) => Box::new(file),
+                Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+                Err(error) => return Err(other(error)),
+            },
+            Self::Bucket(remote) => {
+                let action = remote
+                    .bucket
+                    .get_object(Some(&remote.credentials), key)
+                    .sign(OURS);
+                answer = right(remote.agent.get(action.as_str()).call(), &[200, 404])?;
+                if answer.status().as_u16() == 404 {
+                    return Ok(None);
+                }
+                Box::new(answer.body_mut().as_reader())
+            }
+        };
+        let mut file = File::create_new(to).map_err(other)?;
+        let mut hasher = Sha256::new();
+        let mut buffer = vec![0; 256 * 1024];
+        let mut content = 0;
+        while content <= size {
+            let read = from.read(&mut buffer).map_err(failed)?;
+            if read == 0 {
+                break;
+            }
+            hasher.update(&buffer[..read]);
+            file.write_all(&buffer[..read]).map_err(other)?;
+            content += read as u64;
+        }
+        Ok(Some(Content {
+            size: content,
+            sha256: hasher.finalize().into(),
+        }))
+    }
+
+    /// Where whoever has the address can leave a file of exactly that size, without passing
+    /// through this server. A folder has none.
+    pub fn place(&self, key: &str, size: u64) -> Option<String> {
+        let Self::Bucket(remote) = self else {
+            return None;
+        };
+        let credentials = Some(&remote.credentials);
+        let mut action = remote.bucket.put_object(credentials, key);
+        let headers = action.headers_mut();
+        headers.insert("content-length", size.to_string());
+        Some(action.sign(SENDING).into())
     }
 
     pub fn get(&self, key: &str) -> Outcome<Option<Vec<u8>>> {
@@ -184,17 +265,25 @@ pub fn names_in(folder: &Path) -> Outcome<Vec<String>> {
 type Answer = Result<ureq::http::Response<ureq::Body>, ureq::Error>;
 
 /// The errors do not have the address, which works as a key.
-fn expect(answer: Answer, right: &[u16]) -> Outcome<(u16, Vec<u8>)> {
-    let failed = |error: &dyn std::fmt::Display| other(format!("the store fails: {error}"));
-    let mut answer = answer.map_err(|error| failed(&error))?;
+fn failed(error: impl std::fmt::Display) -> Trouble {
+    other(format!("the store fails: {error}"))
+}
+
+fn right(answer: Answer, right: &[u16]) -> Outcome<ureq::http::Response<ureq::Body>> {
+    let answer = answer.map_err(failed)?;
     let status = answer.status().as_u16();
     if !right.contains(&status) {
         return Err(other(format!("the store answers {status}")));
     }
+    Ok(answer)
+}
+
+fn expect(answer: Answer, statuses: &[u16]) -> Outcome<(u16, Vec<u8>)> {
+    let mut answer = right(answer, statuses)?;
+    let status = answer.status().as_u16();
     let mut bytes = Vec::new();
     let mut body = answer.body_mut().as_reader().take(MAX_FILE);
-    body.read_to_end(&mut bytes)
-        .map_err(|error| failed(&error))?;
+    body.read_to_end(&mut bytes).map_err(failed)?;
     Ok((status, bytes))
 }
 
@@ -276,6 +365,24 @@ mod tests {
             let mut names = store.names("images").unwrap();
             names.sort();
             assert_eq!(names, ["1", "2", "3"]);
+            let work = tempfile::TempDir::new().unwrap();
+            let path = |name: &str| work.path().join(name);
+            std::fs::write(path("sent"), "a mod").unwrap();
+            store
+                .put_file("mods/7", &File::open(path("sent")).unwrap())
+                .unwrap();
+            let got = store.fetch("mods/7", &path("got"), 5).unwrap().unwrap();
+            assert_eq!(got.sha256, <[u8; 32]>::from(Sha256::digest("a mod")));
+            // Whoever sends more than what was said is noticed without taking it all.
+            let long = store.fetch("mods/7", &path("long"), 2).unwrap().unwrap();
+            assert!(long.size > 2);
+            assert!(store.fetch("mods/8", &path("none"), 5).unwrap().is_none());
+            if let Some(place) = store.place("incoming/9", 5) {
+                let signed = "X-Amz-SignedHeaders=content-length%3Bhost";
+                assert!(place.contains(signed), "{place}");
+                ureq::put(&place).send("a mod").unwrap();
+                assert_eq!(store.get("incoming/9").unwrap().unwrap(), b"a mod");
+            }
             store.delete("images/1").unwrap();
             store.delete("images/1").unwrap();
             assert_eq!(store.get("images/1").unwrap(), None);

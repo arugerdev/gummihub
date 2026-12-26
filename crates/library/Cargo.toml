@@ -9,19 +9,19 @@ repository.workspace = true
 
 [dependencies]
 fs4 = "1.1"
+gummi-contents.workspace = true
 gummi-core.workspace = true
 gummi-storage.workspace = true
 semver = "1.0.28"
-serde_json = "1.0.157"
-sha1 = "0.11"
 thiserror.workspace = true
-zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 gummi-deployment.workspace = true
 gummi-games.workspace = true
 gummi-packages.workspace = true
+sha1 = "0.11"
 tempfile.workspace = true
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [lints]
 workspace = true

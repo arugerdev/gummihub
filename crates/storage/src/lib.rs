@@ -51,6 +51,7 @@ const LANGUAGE: &str = "language";
 const INTERFACE: &str = "interface";
 const BACKDROP: &str = "backdrop";
 const COMMUNITY: &str = "community";
+const RECALLS: &str = "recalls";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StorageError {
@@ -190,6 +191,15 @@ impl SettingsStore {
                 Ok(())
             }
         }
+    }
+
+    /// The last list of harmful mods that the community gave, as whoever asked for it keeps it.
+    pub fn recalls(&self) -> Result<Option<String>, StorageError> {
+        self.preference(RECALLS)
+    }
+
+    pub fn set_recalls(&self, value: &str) -> Result<(), StorageError> {
+        self.set_preference(RECALLS, value)
     }
 
     /// `None` returns the game to automatic detection.

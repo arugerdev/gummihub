@@ -322,7 +322,7 @@ export const en: typeof es = {
   languageHeading: "Language",
   dataHeading: "Your data",
   dataBody:
-    'Everything is stored only on this PC. GummiHub only connects to the internet when you look for or download mods, without sending data about you, and when you use Community, where only what you publish, do or sync there is sent. In the game folder it creates ".gummihub", to be able to undo its changes, and "~GummiHub", with the PAK mods. If you use UE4SS, also "ue4ss" and "dwmapi.dll", next to the executable. Saved games only change when you restore a copy.',
+    'Everything is stored only on this PC. GummiHub only connects to the internet when you look for or download mods, without sending data about you, and when you use Community, where only what you publish, do or sync there is sent. If you are in a community, when it starts it also asks for the list of mods withdrawn for being harmful, without saying which ones you have. In the game folder it creates ".gummihub", to be able to undo its changes, and "~GummiHub", with the PAK mods. If you use UE4SS, also "ue4ss" and "dwmapi.dll", next to the executable. Saved games only change when you restore a copy.',
 
   activeProfile: "Profile",
   noModsYet: "Your library has no mods yet.",
@@ -763,19 +763,28 @@ export const en: typeof es = {
     saveDescription: "Save description",
   },
 
+  recalled: {
+    title: "A mod in your library was withdrawn for being harmful",
+    severalTitle: "Several mods in your library were withdrawn for being harmful",
+    body: "The community recommends not using it any more. GummiHub does not remove anything by itself.",
+    reason: (name, reason) => `${name}: ${reason}`,
+    see: "See the mod",
+    remove: "Uninstall it",
+  },
   net: {
     intro:
       "Here you can share your profiles, discover those of other people and show your captures. It is optional: the rest of GummiHub works the same without it.",
     introServer:
       "Each community lives on a server that someone looks after. Write the address of yours to go in.",
     introPrivacy:
-      "Nothing is sent before connecting. After that, GummiHub only talks to that server when you use this part or if you turn on the cloud, and whoever runs it sees what you publish, your username and your internet address. The files of your mods are never uploaded.",
+      "Nothing is sent before connecting. After that, GummiHub only talks to that server when you use this part or if you turn on the cloud, and whoever runs it sees what you publish, your username and your internet address. Of your mods, only the files that you send are uploaded. When it starts it also asks for the list of mods withdrawn for being harmful, without saying which ones you have.",
     serverAddress: "Server address",
     connect: "Connect",
     leave: "Leave this community",
     signIn: "Sign in",
     tabs: {
       packs: "Discover",
+      mods: "Mods",
       captures: "Captures",
       challenges: "Challenges",
       people: "People",
@@ -796,6 +805,13 @@ export const en: typeof es = {
     nothingFound: "Nothing matches.",
     noPacks:
       'No profiles have been published yet. To share one of yours, open its menu in My profiles and choose "Publish to the community".',
+    noMods: "No mods have been published yet.",
+    modsNote:
+      "Each file is published with the permission of its author and after the review team has scanned and tried it. That lowers the risk, but does not guarantee that it is safe.",
+    linkNote:
+      "The review team has checked the link, not the file. It is downloaded from its page, outside GummiHub.",
+    noInstallYet:
+      "For now only its sheet can be seen here: GummiHub does not install these mods yet.",
     noCaptures: "There are no captures yet.",
     packsNote:
       "A shared profile only says which mods it has and in which order. Being approved does not guarantee that its mods are safe or that they work.",
@@ -805,6 +821,32 @@ export const en: typeof es = {
     publication: "Publication",
     pack: "Profile",
     capture: "Capture",
+    mod: "Mod",
+    modVersion: "Version of the mod",
+    authors: "Authors",
+    permission: "Permission",
+    permissions: {
+      own: "Whoever publishes it made it",
+      granted: "Its author allows sharing it",
+      linkOnly: "Only its page is linked, without copying the file",
+    },
+    page: "Page",
+    openPage: "Open page",
+    needs: "Needs",
+    file: "File",
+    contains: "Contains",
+    notForThisGame: "Nothing in it seems to change this game.",
+    codeInside: (count) =>
+      count === 1
+        ? "It has 1 file with code, which the game would run with your permissions."
+        : `It has ${String(count)} files with code, which the game would run with your permissions.`,
+    noCode: "It has no code.",
+    signs: "Worth reading",
+    signsNote:
+      "What its scripts use to reach outside the game, such as opening files. Many good mods use it: see what for.",
+    sign: (path, line, text) => `${path}, line ${String(line)}: ${text}`,
+    compiled: "compiled code, which cannot be read",
+    ignored: "Not installed",
     pictureGone: "This picture could not be loaded.",
     pictureOf: (number, title) => `Picture ${String(number)} of ${title}`,
     ratingOf: (mean, count) =>
@@ -829,6 +871,7 @@ export const en: typeof es = {
     versions: (count) => (count === 1 ? "1 version" : `${String(count)} versions`),
     version: (number) => `Version ${String(number)}`,
     state: {
+      uploading: "Not fully sent",
       pending: "Under review",
       approved: "Published",
       rejected: "Rejected",
@@ -843,6 +886,11 @@ export const en: typeof es = {
     withdrawn: "Withdrawn",
     noteOptional: "Note (optional)",
     reasonShown: "Reason, which the other person will see",
+
+    urgent: "Withdraw as harmful",
+    urgentNote:
+      "It is withdrawn and GummiHub will also warn whoever has it in their library. Everyone will see the reason.",
+    urgentDone: "Withdrawn. Whoever has it will be warned.",
 
     comments: "Comments",
     yourComment: "Your comment",
@@ -898,6 +946,10 @@ export const en: typeof es = {
     suspendedDone: "Account suspended",
     restore: "Lift suspension",
 
+    trust: "Allow sending mods with code",
+    distrust: "Stop allowing mods with code",
+    trustNote: "Their mods with code will also always be reviewed.",
+
     noNews: "There are no notifications.",
     isNew: "New",
     news: {
@@ -934,8 +986,41 @@ export const en: typeof es = {
     days: "Days it will be open",
 
     reviewNote:
-      "What is seen in this community is decided here. Nobody can review their own, and every decision is recorded.",
+      "What is seen in this community is decided here. Only administrators can approve something of their own, and every decision is recorded.",
     waiting: "Waiting for review",
+    lockedNote:
+      "Your account can review, but first it needs two-step verification. Turn it on in My account or, if you already have it, sign out and back in.",
+    fileOnServer: "What the server saw",
+    fetchFile: "Download and scan",
+    fetching: "Downloading and scanning…",
+    fetchNote:
+      "It is kept in a separate folder, without touching your library or the game, and the antivirus of Windows scans it.",
+    scan: {
+      nothingFound: "The antivirus of Windows found nothing. That does not prove that it is safe.",
+      threat: "The antivirus of Windows found a threat. Do not open it, and reject it.",
+      unavailable:
+        "The antivirus of Windows could not scan it: you may use another one. Open the folder and scan it with yours.",
+    },
+    differs:
+      "This computer does not see the same inside as the server. Do not approve it without knowing why.",
+    addToTry: "Add to my library to try it",
+    addedToTry: "Added to your library. Try it in a separate profile.",
+    refusedBefore: "This same file was already rejected or withdrawn before.",
+    ownWarning:
+      "It is yours. You can approve it because you run the community, and it will be recorded.",
+    checks: {
+      scanned: "I have scanned it with an antivirus",
+      tried: "I have tried it in the game",
+      permission: "I have checked the authors and the permission",
+      page: "I have opened the page and it is the one of that mod",
+    },
+    checksTitle: "Before approving",
+    recalls: "Withdrawn as harmful",
+    noRecalls: "There are none.",
+    recallsNote:
+      "GummiHub warns whoever has them. Only remove the warning if it turned out not to be harmful.",
+    endRecall: "Remove the warning",
+    endedRecall: "Warning removed",
     nothingWaiting: "Nothing is waiting.",
     notYourOwn: "It is yours, so someone else has to review it.",
     approve: "Approve",
@@ -964,6 +1049,13 @@ export const en: typeof es = {
     why: "Note",
     actions: {
       approve: "Approved",
+      approveOwn: "Approved something of their own",
+      recall: "Withdrew as harmful",
+      endRecall: "Removed the warning about",
+      trust: "Allowed mods with code from",
+      distrust: "No longer allows code from",
+      addSecond: "Turned on two-step verification of",
+      removeSecond: "Removed two-step verification of",
       reject: "Rejected",
       withdraw: "Withdrew",
       removeComment: "Removed the comment",
@@ -975,6 +1067,38 @@ export const en: typeof es = {
       upholdReport: "Agreed with the report",
       dismissReport: "Dismissed the report",
     },
+
+    sendMod: "Send a mod",
+    newVersion: "Send another version",
+    sendModNote:
+      "Only send mods that are yours or whose author allows sharing them. A file goes through an automatic check and then a person reviews it. Until then nobody else can see it or download it.",
+    nextModVersion: (title) =>
+      `It will be another version of "${title}", and it goes through the same review.`,
+    canShare: "Can you share the file?",
+    permissionChoice: {
+      own: "Yes, the mod is mine",
+      granted: "Yes, its author allows it",
+      linkOnly: "No, or I do not know: only publish the link to its page",
+    },
+    whereAllowed: "Where is it allowed?",
+    whereAllowedNote: "Copy the licence or the address where it says so.",
+    chooseFile: "Choose file",
+    chooseAnother: "Choose another file",
+    chooseFileTitle: "Choose the PAK or ZIP of the mod",
+    looking: "Looking inside…",
+    fileNote:
+      "A PAK or a ZIP of up to 200 MB, without programs or installers. Until one of your mods is approved, up to 50 MB.",
+    codeNotTrusted:
+      "It has code, and your account cannot send mods with code yet. Ask whoever runs the community.",
+    modName: "Name of the mod",
+    authorsNote: "Who made it and what it is based on.",
+    pageOptional: "Page of the mod (optional)",
+    pageNeeded: "Page of the mod",
+    needsLabel: "What it needs (optional)",
+    needsNote:
+      "One per line: the code of a mod of this community, or the name of something else, such as UE4SS.",
+    sendingFile:
+      "Sending and checking the file. It can take several minutes: do not close GummiHub.",
 
     shareProfile: "Publish to the community",
     shareCapture: "Share a capture",
@@ -1024,6 +1148,19 @@ export const en: typeof es = {
     copyKey: "Copy key",
     keyCopied: "Key copied",
     keySaved: "I have kept it",
+    second: "Two-step verification",
+    secondNote:
+      "Besides the password, it asks for a code that changes every 30 seconds and that an app on your phone gives. Whoever reviews or administers needs it.",
+    secondIsOn: "On",
+    beginSecond: "Turn on",
+    scanCode:
+      "Read it with an app of codes, such as Google Authenticator, Microsoft Authenticator or Aegis. If you cannot, type this key in it:",
+    qrCode: "QR code for the app of codes",
+    confirmSecond: "Confirm",
+    secondDone: "Two-step verification is on",
+    endSecond: "Turn off",
+    secondEnded: "Two-step verification is off",
+    sixDigits: "6-digit code",
     myPublications: "My publications",
     howToPublish:
       'To share a profile, open its menu in My profiles and choose "Publish to the community".',
@@ -1123,6 +1260,25 @@ export const en: typeof es = {
     notFound: "It does not exist, or it is no longer available.",
     badText: "Some text is empty, too long or has characters that are not accepted.",
     badPack: "The server does not accept this profile.",
+    codeNeeded: "Also type the code from your app of codes.",
+    wrongCode: "That code is not right or has already been used. Wait for the next one.",
+    fileUnreadable:
+      "The server cannot read that file. It may be damaged, have a password or not be a PAK or a ZIP.",
+    fileHasPrograms:
+      "It has programs, installers or other archives, which are not accepted. Remove them and send it again.",
+    fileNotInstallable: "There is nothing inside that GummiHub can install.",
+    fileTooLarge: "That file is too large for the community.",
+    fileKnown: "That file is already in the community, in another sheet.",
+    fileRecalled: "That content was withdrawn for being harmful and is not accepted.",
+    fileDiffers: "What arrived is not the file that you chose. Send it again.",
+    anotherMod:
+      "According to its description, that file is of another mod. A new version must carry the same identifier.",
+    codeNotAllowed:
+      "It has code, and your account cannot send mods with code. Ask whoever runs the community.",
+    notYet: "Until your first mod is approved, you can only have one in review, of up to 50 MB.",
+    needUnknown: "One of the codes in “What it needs” is not of a mod published here.",
+    badAddress: "The page has to be a whole address that begins with https.",
+    notChecked: "Before approving a mod it has to be scanned and tried.",
     badImage: "The server does not accept one of the pictures.",
     empty: "There is nothing to publish: a mod that is on or a picture is needed.",
     publishedByAnother:
@@ -1145,6 +1301,11 @@ export const en: typeof es = {
 
   failure: {
     community: (name) => en.refusal[name] ?? "The community does not allow it.",
+    hasPrograms: (name) =>
+      `It has programs, installers or other archives, such as ${name}. The community does not accept them.`,
+    tooLargeToShare: () => "It is too large for the community. The limit is 200 MB.",
+    noFileChosen: () => "Choose the file of the mod first.",
+    notReceived: () => "The file did not reach the server. Send it again.",
     notACommunity: () => "There is no GummiHub community server at that address.",
     badServerAddress: () =>
       "That address is not valid. It must be a name such as community.example.org, and the connection will be encrypted.",

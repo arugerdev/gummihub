@@ -1,11 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Comparison, Failure, Pack } from "./ipc";
+import type { Comparison, Failure, ImportReport, Pack } from "./ipc";
 
 // Mirrors crates/community, which is what the server and GummiHub say to each other.
 
 export type Role = "member" | "reviewer" | "admin";
-export type Kind = "pack" | "capture";
-export type State = "pending" | "approved" | "rejected" | "withdrawn";
+export type Kind = "pack" | "capture" | "mod";
+export type State = "uploading" | "pending" | "approved" | "rejected" | "withdrawn";
 export type Order = "recent" | "rated" | "used";
 export type Reason = "rights" | "harmful" | "abuse" | "personal" | "other";
 export type Friendship = "none" | "asked" | "asking" | "friends";
@@ -43,6 +43,42 @@ export interface PackMod {
   downloadable: boolean;
 }
 
+export type Permission = "own" | "granted" | "linkOnly";
+
+export interface ModFile {
+  name: string;
+  size: number;
+  sha256: string;
+}
+
+/** What is inside a file, as seen without running any of it. */
+export interface InsideReport {
+  /** What GummiHub would install, by its name. */
+  mods: string[];
+  id: string | null;
+  version: string | null;
+  files: number;
+  unpacked: number;
+  /** The game would run it. */
+  code: string[];
+  /** What is worth reading in its scripts. */
+  signs: { path: string; line: number; text: string }[];
+  ignored: string[];
+  forThisGame: boolean;
+}
+
+/** What there is to know about a version of a mod. */
+export interface Sheet {
+  version: string;
+  authors: string;
+  permission: Permission;
+  permissionNote: string;
+  page: string | null;
+  needs: { name: string; code: string | null }[];
+  file: ModFile | null;
+  report: InsideReport | null;
+}
+
 export interface Publication {
   item: Item;
   listed: boolean;
@@ -50,9 +86,12 @@ export interface Publication {
   challenge: [number, string] | null;
   images: number[];
   mods: PackMod[];
+  sheet: Sheet | null;
   versions: {
     id: number;
     number: number;
+    /** How the author of a mod calls it. */
+    label: string | null;
     state: State;
     notes: string;
     reason: string | null;
@@ -71,6 +110,11 @@ export interface Me {
   bio: string;
   isPublic: boolean;
   role: Role;
+  secondFactor: boolean;
+  /** Their role allows nothing until they sign in with a second factor. */
+  locked: boolean;
+  /** Can send mods with code. */
+  trusted: boolean;
   unseen: number;
   toReview: number;
   friends: PersonLine[];
@@ -92,8 +136,12 @@ export interface Me {
     state: State;
     reason: string | null;
     visible: boolean;
+    sheet: Sheet | null;
   }[];
 }
+
+/** Whether their role can be used now. */
+export const canReview = (me: Me | null) => me !== null && me.role !== "member" && !me.locked;
 
 export interface Person {
   handle: string;
@@ -113,6 +161,7 @@ export interface Person {
   blocked: boolean;
   isMe: boolean;
   suspended: string | null;
+  trusted: boolean;
 }
 
 export type News =
@@ -164,7 +213,20 @@ export interface Waiting {
   mods: PackMod[];
   challenge: [number, string] | null;
   listed: boolean;
+  /** Only an administrator can decide about their own. */
   mine: boolean;
+  sheet: Sheet | null;
+  /** Someone already refused or withdrew that same file. */
+  refusedBefore: boolean;
+}
+
+/** Something that was withdrawn for being harmful. */
+export interface Recall {
+  sha256: string;
+  code: string;
+  title: string;
+  reason: string;
+  at: number;
 }
 
 export interface ReportLine {
@@ -200,12 +262,13 @@ export interface Answers {
   queue: Waiting[];
   reports: ReportLine[];
   record: RecordLine[];
+  recalls: Recall[];
 }
 
 export type Question =
   | {
       do: "browse";
-      captures?: boolean;
+      kind: Kind;
       words?: string;
       order?: Order;
       build?: string | null;
@@ -214,7 +277,7 @@ export type Question =
       following?: boolean;
       page?: number;
     }
-  | { do: "me" | "notifications" | "challenges" | "queue" | "reports" | "record" }
+  | { do: "me" | "notifications" | "challenges" | "queue" | "reports" | "record" | "recalls" }
   | { do: "publication"; code: string }
   | { do: "people"; words: string }
   | { do: "person"; handle: string };
@@ -225,18 +288,23 @@ export type Change =
   | { do: "rate"; code: string; stars: number | null }
   | { do: "comment"; code: string; body: string }
   | { do: "removeComment"; id: number; reason: string }
-  | { do: "withdraw"; code: string; version: number | null; reason: string }
+  | { do: "withdraw"; code: string; version: number | null; reason: string; urgent: boolean }
+  | { do: "endRecall"; code: string }
   | { do: "report"; subject: Subject; reason: Reason; body: string }
-  | { do: "follow" | "befriend" | "block"; handle: string; on: boolean }
+  | { do: "follow" | "befriend" | "block" | "trust"; handle: string; on: boolean }
   | { do: "createChallenge"; title: string; body: string; days: number }
   | { do: "closeChallenge"; id: number }
-  | { do: "decide"; version: number; approve: boolean; reason: string }
+  | { do: "decide"; version: number; approve: boolean; reason: string; checked: boolean }
   | { do: "resolve"; id: number; upheld: boolean; note: string }
   | { do: "suspend"; handle: string; reason: string | null }
   | { do: "setRole"; handle: string; role: Role };
 
 export type Access =
-  | { do: "register" | "signIn"; handle: string; password: string }
+  | { do: "register"; handle: string; password: string }
+  | { do: "signIn"; handle: string; password: string; code: string | null }
+  | { do: "beginSecondFactor"; password: string }
+  | { do: "confirmSecondFactor"; code: string }
+  | { do: "endSecondFactor"; password: string; code: string }
   | { do: "recover"; handle: string; key: string; password: string }
   | { do: "changePassword"; current: string; password: string }
   | { do: "signOut" }
@@ -250,6 +318,44 @@ export interface Submission {
   challenge: number | null;
   /** WebP in base64. */
   images: string[];
+}
+
+/** The file is the one that was chosen last. */
+export interface ModSubmission extends Submission {
+  /** The mod that it is another version of. */
+  code: string | null;
+  sheet: {
+    version: string;
+    authors: string;
+    permission: Permission;
+    permissionNote: string;
+    page: string | null;
+    /** Codes of mods of the community, or names of anything else. */
+    needs: string[];
+    file: null;
+  };
+}
+
+/** What an account shows only once. */
+export interface Shown {
+  recoveryKey: string | null;
+  /** What an authenticator needs, to be read by a camera or typed. */
+  authenticator: { key: string; drawing: string; side: number } | null;
+}
+
+/** What this computer says about a file that waits for a decision. */
+export interface ReviewedFile {
+  scan: "nothingFound" | "threat" | "unavailable";
+  /** It sees inside the same as the server. */
+  sameReport: boolean;
+}
+
+/** One of the library that was withdrawn for being harmful. */
+export interface RecalledMod {
+  id: number;
+  name: string;
+  title: string;
+  reason: string;
 }
 
 /** What the user keeps in the cloud. A revision is the one that was on screen. */
@@ -293,12 +399,22 @@ export const loadCommunity = () => invoke<CommunityServer | null>("load_communit
 export const connectCommunity = (address: string) =>
   invoke<CommunityServer>("connect_community", { address });
 export const leaveCommunity = () => invoke<null>("leave_community");
-/** The recovery key, if there is a new one. */
-export const communityAccess = (access: Access) =>
-  invoke<string | null>("community_access", { access });
+export const communityAccess = (access: Access) => invoke<Shown>("community_access", { access });
 export const communityImage = (id: number) => invoke<ArrayBuffer>("community_image", { id });
 export const publish = (profile: number | null, submission: Submission) =>
   invoke<string>("publish", { profile, submission });
+/** `null` if the user closes the picker. Nothing is sent yet. */
+export const chooseModFile = (title: string) =>
+  invoke<{ file: ModFile; report: InsideReport } | null>("choose_mod_file", { title });
+export const publishMod = (submission: ModSubmission) =>
+  invoke<string>("publish_mod", { submission });
+export const openSheetPage = (address: string) => invoke<null>("open_sheet_page", { address });
+export const recalledMods = () => invoke<RecalledMod[]>("recalled_mods");
+export const fetchForReview = (version: number) =>
+  invoke<ReviewedFile>("fetch_for_review", { version });
+export const showReview = (version: number) => invoke<null>("show_review", { version });
+export const importReview = (version: number) => invoke<ImportReport>("import_review", { version });
+export const discardReview = (version: number) => invoke<null>("discard_review", { version });
 export const openShared = (code: string) => invoke<Pack>("open_shared", { code });
 export const changeCommunity = (call: Change) => invoke<unknown>("community_call", { call });
 

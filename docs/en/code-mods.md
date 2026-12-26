@@ -6,7 +6,7 @@ A PAK only contains data that the game reads. A Lua script or a DLL is a program
 
 ## What GummiHub recognises
 
-When you import a ZIP or a folder, `crates/library/src/package.rs` looks at the names and separates what is there:
+When you import a ZIP or a folder, `crates/contents/src/package.rs` looks at the names and separates what is there:
 
 | Content                              | Result                                                                             | Destination in the game            |
 | ------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------- |

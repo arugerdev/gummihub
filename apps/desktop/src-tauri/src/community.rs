@@ -47,6 +47,9 @@ impl From<CommunityError> for Failure {
             }
             CommunityError::NotACommunity => ("notACommunity", None),
             CommunityError::Unexpected(_) => ("unexpectedAnswer", None),
+            CommunityError::NotReceived(_) => ("notReceived", None),
+            CommunityError::Altered => ("altered", None),
+            CommunityError::Disk(_) => ("disk", None),
         };
         Self {
             reason,
@@ -102,6 +105,11 @@ impl Visit {
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(error) => Err(credentials(error)),
         }
+    }
+
+    pub fn needed_token(&self) -> Outcome<String> {
+        let refused = CommunityError::Refused(Refusal::SignInNeeded);
+        Ok(self.token()?.ok_or(refused)?)
     }
 
     /// Under what this computer keeps what it knows about the account. `None` without one.
@@ -201,19 +209,48 @@ fn sign_out(visit: &Visit) -> Outcome<()> {
     visit.forget()
 }
 
-/// Answers with the recovery key if there is a new one. The session stays in Windows, and the
-/// interface never has it.
+/// What is only shown once.
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shown {
+    recovery_key: Option<String>,
+    authenticator: Option<Authenticator>,
+}
+
+/// What an authenticator needs to give the codes of the account.
+#[derive(Serialize)]
+pub struct Authenticator {
+    key: String,
+    /// The dark squares of its QR code, as the path of a drawing.
+    drawing: String,
+    /// How many squares it has on each side.
+    side: usize,
+}
+
+impl Authenticator {
+    fn new(address: &str) -> Option<Self> {
+        let (_, key) = address.split_once("secret=")?;
+        let key = key.split('&').next()?.to_owned();
+        let code = qrcode::QrCode::new(address).ok()?;
+        let side = code.width();
+        let dark = code.to_colors().into_iter().enumerate();
+        let dark = dark.filter(|(_, color)| *color == qrcode::Color::Dark);
+        let drawing = dark
+            .map(|(place, _)| format!("M{} {}h1v1h-1z", place % side, place / side))
+            .collect();
+        Some(Self { key, drawing, side })
+    }
+}
+
+/// The session stays in Windows, and the interface never has it.
 #[tauri::command]
-pub async fn community_access(
-    file: State<'_, SettingsFile>,
-    access: Access,
-) -> Outcome<Option<String>> {
+pub async fn community_access(file: State<'_, SettingsFile>, access: Access) -> Outcome<Shown> {
     let path = file.0.clone();
     in_background(move || {
         let mut visit = Visit::needed(&path)?;
         if matches!(access, Access::SignOut) {
             sign_out(&visit)?;
-            return Ok(None);
+            return Ok(Shown::default());
         }
         let entering = match &access {
             Access::Register { handle, .. }
@@ -232,7 +269,7 @@ pub async fn community_access(
                     .map_err(|error| Failure::new("settings", error))?;
             }
             visit.forget()?;
-            return Ok(None);
+            return Ok(Shown::default());
         }
         let session =
             session.ok_or_else(|| Failure::new("unexpectedAnswer", "there is no session"))?;
@@ -243,7 +280,11 @@ pub async fn community_access(
         if entering.is_some() {
             visit.remember(&path, entering)?;
         }
-        Ok(session.recovery_key)
+        let authenticator = session.authenticator.as_deref();
+        Ok(Shown {
+            recovery_key: session.recovery_key,
+            authenticator: authenticator.and_then(Authenticator::new),
+        })
     })
     .await
 }
@@ -286,10 +327,9 @@ pub async fn publish(
             profile.map(|profile| write_pack(&path, ProfileId(profile), Some(&submission.title)));
         submission.pack = pack.transpose()?.map(|(_, text)| text);
         let visit = Visit::needed(&path)?;
-        let token = visit
-            .token()?
-            .ok_or(CommunityError::Refused(Refusal::SignInNeeded))?;
-        visit.check(visit.server.publish(&submission, &token))
+        let token = visit.needed_token()?;
+        let sent = visit.check(visit.server.publish(&submission, &token))?;
+        Ok(sent.code)
     })
     .await
 }
@@ -304,4 +344,19 @@ pub async fn open_shared(file: State<'_, SettingsFile>, code: String) -> Outcome
         look_at_pack(&path, text)
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_key_of_an_authenticator_can_be_read_or_typed() {
+        let address = "otpauth://totp/GummiHub:mod?secret=JBSWY3DPEHPK3PXP&issuer=GummiHub";
+        let shown = Authenticator::new(address).unwrap();
+        assert_eq!(shown.key, "JBSWY3DPEHPK3PXP");
+        // The corner of every QR code.
+        assert!(shown.drawing.starts_with("M0 0h1v1h-1zM1 0"));
+        assert!(shown.side > 20);
+    }
 }

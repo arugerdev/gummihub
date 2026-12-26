@@ -1,5 +1,5 @@
 import { Ban, Flag, UserCheck, UserMinus, UserPlus } from "lucide-react";
-import type { Person, Role } from "../../community";
+import { canReview, type Person, type Role } from "../../community";
 import { useHub } from "../../hub";
 import { useText } from "../../i18n";
 import { Dialog } from "../../ui/Dialog";
@@ -57,7 +57,7 @@ function Content({ person }: { person: Person }) {
         <p className="aside">{t.net.privatePage}</p>
       )}
       {me && !person.isMe && person.suspended === null && <Relations person={person} />}
-      {me && !person.isMe && me.role !== "member" && <Moderation person={person} role={me.role} />}
+      {me && !person.isMe && canReview(me) && <Moderation person={person} role={me.role} />}
       <h3>{t.net.published}</h3>
       {person.publications.length === 0 ? (
         <p className="aside">{t.net.nothingPublished}</p>
@@ -170,6 +170,15 @@ function Moderation({ person, role }: { person: Person; role: Role }) {
             ))}
           </select>
         </label>
+      )}
+      {role === "admin" && (
+        <button
+          type="button"
+          title={t.net.trustNote}
+          onClick={() => void send({ do: "trust", handle, on: !person.trusted })}
+        >
+          {person.trusted ? t.net.distrust : t.net.trust}
+        </button>
       )}
     </div>
   );

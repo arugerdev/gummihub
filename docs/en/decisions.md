@@ -262,6 +262,32 @@ Whoever distributes a modified version has to publish its code. It fits with the
 
 The README that GitHub opens is in English, because the modding community uses it, and it links to the Spanish one at the top. `docs` is in Spanish and `docs/en` in English, with the same pages. If they do not match, the Spanish one prevails.
 
+## 060 · The server and the application look inside with the same code (2026-12-26)
+
+Reading PAKs, ZIPs and manifests moves from `crates/library` to `crates/contents`, which also works on Linux. That way the server rejects the same things GummiHub would not install, and both recognise a mod by the same hash. A test checks that they match.
+
+## 061 · Mods are uploaded to the storage and checked afterwards (2026-12-26)
+
+Vercel accepts 4.5 MB per request, so the file cannot go through the server. The server gives an address signed for an exact size and, when it is done, reads what was uploaded. Until then the version does not exist for anyone else. What never gets checked is deleted the next day.
+
+The limits (200 MB, 50 MB for newcomers and three quarters of the space) are for the free plan. With another storage they can be raised.
+
+## 062 · The scan, on the reviewer's computer (2026-12-26)
+
+An antivirus on the server would require another paid machine or sending the mods to a third party. The Windows one is already on the reviewer's computer. If it cannot be used, GummiHub says so instead of taking the file as clean.
+
+The confirmation of having tried it is the reviewer's word: the server cannot check it, only require it and record who approved.
+
+## 063 · Warning without knowing who has what (2026-12-26)
+
+To warn about a harmful mod, the server publishes the whole list of hashes and each GummiHub compares. The alternative, asking about one's own mods, would tell the server what each person has. The list survives restoring an earlier backup.
+
+## 064 · Second factor with an app of codes (2026-12-26)
+
+TOTP works without e-mail, SMS or another service. `qrcode` is added to draw the code in the application, and `hmac` and `sha1` on the server because the standard uses them. Accounts with a role from before this change cannot use it until they turn it on.
+
+The server stores the key in a way that can be read, because it needs it. Encrypting it with another key stored next to it would protect little.
+
 ## Pending on the owner
 
 - Official network: before opening it, decide the storage for mods (056), rules, privacy text with contact details and who else reviews.

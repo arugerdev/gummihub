@@ -13,6 +13,7 @@ tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 gummi-community.workspace = true
+gummi-contents.workspace = true
 gummi-core.workspace = true
 gummi-deployment.workspace = true
 gummi-forge.workspace = true
@@ -24,6 +25,8 @@ gummi-saves.workspace = true
 gummi-storage.workspace = true
 # Keeps the session of the community in the credentials of Windows.
 keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+# Draws what an authenticator reads to add an account.
+qrcode = { version = "0.14", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.157"
 tauri = { version = "2.13", features = [] }

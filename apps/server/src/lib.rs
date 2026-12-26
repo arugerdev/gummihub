@@ -10,8 +10,10 @@ mod guard;
 mod http;
 mod leaving;
 mod moderation;
+mod mods;
 mod people;
 mod publications;
+mod second;
 mod store;
 #[cfg(test)]
 mod tests;

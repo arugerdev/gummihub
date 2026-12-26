@@ -9,9 +9,10 @@ use gummi_packages::Pack;
 use crate::check::{fold, text};
 use crate::community::{
     Account, GAME, Notice, Outcome, Viewer, count_waiting, notify, now, pack_mods, random_code,
-    refuse, require,
+    random_id, refuse, require,
 };
 use crate::db::{Db, Row, Value, Word, values};
+use crate::mods::{self, Prepared};
 
 /// The same as in the name of a GummiPack.
 const MAX_TITLE: usize = 60;
@@ -83,8 +84,7 @@ pub fn browse(db: &Db, viewer: Viewer<'_>, wanted: Browse) -> Outcome<Page> {
         query.push_str(&clause.replace("??", &place));
     };
     let me = viewer.map(|account| account.id);
-    let kind = if wanted.captures { "capture" } else { "pack" };
-    filter("p.kind = ??", Value::Text(kind.into()));
+    filter("p.kind = ??", Word(wanted.kind).into());
     if wanted.favourites || wanted.following {
         require(me.is_some(), Refusal::SignInNeeded)?;
     }
@@ -165,7 +165,8 @@ pub fn publication(db: &Db, viewer: Viewer<'_>, code: &str) -> Outcome<Publicati
         },
     )?;
     let versions = db.all(
-        "SELECT id, number, state, notes, reason, coalesce(decided_at, sent_at) FROM version
+        "SELECT id, number, state, notes, reason, coalesce(decided_at, sent_at),
+                (SELECT label FROM sheet WHERE version = version.id) FROM version
              WHERE publication = $1 AND (state = 'approved' OR $2) ORDER BY number DESC",
         &values![id, inside],
         |row| {
@@ -176,6 +177,7 @@ pub fn publication(db: &Db, viewer: Viewer<'_>, code: &str) -> Outcome<Publicati
                 notes: row.get(3)?,
                 reason: row.get(4)?,
                 at: row.get(5)?,
+                label: row.get(6)?,
             })
         },
     )?;
@@ -211,6 +213,7 @@ pub fn publication(db: &Db, viewer: Viewer<'_>, code: &str) -> Outcome<Publicati
         notes,
         challenge,
         images: images_of(db, version)?,
+        sheet: mods::sheet(db, version)?,
         versions,
         comments,
         mine: me == author,
@@ -268,14 +271,21 @@ impl Picture {
 }
 
 /// Reserves a place for them, if there is room. If they are not published, they will be deleted.
-pub fn make_room(db: &Db, pictures: &[Picture], limit: i64) -> Outcome<()> {
-    let taken: i64 = db.one(
-        "SELECT coalesce(sum(size), 0)::int8 FROM image",
+/// Mods leave a quarter of it for what is not one.
+pub fn make_room(db: &Db, pictures: &[Picture], file: u64, limit: i64) -> Outcome<()> {
+    let (images, files): (i64, i64) = db.one(
+        "SELECT (SELECT coalesce(sum(size), 0)::int8 FROM image),
+            (SELECT coalesce(sum(size), 0)::int8 FROM sheet WHERE file IS NOT NULL)",
         &[],
-        |row| row.get(0),
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     let new: usize = pictures.iter().map(|picture| picture.bytes.len()).sum();
-    require(taken + new as i64 <= limit, Refusal::NoRoom)?;
+    let files = files.saturating_add(i64::try_from(file).unwrap_or(i64::MAX));
+    let all = files.saturating_add(images + new as i64);
+    require(
+        all <= limit && (file == 0 || files <= limit / 4 * 3),
+        Refusal::NoRoom,
+    )?;
     for picture in pictures {
         db.execute(
             "INSERT INTO leftover VALUES ($1, $2)",
@@ -285,16 +295,40 @@ pub fn make_room(db: &Db, pictures: &[Picture], limit: i64) -> Outcome<()> {
     Ok(())
 }
 
+pub struct Submitted {
+    pub code: String,
+    pub version: i64,
+    /// The name that the file that it waits for has in the store.
+    pub file: Option<i64>,
+}
+
 pub fn submit(
     db: &Db,
     me: &Account,
     submission: Submission,
     pictures: &[Picture],
-) -> Outcome<String> {
+) -> Outcome<Submitted> {
     let title = text(&submission.title, 1..=MAX_TITLE, false)?;
     let summary = text(&submission.summary, 0..=1000, true)?;
     let notes = text(&submission.notes, 0..=1000, true)?;
+    if submission.sheet.is_some() {
+        // They send one at a time: whatever did not arrive before no longer will.
+        mods::discard(db, me.id, None)?;
+    }
     count_waiting(db, me.id)?;
+    let updated = match (&submission.code, &submission.sheet) {
+        (Some(code), Some(_)) => Some(own_mod(db, me, code)?),
+        (Some(_), None) => return refuse(Refusal::BadRequest),
+        (None, _) => None,
+    };
+    let sheet = submission.sheet.as_ref();
+    let sheet =
+        sheet.map(|sheet| mods::prepare(db, me, sheet, updated.as_ref().map(|(id, _)| *id)));
+    let sheet = sheet.transpose()?;
+    if sheet.is_some() {
+        let alone = submission.pack.is_none() && submission.challenge.is_none();
+        require(alone, Refusal::BadRequest)?;
+    }
     let pack = match &submission.pack {
         Some(pack) => {
             let pack = Pack::parse(pack, GAME).map_err(|_| Refusal::BadPack)?;
@@ -303,7 +337,7 @@ pub fn submit(
             Some(pack)
         }
         None => {
-            require(!pictures.is_empty(), Refusal::Empty)?;
+            require(sheet.is_some() || !pictures.is_empty(), Refusal::Empty)?;
             None
         }
     };
@@ -320,7 +354,7 @@ pub fn submit(
             &values![&pack.id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?,
-        None => None,
+        None => updated.map(|(id, code)| (id, code, me.id)),
     };
     let (publication, code) = match before {
         Some((id, code, author)) => {
@@ -338,10 +372,10 @@ pub fn submit(
         }
         None => {
             let code = random_code()?;
-            let kind = if pack.is_some() {
-                Kind::Pack
-            } else {
-                Kind::Capture
+            let kind = match (&pack, &sheet) {
+                (Some(_), _) => Kind::Pack,
+                (None, Some(_)) => Kind::Mod,
+                (None, None) => Kind::Capture,
             };
             let id = db.one(
                 "INSERT INTO publication (code, kind, author, pack_id, challenge, listed)
@@ -363,15 +397,23 @@ pub fn submit(
     let names = mods.iter().map(|reference| reference.name.as_str());
     let words: Vec<_> = [title.as_str(), &summary]
         .into_iter()
+        .chain(sheet.as_ref().map(Prepared::words))
         .chain(names)
         .collect();
+    let file = sheet.as_ref().is_some_and(Prepared::has_file);
+    let file = file.then(random_id).transpose()?;
+    let state = if file.is_some() {
+        State::Uploading
+    } else {
+        State::Pending
+    };
     // Written again, so nothing that this version does not know gets through unseen.
     let kept = pack.as_ref().map(Pack::to_json).transpose();
     let version: i64 = db.one(
         "INSERT INTO version
-            (publication, number, title, summary, notes, pack, mods, build, search, sent_at)
+            (publication, number, title, summary, notes, pack, mods, build, search, sent_at, state)
          VALUES ($1, 1 + (SELECT coalesce(max(number), 0) FROM version WHERE publication = $1),
-            $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+            $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
         &values![
             publication,
             &title,
@@ -381,10 +423,14 @@ pub fn submit(
             mods.len(),
             pack.as_ref().and_then(|pack| pack.steam_build.as_ref()),
             fold(&words.join(" ")),
-            now()
+            now(),
+            Word(state)
         ],
         |row| row.get(0),
     )?;
+    if let Some(sheet) = &sheet {
+        mods::insert(db, version, sheet, file)?;
+    }
     for (position, picture) in pictures.iter().enumerate() {
         db.execute(
             "INSERT INTO image (id, version, position, size, sha256) VALUES ($1, $2, $3, $4, $5)",
@@ -401,7 +447,20 @@ pub fn submit(
             &values![picture.key()],
         )?;
     }
-    Ok(code)
+    Ok(Submitted {
+        code,
+        version,
+        file,
+    })
+}
+
+/// One of theirs that they are sending another version of.
+fn own_mod(db: &Db, me: &Account, code: &str) -> Outcome<(i64, String)> {
+    let query = "SELECT id, code FROM publication WHERE code = $1 AND author = $2 AND kind = 'mod'";
+    let found = db.first(query, &values![read_code(code), me.id], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+    })?;
+    Ok(found.ok_or(Refusal::NotFound)?)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

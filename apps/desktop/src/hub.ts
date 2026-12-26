@@ -53,6 +53,8 @@ export type Detail =
   | { kind: "person"; handle: string }
   | { kind: "report"; subject: Subject; name: string }
   | { kind: "share"; profile: number }
+  /** Of nothing yet, or of one of their own. */
+  | { kind: "sendMod"; code: string | null }
   | { kind: "capture"; challenge: { id: number; title: string } | null };
 
 /** What a download gave, while GummiHub is open. */
@@ -207,7 +209,7 @@ export function useHubState(): Hub {
   const [recoveryObstacle, setRecoveryObstacle] = useState<RecoveryObstacle | null>(null);
   const occupied = busy || launching || recovering || changing;
   const network = useNetwork(library.content);
-  const community = useCommunityState();
+  const community = useCommunityState(library.content);
 
   const [toast, setToast] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Preferences | null>(null);

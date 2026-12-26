@@ -53,7 +53,7 @@ La interfaz está en español e inglés, con temas claro y oscuro, texto más gr
 | Detectar KH3 en Steam                                | Probado con el juego real                                                        |
 | Biblioteca, perfiles, descargas, copias y GummiForge | Hecho y probado con archivos simulados                                           |
 | Que los mods funcionen **dentro del juego**          | **Sin probar.** El orden de carga entre mods también está pendiente de confirmar |
-| Red de la comunidad                                  | El servidor funciona, cerrado al público                                         |
+| Red de la comunidad                                  | El servidor funciona, cerrado al público. Los mods, probados solo en un equipo   |
 | Instalador                                           | Se puede compilar. Todavía no se publica ninguno                                 |
 
 El [plan](docs/plan.md) detalla qué se ha comprobado, cómo y con qué resultado.
@@ -69,7 +69,7 @@ El [plan](docs/plan.md) detalla qué se ha comprobado, cómo y con qué resultad
 - [x] Descargas desde GitHub y catálogos
 - [x] Comunidad y nube, con su servidor
 - [x] Servidor de la red oficial, en marcha y cerrado
-- [ ] **Mods en la red**: envío, cuarentena y revisión antes de publicarse
+- [x] Mods en la red: envío, cuarentena y revisión antes de publicarse
 - [ ] **Explorar e instalar con un clic**: actualizaciones y perfiles completos con un código
 - [ ] **Una sola red ya configurada**, sin escribir direcciones, y una web para descargar GummiHub
 - [ ] **Beta pública** y versión 1.0
@@ -156,8 +156,9 @@ flowchart LR
 | `crates/gummi-core`      | Modelo y reglas. Sin interfaz, base de datos ni Windows.  |
 | `crates/games`           | Steam y adaptador de Kingdom Hearts III.                  |
 | `crates/community`       | Lo que se dicen la aplicación y el servidor de comunidad. |
+| `crates/contents`        | Mira qué hay dentro de un mod. Lo usan los dos.           |
 | `crates/deployment`      | Cambios reversibles, bloqueo y recuperación.              |
-| `crates/library`         | Biblioteca de mods. Lee PAK, ZIP y carpetas.              |
+| `crates/library`         | Biblioteca de mods y perfiles.                            |
 | `crates/forge`           | Comprueba, empaqueta y prueba los mods de un autor.       |
 | `crates/packages`        | Formato de los perfiles compartidos.                      |
 | `crates/providers`       | Orígenes de mods y cola de descargas.                     |
