@@ -1,10 +1,23 @@
 //! What GummiHub and its community server say to each other. Described in `docs/gumminet.md`.
 
+use gummi_contents::Limits;
+pub use gummi_contents::{Report, Sign};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_IMAGES: usize = 4;
 pub const MAX_IMAGE_BYTES: usize = 700 * 1024;
 pub const PAGE: usize = 24;
+/// Of the file of a mod.
+pub const MAX_MOD_BYTES: u64 = 200 * MIB;
+/// While none of theirs has been approved.
+pub const MAX_FIRST_MOD_BYTES: u64 = 50 * MIB;
+pub const MAX_NEEDS: usize = 20;
+/// The server unpacks each PAK in a place that is not large.
+pub const LIMITS: Limits = Limits {
+    unpacked: 1024 * MIB,
+    pak: 250 * MIB,
+};
+const MIB: u64 = 1024 * 1024;
 /// Without the ones that look like others.
 pub const CODE_LETTERS: &[u8] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const CODE_LENGTH: usize = 8;
@@ -41,22 +54,38 @@ pub enum Role {
     Admin,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
     /// A shared profile.
+    #[default]
     Pack,
     /// A picture of the game, on its own or for a challenge.
     Capture,
+    Mod,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum State {
+    /// Its file has not arrived, or has not been checked. Nobody reviews it yet.
+    Uploading,
     Pending,
     Approved,
     Rejected,
     Withdrawn,
+}
+
+/// Why the file of a mod can be given to others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Permission {
+    /// Whoever sends it made it.
+    Own,
+    /// Its author allows it, and the note says where.
+    Granted,
+    /// It is not known that it can: there is only an address, and no file.
+    LinkOnly,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,8 +126,12 @@ pub enum Access {
     SignIn {
         handle: String,
         password: String,
+        /// Of the second factor, if the account has one.
+        #[serde(default)]
+        code: Option<String>,
     },
-    /// With the key that was given when registering. Gives another one.
+    /// With the key that was given when registering. Gives another one and turns off the second
+    /// factor, unless they have a role.
     Recover {
         handle: String,
         key: String,
@@ -107,6 +140,17 @@ pub enum Access {
     ChangePassword {
         current: String,
         password: String,
+    },
+    /// Gives what an authenticator needs. It is not asked for until it is confirmed.
+    BeginSecondFactor {
+        password: String,
+    },
+    ConfirmSecondFactor {
+        code: String,
+    },
+    EndSecondFactor {
+        password: String,
+        code: String,
     },
     SignOut,
     /// Deletes the account and all that is theirs. Answers without a session.
@@ -121,6 +165,8 @@ pub struct Session {
     pub token: String,
     /// Only when it is new. The server does not keep it as it is.
     pub recovery_key: Option<String>,
+    /// The secret of a second factor that has just begun, as authenticators read it.
+    pub authenticator: Option<String>,
 }
 
 /// `POST /v1/publish`. It is not shown to anyone else until a reviewer approves it.
@@ -133,12 +179,58 @@ pub struct Submission {
     pub notes: String,
     /// False if only who has the code should find it.
     pub listed: bool,
-    /// The GummiPack. Without it, it is a capture.
+    /// The GummiPack. Without it or a sheet, it is a capture.
     #[serde(default)]
     pub pack: Option<String>,
+    #[serde(default)]
+    pub sheet: Option<ModSheet>,
+    /// The mod of theirs that it is another version of.
+    #[serde(default)]
+    pub code: Option<String>,
     pub challenge: Option<i64>,
     /// WebP in base64.
     pub images: Vec<String>,
+}
+
+/// What whoever sends a mod says about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModSheet {
+    /// How its author calls this version. If the file says it, that is the one.
+    pub version: String,
+    /// Who made it, and what it is based on.
+    pub authors: String,
+    pub permission: Permission,
+    pub permission_note: String,
+    /// Where it is from. Needed if there is no file.
+    pub page: Option<String>,
+    /// Other mods of the network, by their code, or anything else by its name.
+    pub needs: Vec<String>,
+    pub file: Option<ModFile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModFile {
+    pub name: String,
+    pub size: u64,
+    /// In hexadecimal. The file that arrives, and the one that others get, has to be this one.
+    pub sha256: String,
+}
+
+/// What publishing answers with.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Sent {
+    pub code: String,
+    /// It is not sent to review until its file is.
+    pub upload: Option<Upload>,
+}
+
+/// `PUT` the file to `address`, and then `POST /v1/files/{version}` so that it is checked.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Upload {
+    pub version: i64,
+    /// It stops working soon. Without it, to `/v1/files/{version}` of the server.
+    pub address: Option<String>,
 }
 
 /// `POST /v1/call`. Everything else.
@@ -185,7 +277,13 @@ pub enum Call {
         /// `None` withdraws them all.
         version: Option<i64>,
         reason: String,
+        /// It is harmful: GummiHub warns whoever has it. Only for reviewers, and also about
+        /// what its author had already withdrawn.
+        #[serde(default)]
+        urgent: bool,
     },
+    /// What was withdrawn for being harmful. All of it, so that nobody says what they have.
+    Recalls,
     Report {
         subject: Subject,
         reason: Reason,
@@ -226,6 +324,9 @@ pub enum Call {
         version: i64,
         approve: bool,
         reason: String,
+        /// Whoever approves a mod says that they have scanned it and tried it.
+        #[serde(default)]
+        checked: bool,
     },
     Reports,
     Resolve {
@@ -241,6 +342,15 @@ pub enum Call {
     SetRole {
         handle: String,
         role: Role,
+    },
+    /// Whether they can send mods with code. Only for administrators.
+    Trust {
+        handle: String,
+        on: bool,
+    },
+    /// It was not harmful after all.
+    EndRecall {
+        code: String,
     },
     Record,
     /// What they keep in the cloud.
@@ -296,7 +406,7 @@ pub struct CloudItem {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Browse {
-    pub captures: bool,
+    pub kind: Kind,
     pub words: String,
     pub order: Order,
     /// Made with this version of the game.
@@ -323,6 +433,7 @@ pub enum Reply {
     Queue(Vec<Waiting>),
     Reports(Vec<ReportLine>),
     Record(Vec<RecordLine>),
+    Recalls(Vec<Recall>),
     Cloud(Vec<CloudLine>),
     Export(serde_json::Value),
 }
@@ -335,6 +446,11 @@ pub struct Me {
     pub bio: String,
     pub is_public: bool,
     pub role: Role,
+    pub second_factor: bool,
+    /// Their role allows nothing until they sign in with a second factor.
+    pub locked: bool,
+    /// Can send mods with code.
+    pub trusted: bool,
     pub unseen: u32,
     /// What waits for them if they review.
     pub to_review: u32,
@@ -364,6 +480,29 @@ pub struct Mine {
     pub reason: Option<String>,
     /// There is a version that others can see.
     pub visible: bool,
+    pub sheet: Option<Sheet>,
+}
+
+/// What there is to know about a version of a mod.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sheet {
+    pub version: String,
+    pub authors: String,
+    pub permission: Permission,
+    pub permission_note: String,
+    pub page: Option<String>,
+    pub needs: Vec<Need>,
+    pub file: Option<ModFile>,
+    /// What the server saw in the file.
+    pub report: Option<Report>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Need {
+    pub name: String,
+    /// If it is in the network.
+    pub code: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -405,6 +544,7 @@ pub struct Publication {
     pub challenge: Option<(i64, String)>,
     pub images: Vec<i64>,
     pub mods: Vec<PackMod>,
+    pub sheet: Option<Sheet>,
     pub versions: Vec<VersionLine>,
     pub comments: Vec<Comment>,
     pub mine: bool,
@@ -428,6 +568,8 @@ pub struct PackMod {
 pub struct VersionLine {
     pub id: i64,
     pub number: i64,
+    /// How the author of a mod calls it.
+    pub label: Option<String>,
     pub state: State,
     pub notes: String,
     pub reason: Option<String>,
@@ -459,6 +601,8 @@ pub struct Person {
     pub is_me: bool,
     /// Only for reviewers.
     pub suspended: Option<String>,
+    /// Can send mods with code. Only for reviewers.
+    pub trusted: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -543,8 +687,22 @@ pub struct Waiting {
     pub mods: Vec<PackMod>,
     pub challenge: Option<(i64, String)>,
     pub listed: bool,
-    /// Nobody decides about their own.
+    /// Only an administrator can decide about their own.
     pub mine: bool,
+    pub sheet: Option<Sheet>,
+    /// Someone already refused or withdrew that same file.
+    pub refused_before: bool,
+}
+
+/// A mod that whoever has it should stop using.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Recall {
+    /// Of its content, as GummiHub knows it. In hexadecimal.
+    pub sha256: String,
+    pub code: String,
+    pub title: String,
+    pub reason: String,
+    pub at: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -580,6 +738,9 @@ pub enum Refusal {
     SignInNeeded,
     WrongPassword,
     WrongKey,
+    /// The account has a second factor.
+    CodeNeeded,
+    WrongCode,
     HandleTaken,
     BadHandle,
     WeakPassword,
@@ -589,6 +750,29 @@ pub enum Refusal {
     BadText,
     BadPack,
     BadImage,
+    /// What there is in the file cannot be read.
+    FileUnreadable,
+    /// It has programs, installers or other archives.
+    FileHasPrograms,
+    /// There is nothing inside that GummiHub can install.
+    FileNotInstallable,
+    FileTooLarge,
+    /// It is already in the network.
+    FileKnown,
+    /// It was withdrawn for being harmful.
+    FileRecalled,
+    /// What arrived is not what was said.
+    FileDiffers,
+    /// The file is of another mod, according to its author.
+    AnotherMod,
+    /// It has code and whoever sends it is not authorised.
+    CodeNotAllowed,
+    /// Until one of their mods is approved, there is less room for each one.
+    NotYet,
+    /// One of the mods that it needs is not in the network.
+    NeedUnknown,
+    BadAddress,
+    NotChecked,
     /// A pack without mods that are on, or a capture without a picture.
     Empty,
     /// Someone else published that profile first.
@@ -604,7 +788,7 @@ pub enum Refusal {
     /// The profile in the cloud is no longer the one that was going to be replaced.
     Changed,
     CloudFull,
-    /// The server does not take more pictures.
+    /// The server does not take more files.
     NoRoom,
     TooFast,
     BadRequest,

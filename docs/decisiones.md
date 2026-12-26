@@ -262,6 +262,32 @@ Quien reparta una versión modificada tiene que publicar su código. Encaja con 
 
 El README que abre GitHub está en inglés, porque la comunidad de mods lo usa, y enlaza arriba con el español. `docs` está en español y `docs/en` en inglés, con las mismas páginas. Si no coinciden, vale la española.
 
+## 060 · El servidor y la aplicación miran dentro con el mismo código (2026-12-26)
+
+Leer PAK, ZIP y manifiestos sale de `crates/library` a `crates/contents`, que también funciona en Linux. Así el servidor rechaza lo mismo que GummiHub no instalaría, y ambos reconocen un mod por la misma huella. Una prueba comprueba que coinciden.
+
+## 061 · Los mods se suben al almacén y se comprueban después (2026-12-26)
+
+Vercel admite 4,5 MB por petición, así que el archivo no puede pasar por el servidor. Este da una dirección firmada para un tamaño exacto y, al terminar, lee lo subido. Hasta entonces la versión no existe para nadie más. Lo que no llega a comprobarse se borra al día siguiente.
+
+Los límites (200 MB, 50 MB para quien empieza y tres cuartos del espacio) son para el plan gratuito. Con otro almacén se pueden subir.
+
+## 062 · El análisis, en el equipo de quien revisa (2026-12-26)
+
+Un antivirus en el servidor exigiría otra máquina de pago o enviar los mods a un tercero. El de Windows ya está en el equipo de quien revisa. Si no se puede usar, GummiHub lo dice en lugar de darlo por limpio.
+
+La confirmación de haberlo probado es la palabra de quien revisa: el servidor no puede comprobarla, solo exigirla y anotar quién aprobó.
+
+## 063 · Avisar sin saber quién tiene qué (2026-12-26)
+
+Para avisar de un mod dañino, el servidor publica la lista entera de huellas y cada GummiHub compara. La alternativa, preguntar por los mods propios, diría al servidor qué tiene cada persona. La lista sobrevive a restaurar una copia anterior.
+
+## 064 · Segundo factor con una aplicación de códigos (2026-12-26)
+
+TOTP funciona sin correo, SMS ni otro servicio. Se añade `qrcode` para dibujar el código en la aplicación, y `hmac` y `sha1` en el servidor porque el estándar los usa. Las cuentas con papel anteriores a este cambio no pueden usarlo hasta activarlo.
+
+El servidor guarda la clave de forma que se puede leer, porque la necesita. Cifrarla con otra guardada al lado protegería poco.
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, decidir el almacén de los mods (056), normas, texto de privacidad con contacto y quién más revisa.

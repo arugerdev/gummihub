@@ -2,7 +2,7 @@
 
 # Mods and profiles
 
-The code is in `crates/library` (files) and `crates/storage/src/catalog.rs` (data).
+The code is in `crates/contents` (what is inside), `crates/library` (files) and `crates/storage/src/catalog.rs` (data).
 
 ## Library
 

@@ -1,14 +1,20 @@
 //! The client of a community server. Which one is chosen by the person.
 
+use std::fs::{self, File};
+use std::io;
+use std::path::Path;
+
 use gummi_community::{
-    Access, Call, CloudChange, CloudItem, CloudLine, MAX_IMAGE_BYTES, Refusal, Refused, Reply,
-    Session, Submission,
+    Access, Call, CloudChange, CloudItem, CloudLine, MAX_IMAGE_BYTES, ModFile, Refusal, Refused,
+    Reply, Sent, Session, Submission, Upload,
 };
+use gummi_contents::hex;
 use gummi_core::WebAddress;
+use gummi_storage::write_new;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::web::{Reach, Response, Web, WebError};
+use crate::web::{Reach, Response, Web, WebError, whole};
 
 const MAX_ANSWER: u64 = 4 * 1024 * 1024;
 
@@ -22,6 +28,12 @@ pub enum CommunityError {
     NotACommunity,
     #[error("the answer is not what was expected: {0}")]
     Unexpected(String),
+    #[error("the file did not arrive: {0}")]
+    NotReceived(u16),
+    #[error("it is not the file that was announced")]
+    Altered,
+    #[error(transparent)]
+    Disk(io::Error),
 }
 
 type Result<T> = std::result::Result<T, CommunityError>;
@@ -89,9 +101,66 @@ impl Community {
         self.send("/call", call, token)
     }
 
-    /// Answers with its code.
-    pub fn publish(&self, submission: &Submission, token: &str) -> Result<String> {
+    pub fn publish(&self, submission: &Submission, token: &str) -> Result<Sent> {
         self.send("/publish", submission, Some(token))
+    }
+
+    /// Sends the file of what was just published, and waits until it is checked.
+    pub fn upload(&self, upload: &Upload, path: &Path, token: &str) -> Result<()> {
+        let file = File::open(path).map_err(CommunityError::Disk)?;
+        let own = self.within(&format!("/files/{}", upload.version))?;
+        match &upload.address {
+            Some(address) => {
+                // It already says who it is from. The session is not for whoever keeps it.
+                let address = WebAddress::parse(address).ok_or(WebError::Forbidden)?;
+                let response = self.web.put(&address, None, &file, MAX_ANSWER)?;
+                if !(200..300).contains(&response.status) {
+                    return Err(CommunityError::NotReceived(response.status));
+                }
+            }
+            None => {
+                accept(self.web.put(&own, Some(token), &file, MAX_ANSWER)?)?;
+            }
+        }
+        accept(self.web.order(&own, token, MAX_ANSWER)?)?;
+        Ok(())
+    }
+
+    /// Leaves the file of a version in `to`, which cannot exist, only if it is `wanted`.
+    pub fn file(
+        &self,
+        version: i64,
+        wanted: &ModFile,
+        token: Option<&str>,
+        to: &Path,
+    ) -> Result<()> {
+        let own = self.within(&format!("/files/{version}"))?;
+        let mut response = self.web.own_file(&own, token)?;
+        if response.status() == 307 {
+            let place = whole(&mut response, MAX_ANSWER)?.moved;
+            let place = place.and_then(|place| WebAddress::parse(&place));
+            response = self
+                .web
+                .own_file(&place.ok_or(WebError::Forbidden)?, None)?;
+        }
+        if response.status() != 200 {
+            accept(whole(&mut response, MAX_ANSWER)?)?;
+            return Err(CommunityError::Unexpected("there is no file".into()));
+        }
+        let mut body = response.body_mut().as_reader();
+        let written = write_new(&mut body, to, wanted.size);
+        let same = written.as_ref().is_ok_and(|content| {
+            content.size == wanted.size && hex(&content.sha256) == wanted.sha256.to_lowercase()
+        });
+        if same {
+            return Ok(());
+        }
+        let _ = fs::remove_file(to);
+        Err(match written {
+            Err(error) if error.get_ref().is_some() => WebError::from(error).into(),
+            Err(error) => CommunityError::Disk(error),
+            Ok(_) => CommunityError::Altered,
+        })
     }
 
     pub fn save(&self, change: &CloudChange, token: &str) -> Result<CloudLine> {
@@ -137,9 +206,12 @@ impl Community {
         body: Option<&str>,
         limit: u64,
     ) -> Result<Response> {
-        let address = WebAddress::parse(&format!("{}/v1{path}", self.address))
-            .ok_or(CommunityError::NotACommunity)?;
-        Ok(self.web.talk(&address, token, body, limit)?)
+        Ok(self.web.talk(&self.within(path)?, token, body, limit)?)
+    }
+
+    fn within(&self, path: &str) -> Result<WebAddress> {
+        WebAddress::parse(&format!("{}/v1{path}", self.address))
+            .ok_or(CommunityError::NotACommunity)
     }
 }
 

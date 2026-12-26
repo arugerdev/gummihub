@@ -10,7 +10,10 @@ mod forge;
 mod mods;
 mod packs;
 mod play;
+mod recalls;
+mod review;
 mod saves;
+mod sharing;
 mod view;
 
 use std::env;
@@ -20,6 +23,7 @@ use std::sync::Arc;
 use explore::Network;
 use forge::OpenProject;
 use saves::SavePlaces;
+use sharing::ChosenMod;
 use tauri::{Manager, WebviewWindowBuilder};
 
 /// Lets contributors keep development data away from their real profile.
@@ -38,6 +42,7 @@ fn main() -> tauri::Result<()> {
                 None => app.path().app_local_data_dir()?,
             };
             app.manage(OpenProject::default());
+            app.manage(ChosenMod::default());
             app.manage(Arc::new(Network::new(data_dir.join("downloads.db"))));
             app.manage(SettingsFile(data_dir.join("settings.db")));
             let documents = match env::var_os(DOCUMENTS_OVERRIDE) {
@@ -133,6 +138,14 @@ fn main() -> tauri::Result<()> {
             community::community_image,
             community::publish,
             community::open_shared,
+            sharing::open_sheet_page,
+            sharing::choose_mod_file,
+            sharing::publish_mod,
+            recalls::recalled_mods,
+            review::fetch_for_review,
+            review::show_review,
+            review::import_review,
+            review::discard_review,
             cloud::sync_cloud,
             cloud::export_account,
         ])

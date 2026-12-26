@@ -14,6 +14,7 @@ use gumminet::{community, copies, router, server};
 const HELP: &str = "\
 gumminet serve                   Starts the server
 gumminet role <handle> <role>    Gives a role: member, reviewer or admin
+gumminet forget-code <handle>    Turns off the second factor of who has lost it
 gumminet erase <handle>          Deletes an account and all that is theirs
 gumminet keep                    Deletes what is over and leaves the copy of the day in the
                                  store. `serve` already does it each day
@@ -27,7 +28,7 @@ Set with environment variables:
 DATABASE_URL             Address of PostgreSQL
 GUMMINET_FILES           Folder for the files. Without it, a bucket that speaks as S3:
 GUMMINET_BUCKET, AWS_ENDPOINT_URL_S3, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
-GUMMINET_ROOM_GIB        How much the pictures can take. 4 by default
+GUMMINET_ROOM_GIB        How much the pictures and mods can take. 4 by default
 GUMMINET_LISTEN          Address and port. 127.0.0.1:8790 by default
 GUMMINET_NAME            Name that people see. GummiNet by default
 GUMMINET_CLIENT_HEADER   Header with the address of who asks, behind a proxy that writes it
@@ -61,6 +62,7 @@ fn run(arguments: &[&str]) -> Outcome<bool> {
             let role: Role = serde_json::from_value((*role).into()).map_err(other)?;
             community()?.set_role(handle, role)?;
         }
+        ["forget-code", handle] => community()?.end_second(handle)?,
         ["erase", handle] => community()?.erase(handle)?,
         ["keep"] => println!("{}", community()?.keep()?),
         ["copies"] => {

@@ -8,6 +8,7 @@ use gummi_community::{
 
 use crate::check::text;
 use crate::community::{Account, Notice, Outcome, Viewer, notify, refuse, require};
+use crate::mods;
 use crate::publications::{by_author, favourites_of, images_of, pattern, person_line};
 
 fn lines(db: &Db, query: &str, values: &[Value]) -> Outcome<Vec<PersonLine>> {
@@ -71,7 +72,7 @@ pub fn person(db: &Db, viewer: Viewer<'_>, handle: &str) -> Outcome<Person> {
                     JOIN version v ON v.publication = p.id
                     WHERE p.author = account.id AND v.state = 'approved'),
                 (SELECT count(DISTINCT u.account) FROM usage u
-                    JOIN publication p ON p.id = u.publication WHERE p.author = account.id)
+                    JOIN publication p ON p.id = u.publication WHERE p.author = account.id), trusted
              FROM account WHERE handle = $1",
         &values![handle],
         |row| {
@@ -94,6 +95,7 @@ pub fn person(db: &Db, viewer: Viewer<'_>, handle: &str) -> Outcome<Person> {
                 blocked: false,
                 is_me: false,
                 suspended: row.get(5)?,
+                trusted: reviews && row.get(10)?,
             };
             Ok((row.get::<i64>(0)?, row.get::<bool>(3)?, person))
         },
@@ -146,36 +148,51 @@ pub fn me(db: &Db, me: &Account) -> Outcome<Me> {
                 version: row.get(9)?,
                 summary: row.get(10)?,
                 images: Vec::new(),
+                sheet: None,
             })
         },
     )?;
     for mine in &mut publications {
         mine.images = images_of(db, mine.version)?;
+        mine.sheet = mods::sheet(db, mine.version)?;
     }
     let to_review = if me.reviews() {
         db.one(
             "SELECT (SELECT count(*) FROM version v JOIN publication p ON p.id = v.publication
-                WHERE v.state = 'pending' AND p.author <> $1)
+                WHERE v.state = 'pending' AND (p.author <> $1 OR $2))
              + (SELECT count(*) FROM report WHERE upheld IS NULL AND author <> $1)",
-            &values![me.id],
+            &values![me.id, me.role == Role::Admin],
             |row| row.get(0),
         )?
     } else {
         0
     };
-    let (name, bio, is_public, unseen) = db.one(
+    let (name, bio, is_public, unseen, Word(role), second_factor) = db.one(
         "SELECT name, bio, is_public,
-            (SELECT count(*) FROM notification WHERE account = $1 AND NOT seen)
+            (SELECT count(*) FROM notification WHERE account = $1 AND NOT seen), role,
+            second IS NOT NULL
          FROM account WHERE id = $1",
         &values![me.id],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get::<Word<Role>>(4)?,
+                row.get(5)?,
+            ))
+        },
     )?;
     Ok(Me {
         handle: me.handle.clone(),
         name,
         bio,
         is_public,
-        role: me.role,
+        role,
+        second_factor,
+        locked: me.locked,
+        trusted: me.sends_code(),
         unseen,
         to_review,
         friends: lines(

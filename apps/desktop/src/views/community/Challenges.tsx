@@ -78,7 +78,7 @@ function OneChallenge({ challenge }: { challenge: Challenge }) {
           </button>
         )}
       </div>
-      {looking && <Browse captures challenge={id} />}
+      {looking && <Browse kind="capture" challenge={id} />}
     </section>
   );
 }

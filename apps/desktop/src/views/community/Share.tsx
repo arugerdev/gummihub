@@ -1,18 +1,15 @@
-import { ImagePlus, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { communityImage, publish, type Me, type Submission } from "../../community";
+import { useState } from "react";
+import { publish, type Me, type Submission } from "../../community";
 import { useHub } from "../../hub";
 import { useText } from "../../i18n";
 import type { Profile } from "../../ipc";
 import { Dialog } from "../../ui/Dialog";
-import { choosePictureToShare, toDataUrl } from "../../ui/picture";
 import { useMe } from "../../useCommunity";
+import { PictureField, usePictures } from "./PictureField";
 import { Pending } from "./parts";
 
-const MAX_IMAGES = 4;
-
 /** Whoever has no account goes to have one, and what they were going to share waits there. */
-function Outside({ onClose }: { onClose: () => void }) {
+export function Outside({ onClose }: { onClose: () => void }) {
   const { t } = useText();
   const { go, community } = useHub();
   return (
@@ -90,43 +87,26 @@ interface Props {
 function ShareForm({ profile, challenge = null, before = null, onClose }: Props) {
   const { t } = useText();
   const { library, network, community, say, go } = useHub();
-  const [form, setForm] = useState<Submission>({
+  const [form, setForm] = useState<Omit<Submission, "images">>({
     title: before?.title ?? profile?.name ?? "",
     summary: before?.summary ?? "",
     notes: "",
     listed: before?.listed ?? true,
     challenge,
-    images: [],
   });
-  const set = (change: Partial<Submission>) => {
+  const set = (change: Partial<typeof form>) => {
     setForm((last) => ({ ...last, ...change }));
   };
   const homeless = (library.content?.mods ?? []).filter(
     ({ name, versions }) =>
       profile?.mods.includes(name) && versions.every(({ origin }) => origin === null),
   );
-  const [loading, setLoading] = useState((before?.images.length ?? 0) > 0);
-  useEffect(() => {
-    if (!before || before.images.length === 0) return;
-    let current = true;
-    const loaded = before.images.map((id) => communityImage(id).then(toDataUrl));
-    void Promise.allSettled(loaded).then((results) => {
-      if (!current) return;
-      const images = results.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []));
-      setForm((last) => ({ ...last, images }));
-      setLoading(false);
-    });
-    return () => {
-      current = false;
-    };
-    // Only when it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const pictures = usePictures(before?.images ?? []);
   const isCapture = profile === undefined;
-  const ready = !network.asking && !loading && (!isCapture || form.images.length > 0);
+  const ready = !network.asking && !pictures.loading && (!isCapture || pictures.images.length > 0);
   const send = () => {
     if (!ready) return;
-    const images = form.images.map((url) => url.slice(url.indexOf(",") + 1));
+    const images = pictures.toSend();
     void network
       .ask(() => publish(profile?.id ?? null, { ...form, images }))
       .then((done) => {
@@ -185,45 +165,11 @@ function ShareForm({ profile, challenge = null, before = null, onClose }: Props)
           />
         </label>
       )}
-      <fieldset>
-        <legend>{isCapture ? t.net.pictures : t.net.picturesOptional}</legend>
-        <ul className="cards small">
-          {form.images.map((url, index) => (
-            <li key={url} className="card">
-              <img className="cover" src={url} alt={t.net.pictureOf(index + 1, form.title)} />
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={t.net.removePicture(index + 1)}
-                onClick={() => {
-                  set({ images: form.images.filter((other) => other !== url) });
-                }}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-        {loading && <p role="status">{t.connecting}</p>}
-        {!loading && form.images.length < MAX_IMAGES && (
-          <button
-            type="button"
-            aria-disabled={network.asking}
-            onClick={() =>
-              void network.ask(async () => {
-                const url = await choosePictureToShare(t.choosePictureTitle);
-                if (url !== null && !form.images.includes(url)) {
-                  set({ images: [...form.images, url] });
-                }
-              })
-            }
-          >
-            <ImagePlus aria-hidden="true" />
-            {t.net.addPicture}
-          </button>
-        )}
-        <p className="aside">{t.net.picturesNote}</p>
-      </fieldset>
+      <PictureField
+        label={isCapture ? t.net.pictures : t.net.picturesOptional}
+        title={form.title}
+        pictures={pictures}
+      />
       <label className="choice">
         <input
           type="checkbox"

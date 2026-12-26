@@ -1,4 +1,4 @@
-import { Copy, FolderDown, LogOut } from "lucide-react";
+import { Copy, FolderDown, LogOut, PackagePlus } from "lucide-react";
 import { useState } from "react";
 import {
   communityAccess,
@@ -6,19 +6,25 @@ import {
   type Access,
   type Me,
   type PersonLine,
+  type Shown,
 } from "../../community";
 import { useHub } from "../../hub";
 import { useText } from "../../i18n";
+import { asFailure } from "../../ipc";
 import { useMe } from "../../useCommunity";
 import { Pending, PersonLink, useSend } from "./parts";
 
-/** A session starts or ends, and there may be a new key that is only shown once. */
-function useAccess(onKey: (key: string) => void) {
+/** A session starts or ends, and there may be something that is only shown once. */
+function useAccess(onShown: (shown: Shown) => void, onRefused?: (refusal: string | null) => void) {
   const { network, community } = useHub();
   return async (access: Access) => {
     const done = await network.ask(async () => {
-      const key = await communityAccess(access);
-      if (key !== null) onKey(key);
+      try {
+        onShown(await communityAccess(access));
+      } catch (error) {
+        onRefused?.(asFailure(error).subject);
+        throw error;
+      }
     });
     await community.reload();
     return done;
@@ -29,6 +35,11 @@ export function Account() {
   const { community } = useHub();
   const { me, failure } = useMe();
   const [key, setKey] = useState<string | null>(null);
+  const [authenticator, setAuthenticator] = useState<Shown["authenticator"]>(null);
+  const onShown = (shown: Shown) => {
+    if (shown.recoveryKey !== null) setKey(shown.recoveryKey);
+    setAuthenticator(shown.authenticator);
+  };
   return (
     <>
       {key !== null && (
@@ -40,9 +51,9 @@ export function Account() {
         />
       )}
       {!community.server?.signedIn ? (
-        <Enter onKey={setKey} />
+        <Enter onShown={onShown} />
       ) : me ? (
-        <Mine me={me} onKey={setKey} />
+        <Mine me={me} authenticator={authenticator} onShown={onShown} />
       ) : (
         <Pending failure={failure} />
       )}
@@ -81,10 +92,14 @@ function RecoveryKey({ value, onDone }: { value: string; onDone: () => void }) {
 
 type Way = "signIn" | "register" | "recover";
 
-function Enter({ onKey }: { onKey: (key: string) => void }) {
+function Enter({ onShown }: { onShown: (shown: Shown) => void }) {
   const { t } = useText();
   const { network } = useHub();
-  const access = useAccess(onKey);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
+  const access = useAccess(onShown, (refusal) => {
+    if (refusal === "codeNeeded") setNeedsCode(true);
+  });
   const [way, setWay] = useState<Way>("signIn");
   const [handle, setHandle] = useState("");
   const [password, setPassword] = useState("");
@@ -95,7 +110,9 @@ function Enter({ onKey }: { onKey: (key: string) => void }) {
     void access(
       way === "recover"
         ? { do: "recover", ...who, key: key.replace(/\s/g, "") }
-        : { do: way, ...who },
+        : way === "register"
+          ? { do: way, ...who }
+          : { do: way, ...who, code: needsCode ? code : null },
     );
   };
   return (
@@ -152,6 +169,7 @@ function Enter({ onKey }: { onKey: (key: string) => void }) {
             }}
           />
         </label>
+        {way === "signIn" && needsCode && <SixDigits value={code} onChange={setCode} />}
         {way !== "signIn" && <p className="aside">{t.net.passwordNote}</p>}
         <div className="actions">
           <button type="submit" className="primary" aria-disabled={network.asking}>
@@ -180,13 +198,41 @@ function Enter({ onKey }: { onKey: (key: string) => void }) {
   );
 }
 
-function Mine({ me, onKey }: { me: Me; onKey: (key: string) => void }) {
+function SixDigits({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+  const { t } = useText();
+  return (
+    <label className="field">
+      <span>{t.net.sixDigits}</span>
+      <input
+        required
+        autoFocus
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value.replace(/\D/g, ""));
+        }}
+      />
+    </label>
+  );
+}
+
+interface MineProps {
+  me: Me;
+  authenticator: Shown["authenticator"];
+  onShown: (shown: Shown) => void;
+}
+
+function Mine({ me, authenticator, onShown }: MineProps) {
   const { t } = useText();
   const { show } = useHub();
-  const access = useAccess(onKey);
+  const access = useAccess(onShown);
   const send = useSend();
   return (
     <>
+      {me.locked && <p className="warning">{t.net.lockedNote}</p>}
       <div className="columns">
         <EditProfile key={me.handle} me={me} />
         <section className="panel">
@@ -215,8 +261,7 @@ function Mine({ me, onKey }: { me: Me; onKey: (key: string) => void }) {
                         )}
                       </p>
                       <p className="aside">
-                        {item.kind === "pack" ? t.net.pack : t.net.capture}.{" "}
-                        {t.net.version(item.number)}. {item.code}
+                        {t.net[item.kind]}. {t.net.version(item.number)}. {item.code}
                         {!item.listed && `. ${t.net.onlyWithCode}`}
                       </p>
                       {item.reason !== null && (
@@ -235,7 +280,22 @@ function Mine({ me, onKey }: { me: Me; onKey: (key: string) => void }) {
                       {t.net.state[item.state]}
                     </span>
                   </div>
-                  {item.state === "pending" && (
+                  {item.kind === "mod" && item.state !== "pending" && (
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="small"
+                        aria-label={t.actionOn(t.net.newVersion, item.title)}
+                        onClick={() => {
+                          show({ kind: "sendMod", code: item.code });
+                        }}
+                      >
+                        <PackagePlus aria-hidden="true" />
+                        {t.net.newVersion}
+                      </button>
+                    </div>
+                  )}
+                  {(item.state === "pending" || item.state === "uploading") && (
                     <div className="actions">
                       <button
                         type="button"
@@ -246,6 +306,7 @@ function Mine({ me, onKey }: { me: Me; onKey: (key: string) => void }) {
                             code: item.code,
                             version: item.version,
                             reason: "",
+                            urgent: false,
                           })
                         }
                       >
@@ -259,6 +320,7 @@ function Mine({ me, onKey }: { me: Me; onKey: (key: string) => void }) {
           )}
         </section>
         <Friends me={me} />
+        <SecondFactor me={me} authenticator={authenticator} onAccess={access} />
         <Security onAccess={access} />
         <MyData onAccess={access} />
       </div>
@@ -374,6 +436,95 @@ function Friends({ me }: { me: Me }) {
       {group(t.net.asked, me.asked)}
       {group(t.net.followingList, me.following)}
       {group(t.net.blockedList, me.blocked)}
+    </section>
+  );
+}
+
+interface SecondFactorProps {
+  me: Me;
+  authenticator: Shown["authenticator"];
+  onAccess: (access: Access) => Promise<boolean>;
+}
+
+function SecondFactor({ me, authenticator, onAccess }: SecondFactorProps) {
+  const { t } = useText();
+  const { network, say } = useHub();
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const send = (access: Access, notice?: string) => {
+    if (network.asking) return;
+    void onAccess(access).then((done) => {
+      setCode("");
+      if (!done) return;
+      setPassword("");
+      if (notice !== undefined) say(notice);
+    });
+  };
+  return (
+    <section className="panel">
+      <h2>
+        {t.net.second} {me.secondFactor && <span className="badge good">{t.net.secondIsOn}</span>}
+      </h2>
+      <p>{t.net.secondNote}</p>
+      {authenticator ? (
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send({ do: "confirmSecondFactor", code }, t.net.secondDone);
+          }}
+        >
+          <p>{t.net.scanCode}</p>
+          <p className="key">{authenticator.key.match(/.{1,4}/g)?.join(" ")}</p>
+          <svg
+            className="qr"
+            role="img"
+            aria-label={t.net.qrCode}
+            viewBox={`-4 -4 ${String(authenticator.side + 8)} ${String(authenticator.side + 8)}`}
+            shapeRendering="crispEdges"
+          >
+            <path d={authenticator.drawing} />
+          </svg>
+          <SixDigits value={code} onChange={setCode} />
+          <div className="actions">
+            <button type="submit" className="primary" aria-disabled={network.asking}>
+              {t.net.confirmSecond}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <details>
+          <summary>{me.secondFactor ? t.net.endSecond : t.net.beginSecond}</summary>
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (me.secondFactor) {
+                send({ do: "endSecondFactor", password, code }, t.net.secondEnded);
+              } else send({ do: "beginSecondFactor", password });
+            }}
+          >
+            <label className="field">
+              <span>{t.net.currentPassword}</span>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                }}
+              />
+            </label>
+            {me.secondFactor && <SixDigits value={code} onChange={setCode} />}
+            <div className="actions">
+              <button type="submit" aria-disabled={network.asking}>
+                {me.secondFactor ? t.net.endSecond : t.net.beginSecond}
+              </button>
+            </div>
+          </form>
+        </details>
+      )}
     </section>
   );
 }

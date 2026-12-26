@@ -17,10 +17,7 @@ const PAKS: &str = r"KINGDOM HEARTS III\Content\Paks";
 const BINARIES: &str = r"KINGDOM HEARTS III\Binaries\Win64";
 const MODS: &str = r"KINGDOM HEARTS III\Content\Paks\~GummiHub";
 const MAX_SLUG: usize = 40;
-pub const NAMES: GameNames = GameNames {
-    project: "KINGDOM HEARTS III",
-    loader_settings: "Kingdom Hearts 3",
-};
+pub const NAMES: GameNames = GameNames::KH3;
 /// Windows looks for this library next to the executable first, and UE4SS starts from it.
 const LOADER_ENTRY: &str = r"KINGDOM HEARTS III\Binaries\Win64\dwmapi.dll";
 const LOADER: &str = r"KINGDOM HEARTS III\Binaries\Win64\ue4ss";

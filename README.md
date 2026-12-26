@@ -48,13 +48,13 @@ The interface is in English and Spanish, with light and dark themes, larger text
 
 ## Status
 
-| Part                                                 | Situation                                                                |
-| ---------------------------------------------------- | ------------------------------------------------------------------------ |
-| Detecting KH3 on Steam                               | Tested with the real game                                                |
-| Library, profiles, downloads, backups and GummiForge | Done and tested with simulated files                                     |
-| Mods working **inside the game**                     | **Not tested.** The load order between mods also remains to be confirmed |
-| Community network                                    | The server works, closed to the public                                   |
-| Installer                                            | It can be built. None is published yet                                   |
+| Part                                                 | Situation                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| Detecting KH3 on Steam                               | Tested with the real game                                                 |
+| Library, profiles, downloads, backups and GummiForge | Done and tested with simulated files                                      |
+| Mods working **inside the game**                     | **Not tested.** The load order between mods also remains to be confirmed  |
+| Community network                                    | The server works, closed to the public. Mods, tested only on one computer |
+| Installer                                            | It can be built. None is published yet                                    |
 
 The [plan](docs/en/plan.md) details what has been checked, how, and with what result.
 
@@ -69,7 +69,7 @@ The [plan](docs/en/plan.md) details what has been checked, how, and with what re
 - [x] Downloads from GitHub and catalogues
 - [x] Community and cloud, with their server
 - [x] Server of the official network, running and closed
-- [ ] **Mods on the network**: submission, quarantine and review before publication
+- [x] Mods on the network: submission, quarantine and review before publication
 - [ ] **Explore and install with one click**: updates and complete profiles from a code
 - [ ] **A single network, already set up**, with no addresses to type, and a website to download GummiHub
 - [ ] **Public beta** and version 1.0
@@ -156,8 +156,9 @@ flowchart LR
 | `crates/gummi-core`      | Model and rules. No interface, database or Windows.              |
 | `crates/games`           | Steam and the adapter for Kingdom Hearts III.                    |
 | `crates/community`       | What the application and the community server say to each other. |
+| `crates/contents`        | Looks at what is inside a mod. Both use it.                      |
 | `crates/deployment`      | Reversible changes, locking and recovery.                        |
-| `crates/library`         | Mod library. Reads PAK, ZIP and folders.                         |
+| `crates/library`         | Library of mods and profiles.                                    |
 | `crates/forge`           | Checks, packages and tries the mods of an author.                |
 | `crates/packages`        | Format of shared profiles.                                       |
 | `crates/providers`       | Mod sources and download queue.                                  |

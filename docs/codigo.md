@@ -6,7 +6,7 @@ Un PAK solo contiene datos que lee el juego. Un script de Lua o una DLL son prog
 
 ## Qué reconoce GummiHub
 
-Al importar un ZIP o una carpeta, `crates/library/src/package.rs` mira los nombres y separa lo que hay:
+Al importar un ZIP o una carpeta, `crates/contents/src/package.rs` mira los nombres y separa lo que hay:
 
 | Contenido                            | Resultado                                                                          | Destino en el juego               |
 | ------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------- |

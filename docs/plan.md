@@ -263,6 +263,32 @@ Va antes de subir el código a GitHub, y nada se sube hasta que la persona titul
 - [x] Aprobación, primer commit y subida.
 - [x] En GitHub: avisos privados de vulnerabilidades, `main` protegida e imagen para compartir.
 
-## Fases 11 a 14
+## Fase 11 · Mods en la red
+
+- [x] Ficha de cada mod y envío desde GummiHub, con autoría, permiso y dependencias.
+- [x] Comprobación automática, la misma en el servidor y en la aplicación.
+- [x] Cuarentena y revisión, con el antivirus de Windows.
+- [x] Mods con código solo de personas autorizadas.
+- [x] Retirada urgente, con aviso a quien lo tenga.
+- [x] Verificación en dos pasos, obligatoria para revisar y administrar.
+- [ ] Ponerlo en el servidor de internet. Necesita la aprobación de la persona titular.
+
+Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, un almacén de prueba que comprueba las firmas como S3, un juego simulado y mods inventados. Dos aplicaciones reales a la vez, una de quien envía y otra de quien administra:
+
+| Criterio             | Evidencia                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Envío                | Un ZIP llega al almacén sin pasar por el servidor y sin enviarle la sesión. Uno con un programa se rechaza antes de salir del equipo. |
+| Cuarentena           | Nadie más lo ve hasta aprobarlo. Quien revisa lo descarga aparte, Windows lo analiza y pasa a su biblioteca solo si lo pide.          |
+| Aprobación           | No se puede aprobar sin confirmar las tres comprobaciones. Lo aprobado por su propio autor queda anotado aparte.                      |
+| Código               | Sin autorización no se puede enviar. Con ella, el informe enseña el archivo y la línea que abre otros archivos.                       |
+| Retirada urgente     | Deja de verse y la otra aplicación avisa al abrirla, con el motivo y la opción de desinstalarlo.                                      |
+| Segundo factor       | Un papel no sirve hasta activarlo. Al volver a entrar se pide el código, y uno falso o repetido se rechaza.                           |
+| Archivos manipulados | Pruebas automáticas: uno distinto del anunciado no se acepta, y uno alterado al descargarlo se borra.                                 |
+
+Sin comprobar: archivos grandes en el almacén real, un mod que el antivirus detecte y códigos de una aplicación de móvil real.
+
+**Fallo conocido, anterior a esta fase.** Después de elegir un archivo o una carpeta, a veces el proceso de GummiHub no termina al cerrar la ventana. Pasa también al importar mods. Falta encontrar la causa.
+
+## Fases 12 a 14
 
 Sin empezar. El multijugador queda fuera hasta aceptar la versión completa.

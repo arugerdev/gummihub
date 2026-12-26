@@ -1,11 +1,12 @@
 import { Check, Copy, Download, Flag, Heart, Star, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { openShared, type Publication } from "../../community";
+import { canReview, openShared, type Publication } from "../../community";
 import { useHub } from "../../hub";
 import { useText } from "../../i18n";
 import { Dialog } from "../../ui/Dialog";
 import { useAnswer } from "../../useCommunity";
 import { dayAndTime } from "../format";
+import { SheetView } from "./SheetView";
 import { Explain, ModList, Pending, PersonLink, Picture, Rating, Written, useSend } from "./parts";
 
 export function PublicationDetail({ code, onClose }: { code: string; onClose: () => void }) {
@@ -26,7 +27,7 @@ function Content({ found, onClose }: { found: Publication; onClose: () => void }
   const { item } = found;
   const { code } = item;
   const signedIn = community.server?.signedIn ?? false;
-  const reviews = community.me !== null && community.me.role !== "member";
+  const reviews = canReview(community.me);
   const isPack = item.kind === "pack";
   const current = found.versions.find(({ state }) => state === "approved");
 
@@ -97,6 +98,16 @@ function Content({ found, onClose }: { found: Publication; onClose: () => void }
           </button>
         )}
       </div>
+      {found.sheet && (
+        <>
+          <SheetView sheet={found.sheet} />
+          <p className="aside">
+            {found.sheet.permission === "linkOnly"
+              ? t.net.linkNote
+              : `${t.net.noInstallYet} ${t.net.modsNote}`}
+          </p>
+        </>
+      )}
       {signedIn && !found.mine && <Stars found={found} />}
       {isPack && (
         <>
@@ -115,7 +126,10 @@ function Content({ found, onClose }: { found: Publication; onClose: () => void }
             {found.versions.map((version) => (
               <li key={version.id}>
                 <p>
-                  <strong>{t.net.version(version.number)}</strong>{" "}
+                  <strong>
+                    {t.net.version(version.number)}
+                    {version.label !== null && ` (${version.label})`}
+                  </strong>{" "}
                   <span className="aside">{dayAndTime(version.at, language)}</span>{" "}
                   {version.state !== "approved" && (
                     <span className="badge">{t.net.state[version.state]}</span>
@@ -154,6 +168,9 @@ function Content({ found, onClose }: { found: Publication; onClose: () => void }
           </button>
         )}
         {(found.mine || reviews) && <Withdraw found={found} version={null} onDone={onClose} />}
+        {reviews && found.sheet && (
+          <Withdraw found={found} version={null} urgent onDone={onClose} />
+        )}
       </div>
     </>
   );
@@ -162,28 +179,31 @@ function Content({ found, onClose }: { found: Publication; onClose: () => void }
 function Withdraw({
   found,
   version,
+  urgent = false,
   onDone,
 }: {
   found: Publication;
   version: number | null;
+  urgent?: boolean;
   onDone?: () => void;
 }) {
   const { t } = useText();
   const send = useSend();
   return (
     <Explain
-      label={version === null ? t.net.withdrawAll : t.net.withdrawVersion}
-      note={t.net.withdrawNote}
-      optional={found.mine}
+      label={urgent ? t.net.urgent : version === null ? t.net.withdrawAll : t.net.withdrawVersion}
+      note={urgent ? t.net.urgentNote : t.net.withdrawNote}
+      optional={found.mine && !urgent}
       danger
       icon={<Undo2 aria-hidden="true" />}
       onSubmit={(reason) =>
-        send({ do: "withdraw", code: found.item.code, version, reason }, t.net.withdrawn).then(
-          (done) => {
-            if (done) onDone?.();
-            return done;
-          },
-        )
+        send(
+          { do: "withdraw", code: found.item.code, version, reason, urgent },
+          urgent ? t.net.urgentDone : t.net.withdrawn,
+        ).then((done) => {
+          if (done) onDone?.();
+          return done;
+        })
       }
     />
   );

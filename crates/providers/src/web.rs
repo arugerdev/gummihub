@@ -1,6 +1,7 @@
 //! Connections. Only `https`, only to the internet, and without waiting forever.
 
 use std::fmt;
+use std::fs::File;
 use std::io::{self, Read};
 use std::net::{IpAddr, Ipv6Addr};
 use std::time::Duration;
@@ -18,6 +19,9 @@ const CONNECT: Duration = Duration::from_secs(20);
 const SILENCE: Duration = Duration::from_secs(30);
 /// For a short answer, from beginning to end.
 const WHOLE_ANSWER: Duration = Duration::from_secs(60);
+/// For someone to receive a whole file, or to read what is inside.
+const LONG_WORK: Duration = Duration::from_secs(5 * 60);
+const WHOLE_UPLOAD: Duration = Duration::from_secs(60 * 60);
 const MAX_REDIRECTS: u32 = 5;
 /// GitHub refuses requests without a name. It carries nothing about the person or the computer.
 const USER_AGENT: &str = concat!("GummiHub/", env!("CARGO_PKG_VERSION"));
@@ -159,20 +163,66 @@ impl Web {
                 limited.timeout_global(Some(WHOLE_ANSWER)).build().call()?
             }
         };
-        let moved = response.status() == StatusCode::TEMPORARY_REDIRECT;
-        let moved = header(response.headers(), "location").filter(|_| moved);
-        let moved = moved.map(str::to_owned);
-        let mut bytes = Vec::new();
-        let mut content = response.body_mut().as_reader().take(limit + 1);
-        content.read_to_end(&mut bytes).map_err(WebError::from)?;
-        if bytes.len() as u64 > limit {
-            return Err(WebError::TooLarge);
+        whole(&mut response, limit)
+    }
+
+    /// Sends a file as it is.
+    pub fn put(
+        &self,
+        address: &WebAddress,
+        token: Option<&str>,
+        file: &File,
+        limit: u64,
+    ) -> Result<Response, WebError> {
+        let size = file.metadata()?.len();
+        let mut request = self.agent.put(address.as_str());
+        request = request
+            .header("content-type", "application/octet-stream")
+            .header("content-length", size.to_string());
+        if let Some(token) = token {
+            request = request.header("authorization", format!("Bearer {token}"));
         }
-        Ok(Response {
-            status: response.status().as_u16(),
-            bytes,
-            moved,
-        })
+        let limited = request.config().max_redirects(0);
+        let limited = limited.timeout_global(Some(WHOLE_UPLOAD));
+        let mut response = limited
+            .timeout_recv_response(Some(LONG_WORK))
+            .timeout_per_read(Some(LONG_WORK))
+            .build()
+            .send(file)?;
+        whole(&mut response, limit)
+    }
+
+    /// Asks a server that knows the person for something that takes a while.
+    pub fn order(
+        &self,
+        address: &WebAddress,
+        token: &str,
+        limit: u64,
+    ) -> Result<Response, WebError> {
+        let request = self.agent.post(address.as_str());
+        let request = request.header("authorization", format!("Bearer {token}"));
+        let limited = request.config().max_redirects(0);
+        let mut response = limited
+            .timeout_recv_response(Some(LONG_WORK))
+            .timeout_per_read(Some(LONG_WORK))
+            .build()
+            .send_empty()?;
+        whole(&mut response, limit)
+    }
+
+    /// Asks a server that knows the person for a file. It is not followed anywhere else.
+    pub fn own_file(
+        &self,
+        address: &WebAddress,
+        token: Option<&str>,
+    ) -> Result<ureq::http::Response<Body>, WebError> {
+        let mut request = self.agent.get(address.as_str());
+        request = request.header("accept-encoding", "identity");
+        if let Some(token) = token {
+            request = request.header("authorization", format!("Bearer {token}"));
+        }
+        let limited = request.config().max_redirects(0);
+        Ok(limited.build().call()?)
     }
 
     /// Asks for a file from the byte `start`. `validator` makes the server send it whole if
@@ -198,6 +248,23 @@ impl Web {
         }
         Ok(response)
     }
+}
+
+pub fn whole(response: &mut ureq::http::Response<Body>, limit: u64) -> Result<Response, WebError> {
+    let moved = response.status() == StatusCode::TEMPORARY_REDIRECT;
+    let moved = header(response.headers(), "location").filter(|_| moved);
+    let moved = moved.map(str::to_owned);
+    let mut bytes = Vec::new();
+    let mut content = response.body_mut().as_reader().take(limit + 1);
+    content.read_to_end(&mut bytes).map_err(WebError::from)?;
+    if bytes.len() as u64 > limit {
+        return Err(WebError::TooLarge);
+    }
+    Ok(Response {
+        status: response.status().as_u16(),
+        bytes,
+        moved,
+    })
 }
 
 pub fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {

@@ -87,6 +87,8 @@ El primer papel de administración se da desde este equipo, con las claves de Ve
 npx vercel env run -e production -- cargo run -p gumminet -- role <usuario> admin
 ```
 
+Esa cuenta no puede moderar hasta activar la [verificación en dos pasos](gumminet.md#verificación-en-dos-pasos) en Mi cuenta. Lo mismo vale para las que ya tuvieran papel antes de la fase 11.
+
 ## Si se queda pequeño
 
 El mismo servidor funciona como programa normal en un VPS con `gumminet serve`, con la misma base de datos y los mismos archivos o llevándolos con una copia.

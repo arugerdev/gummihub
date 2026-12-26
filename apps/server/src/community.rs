@@ -6,7 +6,7 @@ use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, Salt
 use argon2::{Argon2, Params};
 use gummi_community::{
     Access, CODE_LETTERS, Call, CloudChange, CloudItem, CloudLine, Kind, News, PackMod, Refusal,
-    Reply, Role, Session, State, Submission, is_handle, read_code,
+    Reply, Role, Sent, Session, State, Submission, Upload, is_handle, read_code,
 };
 use gummi_packages::Pack;
 use sha2::{Digest, Sha256};
@@ -16,10 +16,10 @@ use crate::db::{Db, Pool, Value, Word, values};
 use crate::guard::{Act, Guard};
 use crate::publications::Picture;
 use crate::store::{Given, Store};
-use crate::{cloud, copies, guard, leaving, moderation, people, publications};
+use crate::{cloud, copies, guard, leaving, moderation, mods, people, publications, second};
 
 /// Applied in order; `progress` says how many have run. Only append to this list.
-pub const MIGRATIONS: [&str; 1] = [include_str!("schema.sql")];
+pub const MIGRATIONS: [&str; 2] = [include_str!("schema.sql"), include_str!("mods.sql")];
 pub const GAME: &str = "kh3";
 pub const DAY: i64 = 24 * 3600;
 const SESSION_DAYS: i64 = 90;
@@ -58,12 +58,21 @@ pub fn require(met: bool, otherwise: Refusal) -> Outcome<()> {
 pub struct Account {
     pub id: i64,
     pub handle: String,
+    /// What the session allows: with a role, only what was opened with a second factor counts.
     pub role: Role,
+    /// They have a role that this session does not allow.
+    pub locked: bool,
+    trusted: bool,
+    strong: bool,
 }
 
 impl Account {
     pub fn reviews(&self) -> bool {
         self.role >= Role::Reviewer
+    }
+
+    pub fn sends_code(&self) -> bool {
+        self.trusted || self.reviews()
     }
 }
 
@@ -74,7 +83,7 @@ pub struct Community {
     pub pool: Pool,
     pub store: Store,
     pub guard: Guard,
-    /// How many bytes of pictures are kept at most.
+    /// How many bytes of pictures and mods are kept at most.
     room: i64,
 }
 
@@ -113,15 +122,21 @@ impl Community {
         let Some(token) = token else { return Ok(None) };
         let found = self.look(|db| {
             db.first(
-                "SELECT a.id, a.handle, a.role, s.expires_at FROM session s
+                "SELECT a.id, a.handle, a.role, s.expires_at, a.trusted, s.strong FROM session s
                  JOIN account a ON a.id = s.account
                  WHERE s.token = $1 AND s.expires_at > $2 AND a.suspended IS NULL",
                 &values![digest(token), now()],
                 |row| {
+                    let role = row.get::<Word<Role>>(2)?.0;
+                    let strong: bool = row.get(5)?;
+                    let locked = role > Role::Member && !strong;
                     let account = Account {
                         id: row.get(0)?,
                         handle: row.get(1)?,
-                        role: row.get::<Word<Role>>(2)?.0,
+                        role: if locked { Role::Member } else { role },
+                        locked,
+                        trusted: row.get(4)?,
+                        strong,
                     };
                     Ok((account, row.get::<i64>(3)?))
                 },
@@ -158,13 +173,22 @@ impl Community {
                         |row| row.get(0),
                     )?;
                     let account = added.ok_or(Refusal::HandleTaken)?;
-                    start_session(db, account, Some(key)).map(Some)
+                    start_session(db, account, false, Some(key)).map(Some)
                 })
             }
-            Access::SignIn { handle, password } => {
+            Access::SignIn {
+                handle,
+                password,
+                code,
+            } => {
                 self.spend(Act::SignIn, &format!("@{handle}"))?;
                 let account = self.with_password(&handle, &password)?;
-                self.change(|db| start_session(db, account, None).map(Some))
+                let strong = self.look(|db| second::is_on(db, account))?;
+                if strong {
+                    let code = code.ok_or(Refusal::CodeNeeded)?;
+                    self.with_code(account, &handle, &code)?;
+                }
+                self.change(|db| start_session(db, account, strong, None).map(Some))
             }
             Access::Recover {
                 handle,
@@ -176,8 +200,10 @@ impl Community {
                 let next = random_words(20)?;
                 let key = key.trim().to_ascii_uppercase();
                 self.change(|db| {
+                    // With a role the second factor stays: the key alone would give it away.
                     let found = db.first(
-                        "UPDATE account SET password = $3, recovery = $4
+                        "UPDATE account SET password = $3, recovery = $4,
+                                second = CASE WHEN role <> 'member' THEN second END
                              WHERE handle = $1 AND recovery = $2 AND suspended IS NULL
                              RETURNING id",
                         &values![handle, digest(&key), password, digest(&next)],
@@ -187,7 +213,7 @@ impl Community {
                         return refuse(Refusal::WrongKey);
                     };
                     end_sessions(db, account)?;
-                    start_session(db, account, Some(next)).map(Some)
+                    start_session(db, account, false, Some(next)).map(Some)
                 })
             }
             Access::ChangePassword { current, password } => {
@@ -201,8 +227,39 @@ impl Community {
                         &values![viewer.id, password],
                     )?;
                     end_sessions(db, viewer.id)?;
-                    start_session(db, viewer.id, None).map(Some)
+                    start_session(db, viewer.id, viewer.strong, None).map(Some)
                 })
+            }
+            Access::BeginSecondFactor { password } => {
+                let viewer = self.viewer(token)?.ok_or(Refusal::SignInNeeded)?;
+                self.spend(Act::SignIn, &format!("@{}", viewer.handle))?;
+                self.with_password(&viewer.handle, &password)?;
+                let secret = second::secret(&random()?);
+                self.change(|db| second::begin(db, viewer.id, &secret))?;
+                let address = second::address(&secret, &viewer.handle);
+                Ok(same_session(token, Some(address)))
+            }
+            Access::ConfirmSecondFactor { code } => {
+                let viewer = self.viewer(token)?.ok_or(Refusal::SignInNeeded)?;
+                self.spend(Act::Code, &viewer.handle)?;
+                self.change(|db| {
+                    second::confirm(db, viewer.id, &code)?;
+                    note_second(db, &viewer, "addSecond")?;
+                    // The others were opened without it.
+                    end_sessions(db, viewer.id)?;
+                    start_session(db, viewer.id, true, None).map(Some)
+                })
+            }
+            Access::EndSecondFactor { password, code } => {
+                let viewer = self.viewer(token)?.ok_or(Refusal::SignInNeeded)?;
+                self.spend(Act::SignIn, &format!("@{}", viewer.handle))?;
+                self.with_password(&viewer.handle, &password)?;
+                self.with_code(viewer.id, &viewer.handle, &code)?;
+                self.change(|db| {
+                    second::end(db, viewer.id)?;
+                    note_second(db, &viewer, "removeSecond")
+                })?;
+                Ok(same_session(token, None))
             }
             Access::Erase { password } => {
                 let viewer = self.viewer(token)?.ok_or(Refusal::SignInNeeded)?;
@@ -219,6 +276,11 @@ impl Community {
                 Ok(None)
             }
         }
+    }
+
+    fn with_code(&self, account: i64, handle: &str, code: &str) -> Outcome<()> {
+        self.spend(Act::Code, handle)?;
+        self.change(|db| second::check(db, account, code))
     }
 
     fn with_password(&self, handle: &str, password: &str) -> Outcome<i64> {
@@ -244,7 +306,7 @@ impl Community {
         Ok(account)
     }
 
-    pub fn publish(&self, account: &Account, submission: Submission) -> Outcome<String> {
+    pub fn publish(&self, account: &Account, submission: Submission) -> Outcome<Sent> {
         self.spend(Act::Publish, &account.handle)?;
         let images = check::images(&submission.images)?;
         let picture = |bytes: Vec<u8>| {
@@ -255,8 +317,13 @@ impl Community {
             })
         };
         let pictures: Vec<_> = images.into_iter().map(picture).collect::<Outcome<_>>()?;
-        if !pictures.is_empty() {
-            self.change(|db| publications::make_room(db, &pictures, self.room))?;
+        let file = submission
+            .sheet
+            .as_ref()
+            .and_then(|sheet| sheet.file.as_ref());
+        let size = file.map_or(0, |file| file.size);
+        if !pictures.is_empty() || size > 0 {
+            self.change(|db| publications::make_room(db, &pictures, size, self.room))?;
         }
         for picture in &pictures {
             self.store.put(&picture.key(), &picture.bytes)?;
@@ -268,7 +335,62 @@ impl Community {
                 self.store.delete(&picture.key())?;
             }
         }
-        sent
+        let sent = sent?;
+        let upload = sent.file.map(|file| Upload {
+            version: sent.version,
+            address: self.store.place(&mods::incoming(file), size),
+        });
+        Ok(Sent {
+            code: sent.code,
+            upload,
+        })
+    }
+
+    /// How large the file has to be that they said they would send to this server.
+    pub fn expects(&self, account: &Account, version: i64) -> Outcome<u64> {
+        let arriving = self.look(|db| mods::arriving(db, account, version))?;
+        let arriving = arriving.ok_or(Refusal::AlreadyWaiting)?;
+        let here = self.store.place("", 0).is_none();
+        require(here, Refusal::BadRequest)?;
+        Ok(arriving.size)
+    }
+
+    /// For when the files are in a folder. In a bucket they do not pass through here.
+    pub fn receive(&self, account: &Account, version: i64, bytes: &[u8]) -> Outcome<()> {
+        let arriving = self.look(|db| mods::arriving(db, account, version))?;
+        let arriving = arriving.ok_or(Refusal::AlreadyWaiting)?;
+        self.store.put(&mods::incoming(arriving.file), bytes)
+    }
+
+    /// Whoever has sent a file asks for it to be checked. What is refused is not kept.
+    pub fn check_file(&self, account: &Account, version: i64) -> Outcome<()> {
+        self.spend(Act::Check, &account.handle)?;
+        let Some(arriving) = self.look(|db| mods::arriving(db, account, version))? else {
+            return Ok(());
+        };
+        let checked = mods::look_inside(&self.store, &arriving).and_then(|found| {
+            self.change(|db| mods::accept(db, account, version, &arriving, &found))
+        });
+        if let Err(Trouble::Other(_)) = checked {
+            return checked;
+        }
+        if checked.is_err() {
+            self.change(|db| mods::discard(db, account.id, Some(version)))?;
+        }
+        // It has already been decided: what fails here is tried again each day.
+        let cleaned = self
+            .store
+            .delete(&mods::incoming(arriving.file))
+            .and_then(|()| self.sweep());
+        if let Err(trouble) = cleaned {
+            eprintln!("{trouble}");
+        }
+        checked
+    }
+
+    pub fn file(&self, viewer: Viewer<'_>, version: i64) -> Outcome<Given> {
+        let key = self.look(|db| mods::file(db, viewer, version))?;
+        Ok(self.store.give(&key)?.ok_or(Refusal::NotFound)?)
     }
 
     /// Also from the console, for whoever cannot get in.
@@ -355,6 +477,7 @@ impl Community {
                     .look(|db| publications::challenges(db, viewer))
                     .map(Reply::Challenges);
             }
+            Call::Recalls => return self.look(mods::recalls).map(Reply::Recalls),
             other => other,
         };
         let me = viewer.ok_or(Refusal::SignInNeeded)?;
@@ -403,7 +526,8 @@ impl Community {
                 code,
                 version,
                 reason,
-            } => moderation::withdraw(db, me, &code, version, &reason),
+                urgent,
+            } => moderation::withdraw(db, me, &code, version, &reason, urgent),
             Call::Report {
                 subject,
                 reason,
@@ -436,6 +560,16 @@ impl Community {
         })
     }
 
+    /// For someone with a role who has lost their authenticator.
+    pub fn end_second(&self, handle: &str) -> Outcome<()> {
+        self.change(|db| {
+            let query = "SELECT id FROM account WHERE handle = $1";
+            let account = db.first(query, &values![handle], |row| row.get(0))?;
+            second::end(db, account.ok_or(Refusal::NotFound)?)?;
+            write_record(db, "(server)", "removeSecond", handle, "")
+        })
+    }
+
     #[cfg(test)]
     pub fn sql(&self, statement: &str) {
         self.change(|db| db.batch(statement)).unwrap();
@@ -461,19 +595,37 @@ pub fn migrate(db: &Db, last: usize) -> Outcome<()> {
     Ok(())
 }
 
-fn start_session(db: &Db, account: i64, key: Option<String>) -> Outcome<Session> {
+/// It is the one there was, with something more to say.
+fn same_session(token: Option<&str>, authenticator: Option<String>) -> Option<Session> {
+    Some(Session {
+        token: token?.to_owned(),
+        recovery_key: None,
+        authenticator,
+    })
+}
+
+/// For whoever has a role, others should be able to know.
+fn note_second(db: &Db, viewer: &Account, action: &str) -> Outcome<()> {
+    if viewer.locked || viewer.reviews() {
+        write_record(db, &viewer.handle, action, &viewer.handle, "")?;
+    }
+    Ok(())
+}
+
+fn start_session(db: &Db, account: i64, strong: bool, key: Option<String>) -> Outcome<Session> {
     let token = random_words(40)?;
     db.execute(
         "DELETE FROM session WHERE expires_at <= $1",
         &values![now()],
     )?;
     db.execute(
-        "INSERT INTO session VALUES ($1, $2, $3)",
-        &values![digest(&token), account, now() + SESSION_DAYS * DAY],
+        "INSERT INTO session VALUES ($1, $2, $3, $4)",
+        &values![digest(&token), account, now() + SESSION_DAYS * DAY, strong],
     )?;
     Ok(Session {
         token,
         recovery_key: key,
+        authenticator: None,
     })
 }
 
@@ -571,7 +723,7 @@ pub fn digest(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
 }
 
-fn random<const N: usize>() -> Outcome<[u8; N]> {
+pub fn random<const N: usize>() -> Outcome<[u8; N]> {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes).map_err(other)?;
     Ok(bytes)

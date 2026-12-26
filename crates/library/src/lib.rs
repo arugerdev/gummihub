@@ -2,18 +2,20 @@
 //! name is its SHA-256, and profiles refer to exact versions.
 
 mod comparison;
-mod manifest;
-mod package;
-pub mod pak;
 mod relations;
-mod source;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, TryLockError};
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub use gummi_contents::{
+    Entries, MANIFEST, MANIFEST_SCHEMA, MAX_DEPTH, MAX_ENTRIES, MAX_MANIFEST_BYTES, Manifest,
+    ManifestError, ManifestField, PackageError, PakError, SourceError, classify, folder_name,
+    has_extension, is_from_macos, pak,
+};
+use gummi_contents::{InsideError, Package, Source, content_of, pak_name, read_manifest};
 use gummi_core::{
     Comparison, Content, DesiredFile, GameNames, Mod, ModId, ModManifest, ModReference, ModVersion,
     PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile, StoredPath,
@@ -21,14 +23,6 @@ use gummi_core::{
 };
 pub use gummi_storage::CatalogError;
 use gummi_storage::{Catalog, NewVersion, StorageError, copy_new, fingerprint, holds, write_new};
-pub use manifest::{
-    MAX_BYTES as MAX_MANIFEST_BYTES, Manifest, ManifestError, ManifestField,
-    SCHEMA as MANIFEST_SCHEMA,
-};
-pub use package::{MANIFEST, Package, PackageError, classify, folder_name, has_extension};
-pub use pak::PakError;
-use source::Source;
-pub use source::{Entries, MAX_DEPTH, MAX_ENTRIES, SourceError, is_from_macos};
 
 /// Next to the settings, unless the user chooses another place.
 pub const DEFAULT_FOLDER: &str = "library";
@@ -41,8 +35,6 @@ const LOCK: &str = "lock";
 const DAMAGED: &str = ".damaged";
 /// Left free after an import, because the library is often on the system volume.
 const SPACE_MARGIN: u64 = 256 * 1024 * 1024;
-/// Blueprint mods only work through a loader that finds this file by the name of the PAK.
-const LOADER_ENTRY: &str = "/modactor.uasset";
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -95,6 +87,22 @@ pub enum LibraryError {
 impl From<StorageError> for LibraryError {
     fn from(error: StorageError) -> Self {
         Self::Catalog(error.into())
+    }
+}
+
+impl From<InsideError> for LibraryError {
+    fn from(error: InsideError) -> Self {
+        match error {
+            InsideError::Pak(error) => error.into(),
+            InsideError::Source(error) => error.into(),
+            InsideError::Package(error) => error.into(),
+            InsideError::Manifest(error) => error.into(),
+            InsideError::Blueprint => Self::Blueprint,
+            InsideError::Io { path, error } => Self::Io { path, error },
+            error @ (InsideError::Programs(_) | InsideError::TooLarge) => {
+                SourceError::BadArchive(error.to_string()).into()
+            }
+        }
     }
 }
 
@@ -722,7 +730,7 @@ impl Library {
                 role: Role::Pak,
                 path,
             };
-            let name = package::pak_name(&picked);
+            let name = pak_name(&picked);
             let staged = vec![(incoming, StoredFile { place, content })];
             return Ok(vec![Arrival::new(name, staged, &picked, None, None)?]);
         }
@@ -735,7 +743,7 @@ impl Library {
             source.file_stem()
         };
         let stem = stem.unwrap_or_default().to_string_lossy();
-        let packages = package::classify(&entries, &stem, game.loader_settings, manifest)?;
+        let packages = classify(&entries, &stem, game.loader_settings, manifest)?;
         let size_of = |path: &RelativePath| entries.get(path).copied().unwrap_or_default();
         let files = packages.iter().flat_map(|package| &package.files);
         let total = files.fold(0u64, |sum, (_, from)| sum.saturating_add(size_of(from)));
@@ -884,11 +892,7 @@ impl Arrival {
         }
         let mut files: Vec<_> = staged.iter().map(|(_, file)| file.clone()).collect();
         files.sort_by(|a, b| a.place.cmp(&b.place));
-        let content = match files.as_slice() {
-            // The same PAK is the same mod, wherever it comes from.
-            [file] if file.place.role == Role::Pak && manifest.is_none() => file.content,
-            files => relations::identity(files, manifest.as_ref())?,
-        };
+        let content = content_of(&files, manifest.as_ref());
         let is_script = files.iter().any(|file| file.place.role == Role::Script);
         Ok(Self {
             name,
@@ -972,37 +976,9 @@ fn has_pak_name(path: &Path) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("pak"))
 }
 
-/// At the top, or in the only folder there is.
-fn read_manifest(source: &mut Source, entries: &source::Entries) -> Result<Option<Manifest>> {
-    let mut tops: BTreeSet<_> = BTreeSet::new();
-    tops.extend(entries.keys().filter_map(|path| path.components().next()));
-    let found = entries.iter().find(|(path, _)| {
-        let depth = path.components().count();
-        path.file_name().eq_ignore_ascii_case(package::MANIFEST)
-            && (depth == 1 || (depth == 2 && tops.len() == 1))
-    });
-    let Some((path, size)) = found else {
-        return Ok(None);
-    };
-    if *size > manifest::MAX_BYTES {
-        return Err(ManifestError::Invalid("it is too large".into()).into());
-    }
-    let text = source.read(path, |file| {
-        let mut text = String::new();
-        file.take(manifest::MAX_BYTES).read_to_string(&mut text)?;
-        Ok(text)
-    })?;
-    Ok(Some(Manifest::parse(&text)?))
-}
-
 /// The files inside a PAK that the library would accept.
 pub fn read_mod(path: &Path) -> Result<Vec<String>> {
-    let mut file = at(path, File::open(path))?;
-    let paths = pak::read_paths(&mut file)?;
-    if paths.iter().any(|path| path.ends_with(LOADER_ENTRY)) {
-        return Err(LibraryError::Blueprint);
-    }
-    Ok(paths.into_iter().collect())
+    Ok(gummi_contents::read_mod(path)?)
 }
 
 fn require_space(folder: &Path, bytes: u64) -> Result<()> {

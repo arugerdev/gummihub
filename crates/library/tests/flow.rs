@@ -741,6 +741,14 @@ fn code_waits_for_consent_and_shares_one_loader() {
     );
     let imported = library.import(&script, kh3::NAMES).unwrap();
     assert!(imported[0].waits_for_consent && !imported[0].enabled);
+    // Whoever only looks at the file knows it by the same content.
+    let limits = gummi_contents::Limits {
+        unpacked: 1 << 20,
+        pak: 1 << 20,
+    };
+    let looked =
+        gummi_contents::inspect(&script, "script.zip", kh3::NAMES, limits, world.dir.path());
+    assert_eq!(looked.unwrap().contents, [imported[0].content]);
     let allow = |library: &mut Library, mod_id| {
         let profile = library.catalog.active_profile().unwrap();
         library.catalog.set_enabled(profile, mod_id, true).unwrap();

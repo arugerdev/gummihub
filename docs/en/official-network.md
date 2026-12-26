@@ -2,7 +2,7 @@
 
 # The official network
 
-**Status: accepted on 2026-12-26. Phase 10 working on the internet, closed to the public**, with some [checks pending](network-setup.md#6-what-has-been-checked). The rest is not implemented. Data looked up on 2026-12-26. Prices and limits change: they must be checked again before opening accounts.
+**Status: accepted on 2026-12-26. Phase 10 working on the internet, closed to the public**, with some [checks pending](network-setup.md#6-what-has-been-checked). Phase 11 is done in the code and [how it works](gumminet.md#mods) is described, but it has yet to be put on that server. The rest is not implemented. Data looked up on 2026-12-26. Prices and limits change: they must be checked again before opening accounts.
 
 ## What changes
 
@@ -28,7 +28,7 @@ Accounts, roles, review, reports, codes, the cloud, the download queue and rever
 - **Neon and not Supabase.** Supabase's free plan stops after a week without use, includes no backups and limits each file to 50 MB, with 1 GB in total and 5 GB of downloads. A 50 MB mod would use up those downloads with about 100 people.
 - **Files do not go through Vercel**, which accepts 4.5 MB per request. The server gives a permission that expires and GummiHub uploads or downloads directly. The storage is private.
 - **Cost as it grows.** R2 charges $0.0185 per GB per month above 10 GB: about $1.70 a month with 100 GB and about $9 with 500 GB.
-- **No nasty surprises.** The server stops accepting files before reaching the space limit. R2 may ask for a card and the owner prefers not to give one, so the pictures are on Neon ([decision 056](decisions.md)).
+- **No nasty surprises.** The server stops accepting files before reaching the space limit. R2 may ask for a card and the owner prefers not to give one, so the pictures and, for now, the mods are on Neon ([decision 056](decisions.md)).
 - **Free Vercel is only for personal, non-commercial use.** With adverts or income it would have to be paid for. It is not clear what happens with donations.
 - **Rust on Vercel is in beta.** The server already works there. The alternative is other hosting for the same program.
 - **Moving to a VPS.** The server is still a normal program with PostgreSQL and an S3-compatible storage, so it can be moved whole.

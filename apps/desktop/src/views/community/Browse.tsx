@@ -1,6 +1,6 @@
-import { Camera, Search } from "lucide-react";
+import { Camera, PackagePlus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { askCommunity, type Item, type Order } from "../../community";
+import { askCommunity, type Item, type Kind, type Order } from "../../community";
 import { useHub } from "../../hub";
 import { useText } from "../../i18n";
 import { useAnswer } from "../../useCommunity";
@@ -9,12 +9,14 @@ import { ItemCard, Pending } from "./parts";
 const TYPING_MS = 350;
 
 interface Props {
-  captures?: boolean;
+  kind: Kind;
   /** Only those of a challenge. */
   challenge?: number;
 }
 
-export function Browse({ captures = false, challenge }: Props) {
+export function Browse({ kind, challenge }: Props) {
+  const captures = kind === "capture";
+  const isPack = kind === "pack";
   const { t } = useText();
   const { network, community, show } = useHub();
   const [text, setText] = useState("");
@@ -36,10 +38,10 @@ export function Browse({ captures = false, challenge }: Props) {
 
   const question = {
     do: "browse" as const,
-    captures,
+    kind,
     words,
     order,
-    build: forMine && !captures ? build : null,
+    build: forMine && isPack ? build : null,
     challenge: challenge ?? null,
     favourites: signedIn && mine === "favourites",
     following: signedIn && mine === "following",
@@ -91,9 +93,21 @@ export function Browse({ captures = false, challenge }: Props) {
               >
                 <option value="recent">{t.newestFirst}</option>
                 <option value="rated">{t.net.bestRated}</option>
-                {!captures && <option value="used">{t.net.mostUsed}</option>}
+                {isPack && <option value="used">{t.net.mostUsed}</option>}
               </select>
             </label>
+            {kind === "mod" && signedIn && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  show({ kind: "sendMod", code: null });
+                }}
+              >
+                <PackagePlus aria-hidden="true" />
+                {t.net.sendMod}
+              </button>
+            )}
             {captures && signedIn && (
               <button
                 type="button"
@@ -107,7 +121,7 @@ export function Browse({ captures = false, challenge }: Props) {
               </button>
             )}
           </div>
-          {!captures && build !== null && (
+          {isPack && build !== null && (
             <label className="choice">
               <input
                 type="checkbox"
@@ -130,9 +144,7 @@ export function Browse({ captures = false, challenge }: Props) {
               ? t.resultCount(value.items.length)
               : filtered
                 ? t.net.nothingFound
-                : captures
-                  ? t.net.noCaptures
-                  : t.net.noPacks}
+                : { pack: t.net.noPacks, capture: t.net.noCaptures, mod: t.net.noMods }[kind]}
           </p>
           <Results
             key={`${JSON.stringify(question)} ${String(community.turn)}`}
@@ -142,7 +154,7 @@ export function Browse({ captures = false, challenge }: Props) {
           />
         </>
       )}
-      {!captures && <p className="aside">{t.net.packsNote}</p>}
+      {!captures && <p className="aside">{isPack ? t.net.packsNote : t.net.modsNote}</p>}
     </>
   );
 }

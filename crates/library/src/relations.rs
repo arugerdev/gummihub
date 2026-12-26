@@ -1,13 +1,9 @@
 //! What the mods that are on need from each other, and the order in which UE4SS starts them.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io;
 
-use gummi_core::{Content, Mod, ModVersion, Problem, Role, StoredFile};
+use gummi_core::{Mod, ModVersion, Problem, Role};
 use semver::{Version, VersionReq};
-
-use crate::manifest::Manifest;
-use crate::{LibraryError, Result};
 
 /// The list of UE4SS, from the folder of the game's executable.
 pub const START_LIST: &str = r"ue4ss\Mods\mods.txt";
@@ -135,45 +131,6 @@ pub fn start_list(original: &str, folders: &[String]) -> String {
         folders.iter().map(|name| format!("{name} : 1")),
     );
     lines.join("\r\n") + "\r\n"
-}
-
-/// The hash of the list of its files: the same ones give the same result however they were
-/// compressed. Described in `docs/gummipack.md`.
-pub fn identity(files: &[StoredFile], manifest: Option<&Manifest>) -> Result<Content> {
-    let mut list = String::from("gummihub-mod-1\n");
-    if let Some(manifest) = manifest {
-        let mut line = |key: &str, id: &str, value: &str| {
-            list.push_str(&format!("{key} {id} {value}\n"));
-        };
-        line("id", &manifest.id, &manifest.version.to_string());
-        for (id, range) in &manifest.requires {
-            line("requires", id, &range.to_string());
-        }
-        for id in &manifest.incompatible {
-            line("incompatible", id, "*");
-        }
-    }
-    let mut size = 0u64;
-    for file in files {
-        size = size.saturating_add(file.content.size);
-        let hash: String = file
-            .content
-            .sha256
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        let place = file.place.to_string().replace('\\', "/");
-        list.push_str(&format!("{hash} {} {place}\n", file.content.size));
-    }
-    let hashed = gummi_storage::read_content(&mut list.as_bytes()).map_err(io::Error::other);
-    let hashed = hashed.map_err(|error| LibraryError::Io {
-        path: "".into(),
-        error,
-    })?;
-    Ok(Content {
-        size,
-        sha256: hashed.sha256,
-    })
 }
 
 fn by_id<'a>(enabled: &Enabled<'a>) -> BTreeMap<&'a str, usize> {

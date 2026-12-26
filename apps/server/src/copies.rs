@@ -1,13 +1,14 @@
 //! Copies of the server: how they are made, checked and gone back to.
 //!
 //! A copy is a text: a line with the SHA-256 of the rest, another that says what it has, and
-//! each table as PostgreSQL writes it. The pictures go beside it.
+//! each table as PostgreSQL writes it. The pictures and the mods go beside it.
 
 use std::collections::HashSet;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
 
+use gummi_contents::hex;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -24,10 +25,11 @@ const ENDING: &str = ".copy";
 const FIRST_LINE: &str = "gumminet copy 1 ";
 /// In the store.
 const FOLDER: &str = "copies";
-const PICTURES: &str = "pictures";
+/// Where each kind of file is in the folder of a copy, and in the store.
+const KINDS: [(&str, &str); 2] = [("pictures", "images"), ("mods", "mods")];
 
 /// Each after those that it refers to. Sessions, limits and leftovers are not copied.
-const TABLES: [&str; 17] = [
+const TABLES: [&str; 20] = [
     "account",
     "follow",
     "friendship",
@@ -36,6 +38,9 @@ const TABLES: [&str; 17] = [
     "publication",
     "version",
     "image",
+    "sheet",
+    "content",
+    "recall",
     "favourite",
     "usage",
     "rating",
@@ -61,7 +66,10 @@ const NUMBERED: [&str; 8] = [
 struct Contents {
     migrations: usize,
     tables: Vec<Table>,
-    pictures: Vec<Picture>,
+    pictures: Vec<Kept>,
+    /// Only those that had been checked. Older copies have none.
+    #[serde(default)]
+    mods: Vec<Kept>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -72,28 +80,37 @@ struct Table {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Picture {
+struct Kept {
     id: i64,
     sha256: String,
 }
 
 impl Contents {
+    /// With the folder of each one, and where it is in the store.
+    fn files(&self) -> impl Iterator<Item = (&'static str, String, &Kept)> {
+        KINDS
+            .into_iter()
+            .zip([&self.pictures, &self.mods])
+            .flat_map(|((folder, place), files)| {
+                files
+                    .iter()
+                    .map(move |kept| (folder, format!("{place}/{}", kept.id), kept))
+            })
+    }
+
     fn summary(&self) -> String {
         let rows = |name| {
             let table = self.tables.iter().find(|table| table.name == name);
             table.map_or(0, |table| table.rows)
         };
         format!(
-            "{} accounts, {} publications, {} pictures",
+            "{} accounts, {} publications, {} pictures, {} mods",
             rows("account"),
             rows("publication"),
-            self.pictures.len()
+            self.pictures.len(),
+            self.mods.len()
         )
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn write_copy(db: &Db) -> Outcome<(Contents, Vec<u8>)> {
@@ -112,15 +129,22 @@ fn write_copy(db: &Db) -> Outcome<(Contents, Vec<u8>)> {
             bytes: body.len() - start,
         });
     }
-    let contents = Contents {
-        migrations: MIGRATIONS.len(),
-        tables,
-        pictures: db.all("SELECT id, sha256 FROM image ORDER BY id", &[], |row| {
-            Ok(Picture {
+    let kept = |query| {
+        db.all(query, &[], |row| {
+            Ok(Kept {
                 id: row.get(0)?,
                 sha256: hex(&row.get::<Vec<u8>>(1)?),
             })
-        })?,
+        })
+    };
+    let contents = Contents {
+        migrations: MIGRATIONS.len(),
+        tables,
+        pictures: kept("SELECT id, sha256 FROM image ORDER BY id")?,
+        mods: kept(
+            "SELECT file, sha256 FROM sheet WHERE file IS NOT NULL AND report IS NOT NULL
+             ORDER BY file",
+        )?,
     };
     let mut rest = serde_json::to_vec(&contents).map_err(other)?;
     rest.push(b'\n');
@@ -217,30 +241,32 @@ pub fn list(community: &Community) -> Outcome<Vec<String>> {
     Ok(names)
 }
 
-fn read_picture(folder: &Path, picture: &Picture) -> Outcome<Option<Vec<u8>>> {
-    let folder = Store::Folder(folder.join(PICTURES));
-    let bytes = folder.get(&picture.id.to_string())?;
-    Ok(bytes.filter(|bytes| hex(&Sha256::digest(bytes)) == picture.sha256))
+fn read_file(folder: &Path, kind: &str, kept: &Kept) -> Outcome<Option<Vec<u8>>> {
+    let bytes = Store::Folder(folder.join(kind)).get(&kept.id.to_string())?;
+    Ok(bytes.filter(|bytes| is_same(bytes, kept)))
 }
 
-/// All of it, pictures included, for another computer.
+fn is_same(bytes: &[u8], kept: &Kept) -> bool {
+    hex(&Sha256::digest(bytes)) == kept.sha256
+}
+
+/// All of it, with the pictures and the mods, for another computer.
 pub fn back_up(community: &Community, folder: &Path) -> Outcome<()> {
     let made = make(community)?;
-    let pictures = Store::Folder(folder.join(PICTURES));
     let mut lost = 0;
-    for picture in &made.contents.pictures {
-        if read_picture(folder, picture)?.is_some() {
+    for (kind, key, kept) in made.contents.files() {
+        if read_file(folder, kind, kept)?.is_some() {
             continue;
         }
-        match community.store.get(&format!("images/{}", picture.id))? {
-            Some(bytes) => pictures.put(&picture.id.to_string(), &bytes)?,
+        match community.store.get(&key)? {
+            Some(bytes) => Store::Folder(folder.join(kind)).put(&kept.id.to_string(), &bytes)?,
             None => lost += 1,
         }
     }
     Store::Folder(folder.to_owned()).put(&made.name, &made.copy)?;
     println!("{}", folder.join(&made.name).display());
     if lost > 0 {
-        println!("WARNING: {lost} pictures are not in the store");
+        println!("WARNING: {lost} files are not in the store");
     } else {
         println!("whole: {}", check(&folder.join(&made.name))?);
     }
@@ -259,15 +285,20 @@ fn forget_old(folder: &Path, oldest: &str) -> Outcome<()> {
         let copy = fs::read(&path).map_err(other)?;
         let Ok((contents, _)) = read_copy(&copy) else {
             println!("WARNING: {} is damaged", path.display());
-            // It cannot be known which pictures it needs.
+            // It cannot be known which files it needs.
             return Ok(());
         };
-        used.extend(contents.pictures.iter().map(|picture| picture.id));
+        used.extend(contents.files().map(|(kind, _, kept)| (kind, kept.id)));
     }
-    let pictures = folder.join(PICTURES);
-    for name in names_in(&pictures)? {
-        if name.parse().is_ok_and(|id: i64| !used.contains(&id)) {
-            fs::remove_file(pictures.join(name)).map_err(other)?;
+    for (kind, _) in KINDS {
+        let files = folder.join(kind);
+        for name in names_in(&files)? {
+            if name
+                .parse()
+                .is_ok_and(|id: i64| !used.contains(&(kind, id)))
+            {
+                fs::remove_file(files.join(name)).map_err(other)?;
+            }
         }
     }
     Ok(())
@@ -278,12 +309,10 @@ pub fn check(path: &Path) -> Outcome<String> {
     let copy = fs::read(path).map_err(other)?;
     let (contents, _) = read_copy(&copy)?;
     let folder = path.parent().unwrap_or(Path::new("."));
-    for picture in &contents.pictures {
-        if read_picture(folder, picture)?.is_none() {
-            return Err(other(format!(
-                "the picture {} is missing or damaged",
-                picture.id
-            )));
+    for (kind, _, kept) in contents.files() {
+        if read_file(folder, kind, kept)?.is_none() {
+            let id = kept.id;
+            return Err(other(format!("{kind}/{id} is missing or damaged")));
         }
     }
     Ok(contents.summary())
@@ -309,14 +338,13 @@ pub fn restore(community: &Community, name: &str) -> Outcome<()> {
     println!("{}", contents.summary());
 
     let mut missing = 0;
-    for picture in &contents.pictures {
-        let key = format!("images/{}", picture.id);
-        let kept = community.store.get(&key)?;
-        if kept.is_some_and(|bytes| hex(&Sha256::digest(bytes)) == picture.sha256) {
+    for (kind, key, kept) in contents.files() {
+        let there = community.store.get(&key)?;
+        if there.is_some_and(|bytes| is_same(&bytes, kept)) {
             continue;
         }
         let folder = path.parent().unwrap_or(Path::new("."));
-        match outside.then(|| read_picture(folder, picture)).transpose()? {
+        match outside.then(|| read_file(folder, kind, kept)).transpose()? {
             Some(Some(bytes)) => community.store.put(&key, &bytes)?,
             _ => missing += 1,
         }
@@ -326,7 +354,7 @@ pub fn restore(community: &Community, name: &str) -> Outcome<()> {
         .overhaul(|db| replace(db, &community.pool.schema, &contents, body))?;
     println!("accounts deleted since then, that do not come back: {forgotten}");
     if missing > 0 {
-        println!("WARNING: {missing} pictures are no longer in the store");
+        println!("WARNING: {missing} files are no longer in the store");
     }
     println!("what there was is kept for {BEFORE_DAYS} days");
     println!("restored. Everyone has to sign in again");
@@ -393,14 +421,25 @@ fn replace(db: &Db, schema: &str, contents: &Contents, mut body: &[u8]) -> Outco
             &values![who, created_at, at],
         )?;
     }
-    // The pictures of what there was last as long as it.
+    // What was known to be harmful still is, and does not come back as if it were not.
+    db.batch(&format!(
+        "INSERT INTO recall SELECT * FROM {before}.recall ON CONFLICT DO NOTHING;
+         UPDATE version v SET state = 'withdrawn', reason = r.reason, closed_at = r.at
+         FROM content c JOIN recall r ON r.sha256 = c.sha256
+         WHERE c.version = v.id AND v.state IN ('pending', 'approved')"
+    ))?;
+    // The files of what there was last as long as it.
     db.execute(
         &format!(
             "INSERT INTO leftover
              SELECT 'images/' || id, $1 FROM {before}.image
              WHERE id NOT IN (SELECT id FROM image)
+             UNION SELECT 'mods/' || file, $1 FROM {before}.sheet
+             WHERE file IS NOT NULL AND file NOT IN
+                (SELECT file FROM sheet WHERE file IS NOT NULL)
              UNION SELECT key, due FROM {before}.leftover
              WHERE key NOT IN (SELECT 'images/' || id FROM image)
+               AND key NOT IN (SELECT 'mods/' || file FROM sheet WHERE file IS NOT NULL)
              ON CONFLICT DO NOTHING"
         ),
         &values![now() + BEFORE_DAYS * DAY],
@@ -426,4 +465,4 @@ pub fn forget_before(db: &Db, schema: &str) -> Outcome<()> {
 #[cfg(test)]
 pub const NOT_COPIED: [&str; 4] = ["session", "spent", "leftover", "progress"];
 #[cfg(test)]
-pub const COPIED: [&str; 17] = TABLES;
+pub const COPIED: [&str; 20] = TABLES;

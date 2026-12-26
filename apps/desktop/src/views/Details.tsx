@@ -5,6 +5,7 @@ import { Dialog } from "../ui/Dialog";
 import { PersonDetail } from "./community/PersonDetail";
 import { PublicationDetail } from "./community/PublicationDetail";
 import { ReportForm } from "./community/ReportForm";
+import { SendMod } from "./community/SendMod";
 import { ShareCapture, ShareProfile } from "./community/Share";
 import { Consent } from "./Consent";
 import { EntryDetail } from "./EntryDetail";
@@ -57,6 +58,7 @@ export function Details() {
   if (detail.kind === "capture") {
     return <ShareCapture challenge={detail.challenge} onClose={close} />;
   }
+  if (detail.kind === "sendMod") return <SendMod code={detail.code} onClose={close} />;
   if (detail.kind === "share") {
     const profile = library.content?.profiles.find(({ id }) => id === detail.profile);
     return profile ? <ShareProfile profile={profile} onClose={close} /> : null;

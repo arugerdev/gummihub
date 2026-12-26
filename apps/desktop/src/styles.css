@@ -1646,6 +1646,14 @@ legend {
   max-width: 24rem;
 }
 
+.qr {
+  width: 13rem;
+  max-width: 100%;
+  border-radius: 0.6rem;
+  background: #fff;
+  fill: #000;
+}
+
 .key {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 1.15rem;

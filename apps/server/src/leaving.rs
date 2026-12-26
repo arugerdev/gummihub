@@ -5,9 +5,12 @@ use serde_json::{Value, json};
 
 use crate::community::{Account, DAY, NEWS_DAYS, Outcome, digest, now, other, require};
 use crate::db::{Db, values};
+use crate::mods::ARRIVING_SECONDS;
 
 /// What was withdrawn or refused, and the names of deleted accounts.
 const CLOSED_DAYS: i64 = 90;
+/// The file of a mod takes much more than what is said about it.
+const CLOSED_FILE_DAYS: i64 = 7;
 /// Reports that were resolved, and the record of decisions.
 const RECORD_DAYS: i64 = 365;
 
@@ -26,13 +29,19 @@ pub fn export(db: &Db, me: &Account) -> Outcome<Value> {
     let rows = |query| rows(db, query, me.id);
     Ok(json!({
         "account": rows("SELECT handle, name, bio, is_public AS \"isPublic\", role,
-            created_at AS \"createdAt\" FROM account WHERE id = $1")?[0],
+            created_at AS \"createdAt\", trusted, second IS NOT NULL AS \"secondFactor\" FROM account WHERE id = $1")?[0],
         "publications": rows("SELECT id, code, kind, listed, pack_id AS \"packId\"
             FROM publication WHERE author = $1")?,
         "versions": rows("SELECT p.code, v.number, v.title, v.summary, v.notes, v.state, v.reason,
             v.sent_at AS \"sentAt\", v.decided_at AS \"decidedAt\", v.pack
             FROM version v JOIN publication p ON p.id = v.publication WHERE p.author = $1
             ORDER BY v.id")?,
+        "mods": rows("SELECT p.code, v.id AS version, v.number, s.label, s.authors, s.permission,
+            s.permission_note AS \"permissionNote\", s.page, s.needs, s.file_name AS \"fileName\",
+            s.size, encode(s.sha256, 'hex') AS sha256,
+            s.file IS NOT NULL AND s.report IS NOT NULL AS kept
+            FROM sheet s JOIN version v ON v.id = s.version
+            JOIN publication p ON p.id = v.publication WHERE p.author = $1 ORDER BY v.id")?,
         "images": rows("SELECT i.id, p.code, v.number, i.position + 1 AS position
             FROM image i JOIN version v ON v.id = i.version
             JOIN publication p ON p.id = v.publication WHERE p.author = $1
@@ -89,6 +98,22 @@ pub fn purge(db: &Db) -> Outcome<()> {
     for (query, before) in [
         ("DELETE FROM session WHERE expires_at <= $1", now()),
         ("DELETE FROM notification WHERE at < $1", ago(NEWS_DAYS)),
+        (
+            "DELETE FROM version WHERE state = 'uploading' AND sent_at < $1",
+            now() - ARRIVING_SECONDS,
+        ),
+        (
+            "INSERT INTO leftover SELECT 'mods/' || s.file, 0 FROM sheet s
+             JOIN version v ON v.id = s.version
+             WHERE s.file IS NOT NULL AND v.state IN ('rejected', 'withdrawn') AND v.closed_at < $1
+             ON CONFLICT (key) DO UPDATE SET due = 0",
+            ago(CLOSED_FILE_DAYS),
+        ),
+        (
+            "UPDATE sheet SET file = NULL FROM version v WHERE v.id = version
+             AND v.state IN ('rejected', 'withdrawn') AND v.closed_at < $1",
+            ago(CLOSED_FILE_DAYS),
+        ),
         (
             "DELETE FROM version WHERE state IN ('rejected', 'withdrawn') AND closed_at < $1",
             ago(CLOSED_DAYS),
