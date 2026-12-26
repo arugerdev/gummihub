@@ -1,0 +1,28 @@
+[package]
+name = "gummi-providers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+fs4 = "1.1"
+gummi-community.workspace = true
+gummi-core.workspace = true
+gummi-storage.workspace = true
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror.workspace = true
+# Exact, because what checks the addresses is outside its promise of compatibility.
+# Without its default features it uses the TLS and certificates of Windows.
+ureq = { version = "=3.6.0", default-features = false, features = ["native-tls-no-default", "win-system-proxy"] }
+
+[dev-dependencies]
+rusqlite = "0.44"
+sha2 = "0.11"
+tempfile.workspace = true
+
+[lints]
+workspace = true

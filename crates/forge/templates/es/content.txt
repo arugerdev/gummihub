@@ -1,0 +1,18 @@
+{name}
+
+Escribe aquí qué cambia tu mod, quién lo ha hecho y si otros pueden reutilizarlo.
+Este archivo va dentro del paquete.
+
+Cómo está organizado el proyecto:
+
+  gummihub.json   La descripción del mod: identificador, nombre y versión.
+  pak/            Lo que el juego va a sustituir. GummiForge crea el PAK con ello.
+
+Dentro de "pak" la ruta tiene que ser la misma que en el juego:
+
+  pak/KINGDOM HEARTS III/Content/...
+
+Si usas el proyecto TresGame, los archivos preparados por Unreal están en
+"Saved/Cooked/WindowsNoEditor/TresGame/Content". Copia solo los que cambias y
+usa "KINGDOM HEARTS III" en lugar de "TresGame".
+Cada ".uasset" necesita a su lado su ".uexp".

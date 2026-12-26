@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/desktop/src-tauri", "apps/forge", "apps/server", "apps/vercel"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+license = "GPL-3.0-only"
+repository = "https://github.com/arugerdev/gummihub"
+
+[workspace.dependencies]
+gummi-community = { path = "crates/community" }
+gummi-core = { path = "crates/gummi-core" }
+gummi-deployment = { path = "crates/deployment" }
+gummi-forge = { path = "crates/forge" }
+gummi-games = { path = "crates/games" }
+gummi-library = { path = "crates/library" }
+gummi-packages = { path = "crates/packages" }
+gummi-providers = { path = "crates/providers" }
+gummi-saves = { path = "crates/saves" }
+gummi-storage = { path = "crates/storage" }
+tempfile = "3.27"
+thiserror = "2.0"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+
+# Without this a password takes seconds to check while developing.
+[profile.dev.package]
+argon2.opt-level = 3
+blake2.opt-level = 3
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

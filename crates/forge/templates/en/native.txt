@@ -1,0 +1,15 @@
+{name}
+
+Write here what your mod does, who made it and whether others can reuse it.
+This file goes in the package.
+
+How the project is organised:
+
+  gummihub.json        The description of the mod: id, name and version.
+  code/dlls/main.dll   Your library, already compiled. It has to have this name.
+
+GummiForge does not compile. Follow the guide to C++ mods of UE4SS
+(https://docs.ue4ss.com) and copy the result here. It has to be 64-bit and
+export "start_mod" and "uninstall_mod".
+It will only work with the version of UE4SS you compile it for: say so here.
+The source code can be in another folder of the project: it is not packed.

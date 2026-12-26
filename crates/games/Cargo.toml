@@ -1,0 +1,22 @@
+[package]
+name = "gummi-games"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gummi-core.workspace = true
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

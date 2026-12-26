@@ -1,0 +1,13 @@
+{name}
+
+Escribe aquí qué hace tu mod, quién lo ha hecho y si otros pueden reutilizarlo.
+Este archivo va dentro del paquete.
+
+Cómo está organizado el proyecto:
+
+  gummihub.json           La descripción del mod: identificador, nombre y versión.
+  code/Scripts/main.lua   Lo que UE4SS ejecuta. Tiene que llamarse así.
+
+Puedes añadir más archivos en "code/Scripts" y usarlos con require("nombre").
+Guárdalos como UTF-8 sin BOM.
+Quien instale el mod necesita UE4SS y tendrá que aceptar que ejecuta código.

@@ -1,0 +1,22 @@
+[package]
+name = "gumminet-vercel"
+description = "The community server of GummiHub, as a function of Vercel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "gumminet-vercel"
+path = "api/index.rs"
+
+[dependencies]
+gumminet = { path = "../server" }
+tokio = { version = "1.55", features = ["rt-multi-thread"] }
+tower = "0.5"
+vercel_runtime = { version = "2.4", features = ["axum"] }
+
+[lints]
+workspace = true

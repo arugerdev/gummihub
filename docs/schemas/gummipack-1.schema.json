@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GummiPack 1",
+  "description": "Un perfil de mods que se puede compartir. No contiene los mods.",
+  "type": "object",
+  "required": ["schema", "id", "name", "game", "mods"],
+  "properties": {
+    "schema": {
+      "description": "Versión del formato.",
+      "const": 1
+    },
+    "id": {
+      "description": "Identificador al azar del perfil. No cambia al volver a exportarlo.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "name": {
+      "description": "Nombre del perfil.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "game": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "const": "kh3"
+        },
+        "steamBuild": {
+          "description": "Compilación de Steam del juego al exportar. Solo informa.",
+          "type": "string",
+          "pattern": "^[0-9]{1,20}$"
+        }
+      }
+    },
+    "mods": {
+      "description": "Mods activados, de mayor a menor prioridad. No puede repetirse ningún sha256.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": ["name", "file", "size", "sha256"],
+        "properties": {
+          "name": {
+            "description": "Nombre del mod.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^\\S(.*\\S)?$"
+          },
+          "file": {
+            "description": "Nombre del archivo, sin carpeta. Ayuda a encontrarlo.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^<>:\"/\\\\|?*\\u0000-\\u001f]+$"
+          },
+          "size": {
+            "description": "Tamaño en bytes. Solo informa.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sha256": {
+            "description": "SHA-256 del archivo, en hexadecimal y minúsculas.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "source": {
+            "description": "Dónde se publica, según quien exportó el perfil. Solo informa: el archivo se comprueba con su sha256. Lo que no se entienda se ignora.",
+            "type": "object",
+            "required": ["provider", "project"],
+            "properties": {
+              "provider": {
+                "description": "github, catalog, nexusmods o gamebanana.",
+                "type": "string"
+              },
+              "project": {
+                "description": "«propietario/repositorio», «dirección del catálogo#id», «kingdomhearts3/mods/número» o «mods/número».",
+                "type": "string"
+              },
+              "release": {
+                "description": "Versión publicada de la que sale.",
+                "type": "string"
+              },
+              "file": {
+                "description": "Archivo publicado de esa versión. Puede ser un ZIP que contenga el mod.",
+                "type": "string"
+              },
+              "page": {
+                "description": "Página del mod. Solo para catálogos.",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

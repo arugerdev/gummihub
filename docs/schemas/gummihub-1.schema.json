@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gummihub.json 1",
+  "description": "Descripción de un mod, escrita por su autor.",
+  "type": "object",
+  "required": ["schema", "id", "name", "version"],
+  "properties": {
+    "schema": {
+      "description": "Versión del formato.",
+      "const": 1
+    },
+    "id": {
+      "description": "No cambia entre versiones del mod.",
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "description": "Nombre visible.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "version": {
+      "description": "Versión semántica.",
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+    },
+    "requires": {
+      "description": "Mods que necesita y versiones que sirven. Con incompatible, 100 como máximo.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "incompatible": {
+      "description": "Mods con los que no funciona.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/id" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^(?!(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|$))[a-z0-9][a-z0-9.-]{1,62}[a-z0-9-]$"
+    }
+  }
+}

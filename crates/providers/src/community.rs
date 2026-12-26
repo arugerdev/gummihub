@@ -1,0 +1,191 @@
+//! The client of a community server. Which one is chosen by the person.
+
+use gummi_community::{
+    Access, Call, CloudChange, CloudItem, CloudLine, MAX_IMAGE_BYTES, Refusal, Refused, Reply,
+    Session, Submission,
+};
+use gummi_core::WebAddress;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::web::{Reach, Response, Web, WebError};
+
+const MAX_ANSWER: u64 = 4 * 1024 * 1024;
+
+#[derive(Debug, thiserror::Error)]
+pub enum CommunityError {
+    #[error(transparent)]
+    Web(#[from] WebError),
+    #[error("the server refused: {0:?}")]
+    Refused(Refusal),
+    #[error("it is not a community server")]
+    NotACommunity,
+    #[error("the answer is not what was expected: {0}")]
+    Unexpected(String),
+}
+
+type Result<T> = std::result::Result<T, CommunityError>;
+
+pub struct Community {
+    web: Web,
+    address: WebAddress,
+}
+
+#[derive(Deserialize)]
+struct About {
+    service: String,
+    name: String,
+}
+
+impl Community {
+    /// `None` if it cannot be the address of a server.
+    pub fn at(text: &str) -> Option<Self> {
+        let text = text.trim().trim_end_matches('/');
+        let full = if text.contains("://") {
+            text.to_owned()
+        } else {
+            format!("https://{text}")
+        };
+        let address = WebAddress::parse(&full)?;
+        if address.as_str().contains(['?', '#']) {
+            return None;
+        }
+        // One of this same computer is for whoever develops or tries a server.
+        let reach = if address.is_secure() {
+            Reach::Internet
+        } else {
+            Reach::ThisComputer
+        };
+        Some(Self {
+            web: Web::new(reach),
+            address,
+        })
+    }
+
+    pub fn address(&self) -> &str {
+        self.address.as_str()
+    }
+
+    /// What its owner calls it.
+    pub fn name(&self) -> Result<String> {
+        let response = self.talk("", None, None, MAX_ANSWER)?;
+        let about: Option<About> = serde_json::from_slice(&response.bytes).ok();
+        match about {
+            Some(about) if about.service == "gumminet" => Ok(about
+                .name
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(60)
+                .collect()),
+            _ => Err(CommunityError::NotACommunity),
+        }
+    }
+
+    pub fn access(&self, access: &Access, token: Option<&str>) -> Result<Option<Session>> {
+        self.send("/account", access, token)
+    }
+
+    pub fn call(&self, call: &Call, token: Option<&str>) -> Result<Reply> {
+        self.send("/call", call, token)
+    }
+
+    /// Answers with its code.
+    pub fn publish(&self, submission: &Submission, token: &str) -> Result<String> {
+        self.send("/publish", submission, Some(token))
+    }
+
+    pub fn save(&self, change: &CloudChange, token: &str) -> Result<CloudLine> {
+        self.send("/cloud", change, Some(token))
+    }
+
+    pub fn saved(&self, id: &str, token: &str) -> Result<CloudItem> {
+        let response = self.talk(&format!("/cloud/{id}"), Some(token), None, MAX_ANSWER)?;
+        read(&accept(response)?)
+    }
+
+    pub fn pack(&self, code: &str) -> Result<String> {
+        let response = self.talk(&format!("/packs/{code}"), None, None, MAX_ANSWER)?;
+        String::from_utf8(accept(response)?)
+            .map_err(|error| CommunityError::Unexpected(error.to_string()))
+    }
+
+    pub fn image(&self, id: i64, token: Option<&str>) -> Result<Vec<u8>> {
+        let limit = MAX_IMAGE_BYTES as u64;
+        let response = self.talk(&format!("/images/{id}"), token, None, limit)?;
+        // The server says where it is. Who asks is not told there.
+        let Some(place) = response.moved else {
+            return accept(response);
+        };
+        let place = WebAddress::parse(&place).ok_or(WebError::Forbidden)?;
+        accept(self.web.talk(&place, None, None, limit)?)
+    }
+
+    fn send<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &impl Serialize,
+        token: Option<&str>,
+    ) -> Result<T> {
+        let body = serde_json::to_string(body).map_err(unexpected)?;
+        read(&accept(self.talk(path, token, Some(&body), MAX_ANSWER)?)?)
+    }
+
+    fn talk(
+        &self,
+        path: &str,
+        token: Option<&str>,
+        body: Option<&str>,
+        limit: u64,
+    ) -> Result<Response> {
+        let address = WebAddress::parse(&format!("{}/v1{path}", self.address))
+            .ok_or(CommunityError::NotACommunity)?;
+        Ok(self.web.talk(&address, token, body, limit)?)
+    }
+}
+
+fn unexpected(error: serde_json::Error) -> CommunityError {
+    CommunityError::Unexpected(error.to_string())
+}
+
+fn read<T: DeserializeOwned>(bytes: &[u8]) -> Result<T> {
+    serde_json::from_slice(bytes).map_err(unexpected)
+}
+
+fn accept(response: Response) -> Result<Vec<u8>> {
+    if (200..300).contains(&response.status) {
+        return Ok(response.bytes);
+    }
+    let refused = serde_json::from_slice::<Refused>(&response.bytes);
+    Err(match refused {
+        Ok(refused) => CommunityError::Refused(refused.refusal),
+        Err(_) => CommunityError::Web(WebError::Status(response.status)),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_server_is_only_reached_with_encryption_or_in_this_computer() {
+        let address = |text: &str| Community::at(text).map(|server| server.address().to_owned());
+        assert_eq!(
+            address(" Gummi.example.com/ ").as_deref(),
+            Some("https://gummi.example.com")
+        );
+        assert_eq!(
+            address("http://127.0.0.1:8790").as_deref(),
+            Some("http://127.0.0.1:8790")
+        );
+        for other in [
+            "",
+            "http://gummi.example.com",
+            "http://192.168.1.4",
+            "https://someone@example.com",
+            "https://example.com/?a=1",
+            "file:///c:/x",
+        ] {
+            assert_eq!(address(other), None, "{other}");
+        }
+    }
+}

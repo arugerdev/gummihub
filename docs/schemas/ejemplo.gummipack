@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "1301c30701c63b0e41648a85b9858d5d",
+  "name": "Perfil de ejemplo",
+  "game": {
+    "id": "kh3",
+    "steamBuild": "14790811"
+  },
+  "mods": [
+    {
+      "name": "Llave dorada",
+      "file": "Llave_dorada_P.pak",
+      "size": 1815,
+      "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+      "source": {
+        "provider": "github",
+        "project": "autora/llave-dorada",
+        "release": "v1.0.0",
+        "file": "Llave_dorada_P.pak"
+      }
+    },
+    {
+      "name": "Abrigo azul",
+      "file": "Abrigo_azul_P.pak",
+      "size": 4096,
+      "sha256": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"
+    }
+  ]
+}

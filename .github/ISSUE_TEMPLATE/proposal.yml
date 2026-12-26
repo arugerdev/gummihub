@@ -1,0 +1,13 @@
+name: Proposal · Propuesta
+description: An improvement or a new feature · Una mejora o función nueva
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem it solves · Qué problema resuelve
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you propose · Qué propones

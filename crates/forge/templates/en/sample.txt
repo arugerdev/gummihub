@@ -1,0 +1,2 @@
+Sample file from GummiForge. The game does not use it.
+Delete it when you put the files of your mod here.

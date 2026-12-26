@@ -1,0 +1,2 @@
+Archivo de ejemplo de GummiForge. El juego no lo usa.
+Bórralo cuando pongas aquí los archivos de tu mod.

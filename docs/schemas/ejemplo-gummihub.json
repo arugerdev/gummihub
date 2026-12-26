@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "autora.espada-dorada",
+  "name": "Espada dorada",
+  "version": "1.2.0",
+  "requires": { "autora.base": "^2.0" },
+  "incompatible": ["otro-autor.espada-roja"]
+}

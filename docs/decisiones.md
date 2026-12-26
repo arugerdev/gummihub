@@ -1,0 +1,270 @@
+[English](en/decisions.md) · **Español**
+
+# Decisiones
+
+Registro breve. Una decisión se sustituye con otra entrada, no se borra.
+
+## 001 · Base técnica (2026-12-25)
+
+- **Tauri 2.13, no 3.** La 3 sigue en alfa.
+- **TypeScript 6.0, no 7.** `typescript-eslint` 8 declara compatibilidad hasta la 6.0. Se revisará cuando admita la 7.
+- **Rust estable con MSVC**, seleccionado en `rust-toolchain.toml`. Hay que instalarlo antes: rustup no descarga por su cuenta un canal que incluye la plataforma. Es el entorno de compilación que Tauri recomienda en Windows y evita depender del predeterminado de cada equipo.
+- **pnpm** como único gestor de paquetes del frontend.
+- **CSS propio y tipografías de Windows.** Dos vistas no justifican una biblioteca de componentes, y no se distribuyen fuentes de terceros.
+
+## 002 · Tres crates (2026-12-25)
+
+`gummi-core` no depende de nada. `games` aísla el registro de Windows y los formatos de Steam. `storage` aísla SQLite. No hay un trait de adaptador: con un solo juego no se sabe qué debe variar. Se extraerá con el segundo.
+
+## 003 · La interfaz no envía rutas (2026-12-25)
+
+El selector de carpetas se abre desde Rust y la ruta elegida no pasa por JavaScript. Así la interfaz no puede pedir que se lea una ubicación arbitraria y no hay conversiones de ida y vuelta. SQLite guarda las rutas como UTF-16 sin convertir, así que admite nombres de Windows que no son Unicode válido. El selector actual (`rfd` 0.18) no: trata esas carpetas como una cancelación. Es un caso muy raro y se revisará al actualizarlo. Cada comando propio exige un permiso explícito y no se concede ningún otro.
+
+## 004 · Una carpeta elegida manda siempre (2026-12-25)
+
+Si la carpeta elegida deja de ser válida, GummiHub lo explica y ofrece volver a la detección automática. No cambia de ubicación por su cuenta: en fases posteriores eso podría desplegar mods en otra instalación.
+
+## 005 · Ajustes ilegibles (2026-12-25)
+
+Si el archivo está dañado o es de una versión posterior, la aplicación abre con valores iniciales, avisa y ofrece crear otro. El original se renombra, nunca se borra. Un archivo bloqueado o un disco lleno no ofrecen esa salida, porque son problemas temporales.
+
+## 006 · «Versión sin verificar» (2026-12-25)
+
+La lista de compilaciones verificadas está vacía. Una instalación completa se muestra como «sin verificar» hasta que alguien pruebe esa compilación dentro del juego.
+
+Abrir el juego no basta para verificarla: hará falta comprobar que admite mods y vuelve a su estado original (fases 3 y 4).
+
+## 007 · El diario vive en la instalación (2026-12-25)
+
+Diario, copias y bloqueo están en `.gummihub`, dentro del juego, y no en los datos de la aplicación. Así todo está en el mismo disco y se mueve sin copiar, sigue a la carpeta si cambia de sitio y no se pierde al restablecer los ajustes. Detalles en [despliegue](despliegue.md).
+
+## 008 · La recuperación siempre deshace (2026-12-25)
+
+Completar lo que faltaba exigiría confiar en archivos que pudieron cambiar desde entonces. Volver atrás solo necesita lo que ya está guardado.
+
+## 009 · Lanzar bloquea la instalación (2026-12-25)
+
+Steam no informa de lo que hace entre aceptar la orden y abrir el juego. En la primera ejecución real pasaron 2 min 6 s, sin ninguna señal en el registro de Windows. Durante ese tiempo GummiHub mantiene el bloqueo, hasta 15 minutos, para que nadie cambie archivos con el juego a punto de abrirse. Se pierde si se cierra GummiHub.
+
+## 010 · Un solo botón «Jugar» (2026-12-25)
+
+«Jugar sin mods» aparecerá cuando GummiHub pueda instalar mods; hoy haría lo mismo que «Jugar». Los archivos que no vienen con el juego se muestran como «no reconocidos», sin afirmar que sean mods.
+
+## 011 · Carpeta propia para los mods (2026-12-25)
+
+Se instalan en `Content\Paks\~GummiHub`, no en `~mods`. Así no se mezclan con los que alguien puso a mano, y todo lo de GummiHub se reconoce y se quita sin dudas.
+
+## 012 · Lector de PAK propio (2026-12-25)
+
+Solo lee el índice, con límites de tamaño, para rechazar lo que el juego no abriría y encontrar archivos repetidos entre mods. Son unas 200 líneas. La biblioteca `unpak` abarca extracción, compresión y cifrado, que aquí no hacen falta. No se extrae ni se ejecuta nada.
+
+## 013 · Los perfiles apuntan a versiones exactas (2026-12-25)
+
+Actualizar un mod solo afecta al perfil en uso. Una versión no se puede borrar mientras algún perfil la use. Volver a la anterior es elegirla.
+
+## 014 · El juego cambia al jugar (2026-12-25)
+
+Activar mods o cambiar de perfil solo modifica preferencias. Inicio muestra lo que va a cambiar, y se aplica con «Jugar». Sustituye a la 010: «Jugar sin mods» retira los de GummiHub sin alterar el perfil. Si hay archivos ajenos, avisa de que seguirán funcionando.
+
+## 015 · Mods en una versión sin verificar (2026-12-25)
+
+Las rutas se han comprobado en la instalación real, pero no hay mods probados en el juego. Se permite instalarlos con un aviso, una vez por compilación. Impedirlo dejaría GummiHub sin función.
+
+## 016 · Compartir referencias, no archivos (2026-12-25)
+
+Un [GummiPack](gummipack.md) lleva nombres, tamaños y huellas. No se ofrece incluir los PAK: GummiHub no puede saber si su autor permite distribuirlos. Desde la fase 7 también indica de dónde se descarga cada mod, si se sabe.
+
+## 017 · Solo los mods activados (2026-12-25)
+
+Los desactivados no afectan al juego y revelarían qué más tiene la persona. Al actualizar o restaurar un perfil, los que no aparecen en la lista se conservan desactivados.
+
+## 018 · Un perfil puede estar incompleto (2026-12-25)
+
+Exigir todos los archivos al importar obligaría a reunirlos antes de poder guardar nada. El perfil se crea, dice qué falta y no se puede jugar con él hasta completarlo o seguir sin esos mods de forma explícita.
+
+## 019 · Estados anteriores automáticos (2026-12-25)
+
+Se guardan al instalar y antes de sustituir, sin que haya que acordarse. Son el mismo tipo de lista que un GummiPack, así que comparar, importar y restaurar comparten las reglas. El límite de 10 evita retener versiones antiguas sin fin.
+
+## 020 · Un ZIP se separa en mods (2026-12-25)
+
+La identidad de un mod es su contenido, no el ZIP. Así un PAK suelto y el mismo dentro de un ZIP son uno solo, los perfiles compartidos siguen valiendo y el esquema del GummiPack no cambia. El ZIP no se conserva: ocuparía el doble. Consecuencia: no se puede recuperar el archivo original desde GummiHub.
+
+## 021 · Un solo UE4SS (2026-12-25)
+
+Es un mod más de la biblioteca, con versiones, y no puede haber dos. El que trae otro mod se guarda, pero no sustituye al que se usa. GummiHub no lo incluye ni lo descarga por su cuenta: la persona añade su proyecto de GitHub en «Explorar» o importa su ZIP.
+
+## 022 · Aceptar código, versión a versión (2026-12-25)
+
+Se pregunta al activar y no al importar, porque importar no ejecuta nada. La comprobación está en la biblioteca, así que ninguna pantalla puede saltársela.
+
+## 023 · Los ajustes editados se respetan sin preguntar (2026-12-25)
+
+Editar un `.ini` de UE4SS es lo normal. Tratarlo como conflicto preguntaría cada vez y pondría en riesgo los cambios. Consecuencia: después de editarlo, ese archivo no recibe los cambios de una versión nueva del mod.
+
+## 024 · Manifiesto propio y opcional (2026-12-25)
+
+No hay un formato común en los mods de KH3 que declare dependencias. [`gummihub.json`](manifiesto.md) es opcional y lo genera [GummiForge](gummiforge.md). Sin él solo se comprueba lo que se ve en los archivos.
+
+## 025 · Copias de partidas antes de jugar con mods (2026-12-25)
+
+Son automáticas porque el daño se descubre tarde. Restaurar es siempre manual, muestra las fechas y guarda antes lo que hay. No se separan por perfil hasta comprobar Steam Cloud.
+
+## 026 · Un proyecto es una carpeta con sitios fijos (2026-12-25)
+
+GummiForge no guarda ajustes propios ni pide elegir archivos uno a uno. Lo que está en `pak` y `code` se publica y lo demás no, y se dice. Así una fuente o un archivo privado no acaba en el paquete por descuido.
+
+## 027 · GummiForge crea el PAK (2026-12-25)
+
+La persona solo coloca archivos y no necesita UnrealPak. La versión 4 sin comprimir es la más sencilla que lee Unreal 4.17. El resultado se comparó byte a byte con el de [repak](https://github.com/trumank/repak), que no se incluye porque solo se distribuye desde Git.
+
+## 028 · Reproducible con la misma versión (2026-12-25)
+
+El ZIP es idéntico para la misma versión de GummiForge. Prometerlo para siempre obligaría a no actualizar nunca el compresor o a no comprimir. La identidad del mod no depende del ZIP, así que nada se rompe si cambia.
+
+## 029 · La terminal no crea la biblioteca (2026-12-25)
+
+`install` usa la biblioteca de la aplicación y falla si no la encuentra. Crear otra vacía en su lugar, por ejemplo con un disco desconectado, retiraría los mods del juego en la siguiente partida.
+
+## 030 · Nexus Mods y GameBanana, solo su página (2026-12-25)
+
+Sus condiciones piden registrar la aplicación o un acuerdo, y eso le corresponde a la persona titular. Mientras tanto se abre la página y se importa a mano, sin extraer datos de sus webs. Los detalles y las fuentes están en [descargas](descargas.md). La consecuencia es que GummiHub no puede avisar de versiones nuevas de esos mods.
+
+## 031 · GitHub y catálogos abiertos (2026-12-25)
+
+GitHub permite descargar sin cuenta y es donde se publica UE4SS. El [catálogo](catalogo.md) es un archivo que cualquiera aloja, así que no hace falta un servidor. GummiHub no trae ninguno puesto: elegirlo sería recomendar mods que nadie ha comprobado.
+
+## 032 · Sin conexiones automáticas (2026-12-25)
+
+GummiHub solo se conecta cuando se le pide. A cambio, las versiones nuevas no se ven hasta pulsar «Buscar novedades». Desde el 2026-12-26 se puede activar en Ajustes que las busque al abrirse. Viene desactivado y nunca descarga.
+
+## 033 · Un archivo es el mismo o no sirve (2026-12-25)
+
+Si el tamaño o el SHA-256 no coinciden, se borra y no hay opción de seguir. Al reanudar se compara además el identificador que da el servidor, porque el de archivos de GitHub no comprueba por su cuenta si el archivo ha cambiado.
+
+## 034 · `ureq` con la seguridad de Windows (2026-12-25)
+
+Es un cliente pequeño y sin servidor de tareas propio. Usa los certificados y el proxy de Windows, que es lo que espera un equipo de trabajo o con antivirus. La versión está fijada porque la parte que impide conectarse a la red local todavía no es estable en `ureq`.
+
+## 035 · Lo descargado se añade solo, con condiciones (2026-12-25)
+
+Pedir una descarga ya es pedir el mod. Se añade una vez, solo si el perfil en uso es el mismo que al pedirla, y antes se guarda su estado. Si se rechaza, no se insiste.
+
+## 036 · Interfaz con barra lateral (2026-12-26)
+
+La persona titular pidió rehacerla y dio imágenes de referencia: fondo casi negro, acento cian y un botón «Jugar» dominante. Se tomaron el estilo y la distribución. Lo que mostraban sin función real (otros juegos, comunidad, cuenta y horas de juego) no aparece. La referencia manda en el aspecto, no en el alcance.
+
+Los mods viven dentro de su perfil, porque activarlos y ordenarlos depende de él.
+
+## 037 · Las ilustraciones del juego no se incluyen (2026-12-26)
+
+El fondo, el logotipo y el icono de Kingdom Hearts III se leen de la caché de Steam del equipo y no se copian. Así no se distribuye material ajeno. Si no están, se usan escenas dibujadas para GummiHub, que también sirven de portada. La persona puede elegir imágenes suyas.
+
+## 038 · Barra de título propia (2026-12-26)
+
+El buscador y los avisos comparten línea con los botones de la ventana. La consecuencia es que mover, maximizar y cerrar dependen de GummiHub y hay que probarlos en cada cambio.
+
+## 039 · Iconos de Lucide (2026-12-26)
+
+`lucide-react` tiene licencia ISC y solo se incluyen los iconos usados. Un botón que solo lleva icono tiene nombre para lectores de pantalla.
+
+## 040 · GummiNet con Axum y SQLite (2026-12-26)
+
+> La parte de SQLite la sustituye la 051.
+
+El encargo proponía Axum y PostgreSQL «cuando corresponda». Se mantiene Axum y se cambia PostgreSQL por SQLite: el servidor queda en un programa y un archivo, con el mismo motor que ya usa GummiHub, y se puede probar en cualquier equipo. El límite es un solo servidor. Si una comunidad lo supera, habrá que migrar.
+
+## 041 · Cuentas sin correo (2026-12-26)
+
+Usuario, contraseña y una clave de recuperación que se muestra una vez. No guardar correos evita el dato más delicado y depender de un servicio de envío. A cambio, quien pierda las dos cosas pierde la cuenta.
+
+## 042 · El servidor no guarda mods (2026-12-26)
+
+Solo GummiPacks, texto e imágenes, por lo mismo que en la decisión 016. Un mod sin origen conocido no lo podrá descargar quien importe el perfil, y se avisa antes de publicar.
+
+## 043 · Todo se revisa antes de verse (2026-12-26)
+
+Cada versión, también las siguientes. Nadie decide sobre lo suyo, así que una comunidad necesita al menos dos personas. Los comentarios se moderan después, porque revisarlos antes impediría conversar.
+
+## 044 · Un perfil publicado es de quien lo publicó primero (2026-12-26)
+
+Se reconoce por su identificador. Así nadie publica una «versión nueva» del perfil de otra persona. Para compartir una variante se duplica el perfil, que recibe otro.
+
+## 045 · Ningún servidor puesto (2026-12-26)
+
+No existe uno oficial, así que la persona escribe la dirección. La sesión se guarda con `keyring` en las credenciales de Windows y la interfaz nunca la recibe.
+
+## 046 · Los conflictos los decide la persona (2026-12-26)
+
+Se comparan revisiones y no fechas, porque el reloj de un equipo puede ir mal. No se mezclan las dos listas: el orden de los mods importa y una mezcla podría no funcionar. Se ofrece conservar las dos.
+
+## 047 · La nube no va cifrada frente al servidor (2026-12-26)
+
+Una lista de mods es poco delicada y cifrarla exigiría otra clave que, al perderse, la haría irrecuperable. Se dice con claridad y no se envían rutas, partidas ni archivos.
+
+## 048 · El nombre del perfil es de cada equipo (2026-12-26)
+
+Todas las instalaciones empiezan con un perfil «Principal». Si el nombre se sincronizara, traer el de otro equipo chocaría siempre o renombraría el de los dos.
+
+## 049 · Borrar la cuenta es inmediato y sobrevive a una restauración (2026-12-26)
+
+El servidor conserva 90 días una huella de los nombres borrados y las copias duran 30, así que restaurar una no devuelve a quien se fue. La huella no es anónima: quien tenga los datos puede comprobar un nombre concreto.
+
+## 050 · Copias con SQLite, sin otro programa (2026-12-26)
+
+> Sustituida por la 053.
+
+`VACUUM INTO` da una copia coherente con el servidor en marcha, sin dependencias nuevas. Programarla es tarea de quien mantiene el servidor.
+
+## 051 · PostgreSQL en el servidor (2026-12-26)
+
+Vercel no conserva archivos y puede tener varias copias del servidor a la vez, así que SQLite no sirve. No había datos reales que convertir, y mantener las dos bases duplicaría cada consulta.
+
+Los cambios se hacen de uno en uno, como antes, para que lo que se comprueba siga siendo cierto al guardarlo. Leer no espera. Si algún día hay demasiados cambios a la vez, este es el primer sitio que mirar.
+
+## 052 · Los archivos, fuera de la base de datos (2026-12-26)
+
+La base gratuita solo tiene 1 GB. El servidor no los reparte: comprueba el permiso y da una dirección que caduca. GummiHub no envía su sesión a esa dirección.
+
+Un archivo se apunta como sobrante antes de subirlo y deja de serlo al publicarse. Si algo falla a medias, la limpieza diaria lo borra.
+
+## 053 · Copias propias (2026-12-26)
+
+`pg_dump` tendría que ser de la misma versión que la base, y en Vercel no se puede instalar. El servidor escribe las tablas con `COPY`, una huella y la lista de imágenes. Una prueba falla si se añade una tabla y no se decide si va en la copia.
+
+Restaurar cambia de sitio lo que había en lugar de borrarlo.
+
+## 054 · Vercel, en una pieza aparte (2026-12-26)
+
+`apps/vercel` solo arranca el servidor de `apps/server`, que no sabe nada de Vercel. Su soporte de Rust está en beta: si falla, `gumminet serve` funciona en cualquier VPS con los mismos datos.
+
+## 055 · Una herramienta de Rust sin nombre de sistema (2026-12-26)
+
+`rust-toolchain.toml` pedía la de Windows, que en Linux no existe. Vercel compila en Linux. En Windows, `stable` sigue siendo la misma si `rustup` se instaló con la opción normal.
+
+## 056 · Los archivos, en Neon por ahora (2026-12-26)
+
+La persona titular prefiere no dar una tarjeta, y Cloudflare R2 puede pedirla. El almacén de Neon da 5 GB sin ella, está junto a la base de datos y no añade otra cuenta.
+
+**Su límite son las descargas**: 5 GB al mes, compartidos con la base de datos. Al pasarlos se detiene todo hasta el mes siguiente. Basta para imágenes y pruebas, no para repartir mods en público: serían unas 100 descargas de un mod de 50 MB. Antes de la fase 12 hay que elegir otro. Cambiar solo exige copiar los archivos y otras claves.
+
+## 057 · Una nave de bloques (2026-12-26)
+
+La persona titular eligió entre dos tandas de propuestas. El logotipo es una nave montada con cubos, con dibujo y letras propias, sin fuentes ni material de Kingdom Hearts. Los originales están en `assets/brand`. Por debajo de 48 píxeles se usa una nave con menos cubos, porque la completa no se distingue.
+
+Las capturas del repositorio usan un juego simulado y mods inventados. En un equipo real, la portada muestra las imágenes que Steam guarda en él. GummiHub no las reparte, así que tampoco pueden salir en las capturas.
+
+## 058 · GPL-3.0 (2026-12-26)
+
+Quien reparta una versión modificada tiene que publicar su código. Encaja con las licencias de las dependencias, que comprueba `cargo-deny`. Quien solo ponga en marcha un servidor modificado, sin repartirlo, no está obligado: eso lo exigiría la AGPL.
+
+## 059 · README en inglés y documentación en dos idiomas (2026-12-26)
+
+El README que abre GitHub está en inglés, porque la comunidad de mods lo usa, y enlaza arriba con el español. `docs` está en español y `docs/en` en inglés, con las mismas páginas. Si no coinciden, vale la española.
+
+## Pendientes de la persona titular
+
+- Red oficial: antes de abrirla, decidir el almacén de los mods (056), normas, texto de privacidad con contacto y quién más revisa.
+- Registrar GummiHub en Nexus Mods y en GameBanana, si se quiere descargar desde ahí.
+- Identificador definitivo de la aplicación. Ahora es `dev.gummihub.launcher`. Cambiarlo después de publicar movería la carpeta de datos.
+- Antes de repartir el instalador: incluir en él los avisos de licencia de las dependencias y decidir si se firma.

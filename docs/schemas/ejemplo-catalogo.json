@@ -1,0 +1,49 @@
+{
+  "$schema": "gummihub-catalog-1.schema.json",
+  "schema": 1,
+  "game": "kh3",
+  "name": "Catálogo de ejemplo",
+  "mods": [
+    {
+      "id": "autora.espada-dorada",
+      "name": "Espada dorada",
+      "author": "Autora de ejemplo",
+      "summary": "Cambia el color de una espada inventada.",
+      "category": "Texturas",
+      "page": "https://example.com/espada-dorada",
+      "versions": [
+        {
+          "version": "1.2.0",
+          "date": "2026-12-01",
+          "testedOn": ["12345678"],
+          "files": [
+            {
+              "name": "espada-dorada-1.2.0.zip",
+              "address": "https://example.com/files/espada-dorada-1.2.0.zip",
+              "size": 1048576,
+              "sha256": "5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592"
+            }
+          ]
+        },
+        {
+          "version": "1.1.0",
+          "files": [
+            {
+              "name": "espada-dorada-1.1.0.zip",
+              "address": "https://example.com/files/espada-dorada-1.1.0.zip",
+              "size": 1048000,
+              "sha256": "7d793037a0760186574b0282f2f435e77d793037a0760186574b0282f2f435e7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "otro-autor.menu-nocturno",
+      "name": "Menú nocturno",
+      "author": "Otro autor de ejemplo",
+      "summary": "Solo se descarga desde su página.",
+      "page": "https://example.com/menu-nocturno"
+    }
+  ]
+}

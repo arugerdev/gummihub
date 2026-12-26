@@ -1,0 +1,268 @@
+[English](en/plan.md) · **Español**
+
+# Plan
+
+Criterios del [encargo](encargo.md) con la evidencia disponible. «Simulado» significa carpetas temporales sintéticas o respuestas simuladas en la interfaz. «Real» significa probado en un equipo con Steam.
+
+## Fase 0 · Entorno y repositorio
+
+- [x] Workspace, formato, lint y comprobación de tipos.
+- [ ] Un clon limpio compila siguiendo el README.
+- [x] CI básica escrita, con permisos de solo lectura y acciones fijadas por revisión. **Sin ejecutar**: necesita el repositorio remoto.
+- [x] Normas de contribución, seguridad y conducta, y plantillas.
+- [x] Titular, nombre, licencia, contactos y responsables. Decididos en la fase 10B.
+- [ ] En GitHub, al publicar: proteger `main` (sin push directo, revisión independiente, CI obligatoria, renovar aprobaciones al cambiar el código), activar el reporte privado de vulnerabilidades y exigir aprobación para ejecutar la CI de personas externas.
+
+## Fase 1 · Escritorio y detección
+
+Evidencia del 2026-12-25, en Windows 11 con WebView2 159:
+
+| Criterio                                | Evidencia                                                                                                                                                               |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| La aplicación abre                      | **Real.** Con la política de contenido de producción y sin errores en consola.                                                                                          |
+| Identifica KH3 o explica su estado      | **Real:** Steam, dos bibliotecas y la primera descarga en curso, con la carpeta vacía. **Simulado:** los demás estados del motor, y los textos de todos en la interfaz. |
+| Permite elegir ruta                     | **Real**, con el selector de Windows, una carpeta sintética, espacios y «ñ».                                                                                            |
+| Guarda preferencias y revalida al abrir | **Real.** Carpeta e idioma se conservan al reiniciar. Al mover la carpeta lo explica y permite volver a la detección automática.                                        |
+| Recuperación de ajustes dañados         | **Real.** Avisa, crea un archivo nuevo y conserva el anterior.                                                                                                          |
+| Permisos de la interfaz                 | **Real.** Un comando no concedido queda denegado.                                                                                                                       |
+| Tamaños de ventana                      | **Simulado:** 1120×700, 853×480 (1280×720 al 150 %) y 640×420.                                                                                                          |
+
+Sin comprobar todavía:
+
+- KH3 actualizándose y sin permisos de lectura.
+- Escalado real de Windows, lector de pantalla y tema de contraste. Se revisaron foco visible, etiquetas y reglas de estilo, no el uso completo.
+- Instalador, actualización y desinstalación. Pertenecen a la fase 10.
+
+Limitación conocida: si se fuerza el cierre de GummiHub y se abre de nuevo en los segundos siguientes, WebView2 puede seguir ocupado y la ventana no aparece. Basta con volver a abrirla. Conviene mostrar un aviso antes de publicar.
+
+## Fase 2 · GummiCore y lanzamiento
+
+Evidencia del 2026-12-25:
+
+| Criterio                          | Evidencia                                                                                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lanzar por Steam con KH3 validado | **Real.** «Jugar» abrió KH3, la ventana pasó a «El juego está abierto» y, al cerrarlo, volvió a «Jugar».                                     |
+| La carpeta del juego no se altera | **Real.** Tras lanzar, lo único nuevo era `.gummihub\lock`.                                                                                  |
+| Planificación reversible          | **Simulado.** Alternar dos perfiles y el juego original deja los archivos idénticos y conserva los ajenos.                                   |
+| Bloqueo                           | **Simulado.** Una segunda operación sobre la misma instalación se rechaza.                                                                   |
+| Recuperación                      | **Simulado.** El proceso se mata en cada punto de un cambio, y otra vez en cada punto de la recuperación. Siempre vuelve al estado anterior. |
+| Recuperación desde la ventana     | **Real**, con una carpeta sintética: aviso, conflicto con un archivo ajeno y restauración.                                                   |
+| Revisión independiente            | 19 defectos confirmados y corregidos, con pruebas para los del motor.                                                                        |
+
+Sin comprobar todavía:
+
+- Un segundo lanzamiento real. La prueba se hizo antes de las correcciones de la revisión, que cambiaron cómo se mantiene el bloqueo mientras Steam arranca.
+- Steam configurado para abrirse como administrador.
+- Corte de luz real y disco lleno.
+- Una actualización de Steam en curso con el juego ya instalado.
+
+## Fase 3 · Mods locales y perfiles
+
+Evidencia del 2026-12-25. Todos los mods de prueba son PAK sintéticos:
+
+| Criterio                                 | Evidencia                                                                                                                                      |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Importar un PAK                          | **Real**, con el selector de Windows: varios a la vez, y rechazo explicado de uno falso y otro de un Unreal más nuevo. El juego no se toca.    |
+| Activar, ordenar, actualizar y retirar   | **Simulado**, con una carpeta de juego sintética: automatizado de principio a fin, y en la aplicación real salvo ordenar y desinstalar.        |
+| Alternar entre perfil y juego sin mods   | **Simulado.** Los archivos del juego y los ajenos quedan idénticos byte a byte.                                                                |
+| Incorporar un mod instalado a mano       | **Simulado.** Se copia a la biblioteca y pasa a depender del perfil.                                                                           |
+| Perfiles con versiones distintas         | **Simulado.** Cada perfil instala la suya, también tras mover la biblioteca a otra carpeta.                                                    |
+| Aviso antes de escribir en el juego real | **Real.** «Jugar» muestra los cambios y pide confirmación. Se canceló y la carpeta quedó igual.                                                |
+| Revisión independiente                   | Dos rondas: 29 avisos confirmados, algunos repetidos entre revisores, todos corregidos. Los principales se han repetido en la aplicación real. |
+
+Sin comprobar todavía:
+
+- **Ningún mod se ha cargado en el juego.** Falta confirmar que KH3 lee `~GummiHub` y qué mod gana cuando dos coinciden.
+- «Jugar» y «Jugar sin mods» hasta abrir el juego con esta versión de GummiHub.
+- Mover la biblioteca entre discos distintos. Dentro del mismo, y con la carpeta desaparecida, sí se ha probado.
+- El aviso de que Steam todavía puede estar abriendo el juego.
+- Un disco de juego en exFAT, donde ordenar mods los copia en vez de renombrarlos.
+- Bibliotecas con cientos de mods.
+
+Fuera de esta fase: archivos comprimidos, cargadores, Lua y C++ (fase 5). Exportar y comparar perfiles se hizo en la fase 4.
+
+## Fase 4 · Perfiles y GummiPacks
+
+Evidencia del 2026-12-25. Todo con mods y carpetas de juego sintéticos:
+
+| Criterio                                  | Evidencia                                                                                                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conviven perfiles con versiones distintas | **Simulado.** Actualizar un mod en un perfil no cambia el otro, y la comparación muestra la diferencia.                                                         |
+| Reproducir en otra biblioteca             | **Simulado**, en la aplicación real con dos carpetas de datos: exportar, importar, añadir los archivos y aplicar. Los PAK instalados tienen las mismas huellas. |
+| Detectar ausentes                         | **Simulado.** Se listan con nombre y tamaño, impiden jugar con ese perfil y no se acepta otra versión en su lugar.                                              |
+| Detectar alterados                        | **Simulado.** Un solo bit cambiado se detecta al importar y al comprobar el perfil.                                                                             |
+| Restaurar un estado anterior              | **Simulado.** Vuelven mods, versiones y orden, y se guarda el estado que había.                                                                                 |
+| Actualizar una biblioteca de la fase 3    | **Real**, con la biblioteca de pruebas anterior. Conserva perfiles, mods y orden.                                                                               |
+| Formato publicado                         | El ejemplo y una exportación real cumplen el esquema.                                                                                                           |
+| Revisión independiente                    | 8 defectos distintos confirmados, todos corregidos, con pruebas para los del motor.                                                                             |
+
+Sin comprobar todavía:
+
+- **Ningún mod se ha cargado en el juego**, como en la fase 3.
+- Compartir un perfil entre dos equipos distintos.
+- Perfiles con cientos de mods o con varios GB de archivos por comprobar.
+
+Fuera de esta fase: dependencias, restricciones y configuraciones (fase 5), enlaces de descarga (fase 7) y sincronización (fase 9).
+
+## Fase 5 · ZIP, UE4SS, código, dependencias y partidas
+
+Evidencia del 2026-12-25. Todo con mods, juego y partidas sintéticos, en una carpeta aparte:
+
+| Criterio              | Evidencia                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Archivos comprimidos  | **Simulado**, en la aplicación real: seis archivos a la vez, tres correctos y tres rechazados con su motivo. Los peligrosos no dejan nada en el disco. |
+| UE4SS, Lua y C++      | **Simulado.** Se separan, se instalan en su sitio y se retiran sin dejar código. Un UE4SS incluido en otro mod no sustituye al que se usa.             |
+| Consentimiento        | **Simulado.** Ninguna versión con código llega al juego sin aceptarla.                                                                                 |
+| Prioridades           | **Simulado.** `mods.txt` sigue el orden del perfil y las dependencias, con `Keybinds` al final.                                                        |
+| Dependencias          | **Simulado.** Ausentes, versiones que no sirven, incompatibles, ciclos y código en el mismo sitio impiden jugar y se explican.                         |
+| Copias de partidas    | **Simulado.** Copiar, avisar de una partida más reciente, restaurar y deshacer. Una restauración que falla no toca las partidas.                       |
+| Limitaciones visibles | En la aplicación y en [codigo.md](codigo.md) y [partidas.md](partidas.md).                                                                             |
+
+La revisión independiente señaló 27 problemas y confirmó 26. Uno está repetido. Se corrigieron todos los confirmados. El más grave podía borrar un UE4SS instalado a mano después de elegir conservarlo. Los defectos del motor más graves tienen prueba.
+
+Sin comprobar todavía:
+
+- **UE4SS y los mods con código dentro del juego.** Nadie ha confirmado que la versión 4 funcione con la compilación actual.
+- Copiar y restaurar partidas reales, y cómo responde Steam Cloud.
+- El aviso de código ajeno junto a UE4SS se ha probado en el motor, no en pantalla.
+- ZIP de varios GB.
+
+Fuera de esta fase: RAR y 7z, mods Blueprint, partidas por perfil, crear manifiestos (se hizo en la fase 6) y descargar UE4SS o dependencias (fase 7).
+
+## Fase 6 · GummiForge
+
+Evidencia del 2026-12-25. Todo con proyectos, juego y biblioteca sintéticos:
+
+| Criterio                                                | Evidencia                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Crear, validar, empaquetar e instalar desde la terminal | **Simulado**, con el programa real y las tres plantillas. La de C++ pide antes la DLL, que compila su autor.                                                                                                                                                                      |
+| Lo mismo desde la aplicación                            | **Simulado**, en la aplicación real, incluidos los cuadros de Windows para elegir carpeta y archivo.                                                                                                                                                                              |
+| Mismo resultado                                         | El paquete creado en la aplicación y el de la terminal tienen el mismo SHA-256. Al importar los dos solo hay un mod.                                                                                                                                                              |
+| Paquete reproducible                                    | Dos proyectos iguales, en carpetas distintas y creados en otro orden, dan el mismo ZIP byte a byte.                                                                                                                                                                               |
+| PAK correcto                                            | Idéntico byte a byte al que crea [repak](https://github.com/trumank/repak), una herramienta independiente.                                                                                                                                                                        |
+| Diagnósticos con ruta y solución                        | Los errores habituales tienen prueba, en español y en inglés.                                                                                                                                                                                                                     |
+| Simulación                                              | Instala y retira con el motor real en una carpeta de pruebas, y comprueba que no queda nada.                                                                                                                                                                                      |
+| Sin tocar el código del launcher                        | La [guía](gummiforge.md) incluye la especificación pública del paquete.                                                                                                                                                                                                           |
+| Revisión independiente                                  | Confirmó sus 32 hallazgos, varios repetidos. Una segunda revisión, solo de las correcciones, encontró 11 más. Todos están corregidos. Los más graves borraban partes de la descripción al guardarla, confundían el proyecto abierto o instalaban código que no iba en el paquete. |
+
+Sin comprobar todavía:
+
+- **Ningún paquete se ha cargado en el juego.**
+- Las reglas sobre recursos de Unreal, con archivos reales de KH3.
+- Que UE4SS inicie las plantillas de Lua y C++.
+- Que otra persona siga la guía sin ayuda.
+- Proyectos de varios GB, y el mismo paquete creado en dos equipos distintos.
+
+Fuera de esta fase: publicar o descargar mods (fase 7), compilar código y preparar recursos de Unreal.
+
+## Fase 7 · Proveedores y descargas
+
+Evidencia del 2026-12-26. Todo con un GitHub, un catálogo y archivos falsos servidos en el propio equipo:
+
+| Criterio                   | Evidencia                                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| Buscar y descargar         | **Simulado**, en la aplicación real: búsqueda, publicaciones, catálogo, descarga e importación. |
+| Pausa, cortes y reintentos | **Simulado.** Sigue donde estaba tras una pausa y tras un corte a mitad del archivo.            |
+| Archivo alterado           | **Simulado.** Si el SHA-256 no coincide, se borra, se explica y el perfil sigue como estaba.    |
+| Actualizar                 | **Simulado.** Conserva la versión anterior y guarda antes el estado del perfil.                 |
+| Origen y seguridad         | Pruebas del motor: direcciones locales, redirecciones, tamaños y páginas en lugar de archivos.  |
+| Nexus Mods y GameBanana    | Solo su página. El motivo y las fuentes, en [descargas](descargas.md).                          |
+| Revisión independiente     | Sus hallazgos están corregidos. Los de pantalla se resolvieron al rehacer la interfaz.          |
+
+Sin comprobar todavía:
+
+- **Una descarga real desde GitHub.**
+- Servidores lentos, proxy de empresa y archivos de varios GB.
+- El aviso de que otra ventana ya está descargando se ha probado en el motor, no en pantalla.
+
+Fuera de esta fase: descargar de Nexus Mods o GameBanana.
+
+## Interfaz nueva
+
+Pedida por la persona titular el 2026-12-26. Las razones están en las [decisiones 036 a 039](decisiones.md). Comprobado en la aplicación real, con datos sintéticos:
+
+| Criterio                        | Evidencia                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recorridos                      | Perfiles, añadir mods, aceptar código, explorar, descargar, actualizar, comparar, compartir e importar un perfil, restaurar una partida, crear un mod y ajustes, sin errores en la consola. |
+| Teclado                         | El orden es lógico y el foco vuelve a su sitio al cerrar menús y diálogos. Las flechas funcionan en menús, pestañas y buscador.                                                             |
+| Contraste                       | Ningún texto activo por debajo de 4,5:1 en Mis perfiles, un perfil, Explorar, Descargas y Ajustes, en los dos temas.                                                                        |
+| Texto grande y ventana estrecha | Revisados a la vista. A 620 píxeles la barra lateral se reduce a iconos.                                                                                                                    |
+| Idiomas                         | Español en todo el recorrido. En inglés solo se han visto Ajustes y Mis perfiles.                                                                                                           |
+
+Sin comprobar todavía:
+
+- **Un lector de pantalla real** y el modo de contraste alto de Windows.
+- El texto sobre la ilustración de Inicio, cuyo contraste depende de la imagen.
+- Pulsar «Jugar» en la interfaz nueva: abriría el juego.
+
+## Fase 8 · GummiNet
+
+Evidencia del 2026-12-26. Un servidor de verdad en el propio equipo, usado desde la aplicación real con cuentas inventadas. Funcionamiento y límites, en [GummiNet](gumminet.md):
+
+| Criterio                     | Evidencia                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publicar, aprobar e importar | Una persona publica, otra aprueba y una tercera, con otra carpeta de datos, abre el código e importa. Ve qué le falta y de dónde se descarga.                    |
+| Versiones                    | La nueva parte de la anterior, con su texto e imágenes. Se puede cancelar mientras está en revisión.                                                             |
+| Participar                   | Favoritos, «Lo uso», valoración, comentarios, seguir, amistad, bloqueo, avisos, capturas y desafíos.                                                             |
+| Moderar                      | Rechazo con motivo, denuncia, suspensión, papeles y registro. Las pruebas del servidor cubren que nadie decida sobre lo suyo ni haga lo que su papel no permite. |
+| Retirar                      | El código deja de funcionar, el autor recibe el motivo y los perfiles importados siguen.                                                                         |
+| Cuentas                      | Crear, entrar, clave equivocada, recuperar, cambiar contraseña y salir. Al salir no queda la sesión en Windows.                                                  |
+| Interfaz                     | Teclado, contraste mínimo de 4,5:1 en los dos temas y 620 píxeles, sin errores en la consola. Con el servidor caído se explica y se puede reintentar.            |
+
+Sin comprobar todavía:
+
+- **Un servidor en internet**, detrás de un proxy con HTTPS, y con muchas personas a la vez.
+- Los textos en inglés de Comunidad, en pantalla, salvo Mi cuenta y Nube.
+- Una revisión de seguridad independiente del servidor. Conviene antes de abrirlo al público.
+
+## Fase 9 · GummiCloud
+
+Evidencia del 2026-12-26, con dos aplicaciones reales a la vez, cada una con su carpeta de datos como si fuera otro equipo, y un servidor en el propio equipo. Funcionamiento en [GummiCloud](gummicloud.md):
+
+| Criterio                    | Evidencia                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dos equipos sincronizan     | Un perfil y los ajustes pasan de uno a otro en las dos direcciones. Al recibir un perfil se guarda un punto de restauración y se ve qué archivos faltan.                                          |
+| Resuelven un conflicto      | Con cambios en los dos lados no se toca ninguno y se muestran las diferencias. Probadas las tres salidas: conservar los dos, usar el de este equipo y usar el de la nube.                         |
+| Funcionan sin conexión      | Con el servidor parado los perfiles se cambian igual y quedan pendientes. Al volver, se envían.                                                                                                   |
+| Recuperación del servidor   | Copia con el servidor en marcha, borrado de una cuenta y restauración. Vuelve todo menos la cuenta borrada. Se rechaza una copia dañada y restaurar con el servidor en marcha.                    |
+| Exportar y borrar la cuenta | La exportación crea su carpeta con los datos y las imágenes. El borrado exige la contraseña, y después no se puede entrar. Una prueba comprueba que no quedan publicaciones, comentarios ni nube. |
+| Conservación                | El servidor la aplica al arrancar y cada día. Una prueba comprueba lo que caduca y lo que se queda.                                                                                               |
+| Interfaz                    | Teclado, contraste mínimo de 4,5:1 en los dos temas, 620 píxeles y las pantallas nuevas en inglés.                                                                                                |
+
+Sin comprobar todavía:
+
+- **Dos ordenadores distintos** y un servidor en internet.
+- Una revisión de seguridad independiente, pendiente desde la fase 8.
+
+## Fase 10 · Servidor de la red oficial
+
+Las fases 10 a 14 son las de [la red oficial](red-oficial.md#plan), que sustituyen al final del encargo.
+
+Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17 y un almacén de prueba que comprueba las firmas como S3:
+
+| Criterio            | Evidencia                                                                                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust en Vercel      | `vercel build`, sin cuenta, crea la función, las rutas y la tarea diaria. El programa responde en Linux.                                                                |
+| PostgreSQL          | Todas las pruebas del servidor, cada una con sus propias tablas. Con dos servidores a la vez sobre los mismos datos, los límites se cumplen entre los dos.              |
+| Archivos aparte     | Una imagen no se ve antes de aprobarse, su dirección temporal no sirve para otra y desaparece al borrar la cuenta. GummiHub la muestra sin enviar su sesión al almacén. |
+| Copias              | Copia diaria en el almacén y copia completa en una carpeta. Se rechaza una dañada. Restaurar con 12 clientes leyendo y escribiendo no dio ningún error.                 |
+| Conexiones cifradas | Con Neon y Amazon S3 reales y claves inventadas, la conexión se cifra y rechazan la clave. No se acepta un certificado que no sea de confianza.                         |
+| Aplicación          | Dos aplicaciones reales sincronizan, publican una captura, la moderan, la ven y vuelven a entrar tras restaurar.                                                        |
+
+En internet, desde el mismo día: el servidor responde en `gummihub.aruger.dev`, cerrado al público, con base de datos y archivos en Neon. Qué se ha comprobado y qué falta está en la [guía](despliegue-red.md#6-qué-se-ha-comprobado).
+
+## Fase 10B · Identidad y repositorio público
+
+Va antes de subir el código a GitHub, y nada se sube hasta que la persona titular lo apruebe.
+
+- [x] Identidad: logotipo, icono de la aplicación, cabecera e imagen para compartir. Dos tandas de propuestas; eligió la nave de bloques.
+- [x] Datos del repositorio: `arugerdev/gummihub`, GPL-3.0 y avisos privados por GitHub.
+- [x] README visual en español e inglés, con capturas reales sin material del juego, estado y hoja de ruta.
+- [x] Documentación en español e inglés, enlazada entre sí.
+- [x] Revisión de claves, rutas personales, enlaces y licencias de las dependencias.
+- [x] Aprobación, primer commit y subida.
+- [ ] En GitHub: activar los avisos privados de vulnerabilidades, que usan `SECURITY.md` y el código de conducta, proteger `main` y poner `assets/brand/social-preview.png` como imagen para compartir.
+
+## Fases 11 a 14
+
+Sin empezar. El multijugador queda fuera hasta aceptar la versión completa.

@@ -1,0 +1,636 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { createContext, use, useCallback, useEffect, useRef, useState } from "react";
+import { messages } from "./i18n";
+import {
+  activateProfile,
+  addDownload,
+  asFailure,
+  chooseGameFolder,
+  gameSession,
+  loadLibrary,
+  loadOverview,
+  play as requestPlay,
+  recoverInstallation,
+  replaceSettingsFile,
+  returnToAutomaticDetection,
+  saveLanguage,
+  savePreferences,
+  type Failure,
+  type ImportReport,
+  type LanguageCode,
+  type Library,
+  type Overview,
+  type Pack,
+  type PlayOutcome,
+  type PlayRequest,
+  type Preferences,
+  type Provider,
+  type RecoveryOutcome,
+} from "./ipc";
+import type { Subject } from "./community";
+import { useCloud, type CloudState } from "./useCloud";
+import { useCommunityState, type CommunityState } from "./useCommunity";
+import { useNetwork, type Network } from "./useNetwork";
+
+export type View =
+  "home" | "profiles" | "profile" | "explore" | "community" | "downloads" | "create" | "settings";
+
+/** Where the user is. "profile" is always the page of the chosen one. */
+export interface Route {
+  view: View;
+  /** The part of it that is open. */
+  tab?: string;
+}
+
+/** Something that is looked at over whatever view is open. */
+export type Detail =
+  | { kind: "mod"; id: number }
+  | { kind: "consent"; id: number }
+  | { kind: "removeMod"; id: number }
+  | { kind: "entry"; provider: Provider; project: string }
+  | { kind: "newProfile" }
+  | { kind: "publication"; code: string }
+  | { kind: "person"; handle: string }
+  | { kind: "report"; subject: Subject; name: string }
+  | { kind: "share"; profile: number }
+  | { kind: "capture"; challenge: { id: number; title: string } | null };
+
+/** What a download gave, while GummiHub is open. */
+export interface Added {
+  id: number;
+  name: string;
+  file: string;
+  size: number;
+  at: Date;
+}
+
+export interface Hub {
+  overview: Overview | null;
+  checkedAt: Date | null;
+  /** Why the last check or change of settings failed. */
+  failure: string | null;
+  language: LanguageCode;
+  route: Route;
+  go: (view: View, tab?: string) => void;
+  /** `null` when there is nowhere to go. */
+  goBack: (() => void) | null;
+  goForward: (() => void) | null;
+  preferences: Preferences;
+  prefer: (change: Partial<Preferences>) => void;
+  /** Something short that needs no answer. */
+  toast: string | null;
+  say: (text: string | null) => void;
+  detail: Detail | null;
+  show: (detail: Detail | null) => void;
+  /** Forgets why the last requests failed. */
+  forgetProblems: () => void;
+  /** Chooses the profile and opens its page. */
+  openProfile: (profile: number, tab?: string) => void;
+  busy: boolean;
+  check: () => void;
+  chooseFolder: () => void;
+  useAutomatic: () => void;
+  changeLanguage: (language: LanguageCode) => void;
+  replaceSettings: () => void;
+  /** With another profile, chooses it first. */
+  play: (request: PlayRequest, profile?: number) => void;
+  launching: boolean;
+  /** Set when the last attempt to play did not end with the game open. */
+  playResult: PlayResult | null;
+  dismissPlayResult: () => void;
+  library: LibraryState;
+  /** What happened to each file of the last import. Survives changing view. */
+  importReport: ImportResult | null;
+  dismissImportReport: () => void;
+  bringIn: (request: () => Promise<ImportReport | null>) => void;
+  network: Network;
+  community: CommunityState;
+  cloud: CloudState;
+  /** Brings a complete download into the library. */
+  addReady: (id: number, profile: number) => void;
+  /** Oldest first. */
+  added: Added[];
+  /** Like `change`, for what may read many files. */
+  readFiles: (request: () => Promise<Library | null>) => Promise<boolean>;
+  reading: boolean;
+  /** The shared profile that is about to be imported. */
+  pack: Pack | null;
+  setPack: (pack: Pack | null) => void;
+  /** Files that could not be used, to show them like those of an import. */
+  report: (failures: ImportReport["failures"]) => void;
+  /** Runs a change on the library. Resolves to whether it was done. */
+  change: (request: () => Promise<Library | null>) => Promise<boolean>;
+  /** What the last operation with saved games ended in. Survives changing view. */
+  savesResult: SavesResult | null;
+  /** Like `change`, for the saved games. Playing waits until it ends. */
+  changeSaves: (request: () => Promise<string | null>) => void;
+  recover: (keepExternal: boolean) => void;
+  recovering: boolean;
+  /** Why the last attempt to recover did not restore everything. */
+  recoveryObstacle: RecoveryObstacle | null;
+}
+
+export interface SavesResult {
+  notice?: string | null;
+  failure?: Failure;
+}
+
+export type ImportResult = Omit<ImportReport, "library">;
+
+export interface PlayResult {
+  request: PlayRequest;
+  outcome: PlayOutcome | { kind: "failed"; detail: string };
+}
+
+/** The last known library stays on screen when a change fails. */
+export interface LibraryState {
+  content: Library | null;
+  failure: Failure | null;
+}
+
+export type RecoveryObstacle =
+  Exclude<RecoveryOutcome, { kind: "restored" }> | { kind: "failed"; detail: string };
+
+/** With these, what is on screen can no longer be trusted or changed. */
+const LIBRARY_GONE: Failure["reason"][] = [
+  "libraryMissing",
+  "libraryUnreadable",
+  "libraryForgotten",
+  "catalogMissing",
+];
+
+const SESSION_POLL_MS = 3000;
+const TOAST_MS = 7000;
+
+const DEFAULT_PREFERENCES: Preferences = {
+  theme: "dark",
+  contrast: false,
+  textSize: "normal",
+  lessMotion: false,
+  startView: "home",
+  minimizeOnPlay: false,
+  checkOnStart: false,
+  backdrop: "steam",
+};
+
+const HubContext = createContext<Hub | null>(null);
+export const HubProvider = HubContext;
+
+export function useHub() {
+  const hub = use(HubContext);
+  if (!hub) throw new Error("There is no hub");
+  return hub;
+}
+
+/** Whether the game can be opened right now. */
+export const canPlay = (overview: Overview | null) =>
+  overview?.play.kind === "available" &&
+  (overview.session === "idle" || overview.session === "unknown");
+
+/** Everything the views share: what is known of the game and the library, and how to change it. */
+export function useHubState(): Hub {
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [launching, setLaunching] = useState(false);
+  const [playResult, setPlayResult] = useState<PlayResult | null>(null);
+  const [library, setLibrary] = useState<LibraryState>({ content: null, failure: null });
+  const [importReport, setImportReport] = useState<ImportResult | null>(null);
+  const [pack, setPack] = useState<Pack | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [added, setAdded] = useState<Added[]>([]);
+  const [reading, setReading] = useState(false);
+  const [savesResult, setSavesResult] = useState<SavesResult | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [recoveryObstacle, setRecoveryObstacle] = useState<RecoveryObstacle | null>(null);
+  const occupied = busy || launching || recovering || changing;
+  const network = useNetwork(library.content);
+  const community = useCommunityState();
+
+  const [toast, setToast] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<Preferences | null>(null);
+  const preferences = chosen ?? overview?.preferences ?? DEFAULT_PREFERENCES;
+
+  // A choice made now wins over checks that started before it was saved.
+  const [chosenLanguage, setChosenLanguage] = useState<LanguageCode | null>(null);
+  const language = chosenLanguage ?? overview?.language ?? "es";
+  const t = messages[language];
+
+  const refreshLibrary = useCallback(
+    () =>
+      loadLibrary().then(
+        (content) => {
+          setLibrary({ content, failure: null });
+        },
+        (error: unknown) => {
+          setLibrary({ content: null, failure: asFailure(error) });
+        },
+      ),
+    [],
+  );
+
+  const run = useCallback(
+    async (request: () => Promise<Overview | null>) => {
+      setBusy(true);
+      setFailure(null);
+      try {
+        const result = await request();
+        if (result) {
+          setOverview(result);
+          setCheckedAt(new Date());
+          await refreshLibrary();
+        }
+      } catch (error) {
+        setFailure(String(error));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [refreshLibrary],
+  );
+
+  useEffect(() => {
+    let current = true;
+    loadOverview()
+      .then(
+        (result) => {
+          if (!current) return;
+          setOverview(result);
+          setCheckedAt(new Date());
+          return refreshLibrary();
+        },
+        (error: unknown) => {
+          if (current) setFailure(String(error));
+        },
+      )
+      .finally(() => {
+        if (current) setBusy(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [refreshLibrary]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  const { theme, contrast, textSize, lessMotion } = preferences;
+  useEffect(() => {
+    Object.assign(document.documentElement.dataset, {
+      theme,
+      contrast: contrast ? "more" : "normal",
+      text: textSize,
+      motion: lessMotion ? "less" : "normal",
+    });
+  }, [theme, contrast, textSize, lessMotion]);
+
+  useEffect(() => {
+    if (toast === null) return;
+    const timer = setTimeout(() => {
+      setToast(null);
+    }, TOAST_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [toast]);
+
+  const watchesSession = overview?.play.kind === "available";
+  useEffect(() => {
+    if (!watchesSession) return;
+    let current = true;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      gameSession().then(
+        (session) => {
+          if (!current) return;
+          setOverview((known) => known && { ...known, session });
+          if (session === "starting" || session === "running") {
+            // It opened after all.
+            setPlayResult((last) => (last?.outcome.kind === "notSeen" ? null : last));
+          }
+        },
+        // The next tick tries again.
+        () => undefined,
+      );
+    }, SESSION_POLL_MS);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [watchesSession]);
+
+  const cloud = useCloud({
+    signedIn: community.server?.signedIn === true,
+    idle: !occupied && library.content !== null,
+    // Whatever changes may have to be sent.
+    watched: [library.content, preferences, language],
+    onView: async (view, asked) => {
+      if (!asked && (view?.libraryChanged || view?.settingsChanged)) setToast(t.net.received);
+      if (view?.failure?.subject === "signInNeeded") void community.reload();
+      if (view?.settingsChanged) {
+        setChosen(null);
+        setChosenLanguage(null);
+        await run(loadOverview);
+      } else if (view?.libraryChanged) await refreshLibrary();
+    },
+  });
+
+  const play = async (request: PlayRequest, profile?: number) => {
+    setLaunching(true);
+    setPlayResult(null);
+    try {
+      if (profile !== undefined && profile !== library.content?.activeProfile) {
+        setLibrary({ content: await activateProfile(profile), failure: null });
+      }
+      const outcome = await requestPlay(request);
+      if (outcome.kind === "applied") {
+        const kept = request.conflicts.some((answer) => answer.keep);
+        setToast(request.withMods ? t.applied : kept ? t.appliedKeeping : t.appliedWithoutMods);
+      } else if (outcome.kind !== "started") setPlayResult({ request, outcome });
+      else if (preferences.minimizeOnPlay) void getCurrentWindow().minimize();
+      await run(loadOverview);
+    } catch (error) {
+      setPlayResult({ request, outcome: { kind: "failed", detail: String(error) } });
+      await run(loadOverview);
+    } finally {
+      setLaunching(false);
+    }
+  };
+
+  const change = async (request: () => Promise<Library | null>, keepsReport = false) => {
+    if (occupied) return false;
+    setChanging(true);
+    // What was turned on may no longer be. Failures stay until the user has seen them.
+    if (!keepsReport) {
+      setImportReport((last) =>
+        last && last.failures.length > 0 ? { ...last, imported: [] } : null,
+      );
+      // Its question may no longer be about this profile.
+      setPlayResult(null);
+    }
+    try {
+      const content = await request();
+      if (content) {
+        setLibrary((last) => ({ content, failure: keepsReport ? last.failure : null }));
+        // Home lists the files that GummiHub does not manage.
+        if (content.external.length !== library.content?.external.length) {
+          setOverview(await loadOverview());
+        }
+      }
+      return content !== null;
+    } catch (error) {
+      const failure = asFailure(error);
+      setLibrary((last) => ({
+        content: LIBRARY_GONE.includes(failure.reason) ? null : last.content,
+        failure,
+      }));
+      return false;
+    } finally {
+      setChanging(false);
+    }
+  };
+
+  const addReady = (id: number, profile: number) => {
+    const item = network.downloads?.find((known) => known.id === id);
+    void change(async () => {
+      const { library, imported, failures } = await addDownload(id, profile).catch(
+        (error: unknown) => {
+          // Its file may be gone.
+          network.refresh();
+          throw error;
+        },
+      );
+      if (item && failures.length === 0) {
+        const { name, file, received } = item;
+        setAdded((last) => [...last, { id, name, file, size: received, at: new Date() }]);
+      }
+      // Several can end one after another.
+      setImportReport((last) => ({
+        imported: [...(last?.imported ?? []), ...imported],
+        failures: [
+          ...(last?.failures.filter((old) => !failures.some((item) => item.file === old.file)) ??
+            []),
+          ...failures,
+        ],
+      }));
+      return library;
+    }, true);
+  };
+
+  const [trail, setTrail] = useState<{ past: Route[]; now: Route | null; next: Route[] }>({
+    past: [],
+    now: null,
+    next: [],
+  });
+  const route = trail.now ?? { view: preferences.startView };
+  const go = (view: View, tab?: string) => {
+    network.forgetFailure();
+    setDetail(null);
+    if (route.view === view && route.tab === tab) return;
+    setTrail(({ past }) => ({
+      past: [...past, route].slice(-50),
+      now: tab === undefined ? { view } : { view, tab },
+      next: [],
+    }));
+  };
+  const back = () => {
+    network.forgetFailure();
+    setTrail((trail) => {
+      const now = trail.past.at(-1);
+      return now ? { past: trail.past.slice(0, -1), now, next: [route, ...trail.next] } : trail;
+    });
+  };
+  const forward = () => {
+    network.forgetFailure();
+    setTrail((trail) => {
+      const [now, ...next] = trail.next;
+      return now ? { past: [...trail.past, route], now, next } : trail;
+    });
+  };
+
+  const openProfile = async (profile: number, tab?: string) => {
+    if (profile !== library.content?.activeProfile) {
+      if (occupied || !(await change(() => activateProfile(profile), true))) return;
+    }
+    go("profile", tab);
+  };
+
+  // Each one is only tried once by itself. If it is refused, the user decides.
+  const tried = useRef(new Set<number>());
+  const active = library.content?.activeProfile;
+  useEffect(() => {
+    if (occupied || active === undefined) return;
+    for (const id of tried.current) {
+      // It is being downloaded again.
+      if (network.downloads?.some((item) => item.id === id && item.stage !== "ready")) {
+        tried.current.delete(id);
+      }
+    }
+    // Whoever is reading a question answers it first.
+    if (playResult) return;
+    const next = network.downloads?.find(
+      (item) =>
+        item.stage === "ready" &&
+        (item.purpose === "complete" || item.profile === active) &&
+        !tried.current.has(item.id),
+    );
+    if (!next) return;
+    tried.current.add(next.id);
+    queueMicrotask(() => {
+      addReady(next.id, active);
+    });
+  });
+
+  // Only if the user asked for it in the settings.
+  const askedAtStart = useRef(false);
+  const mayAsk = overview !== null && (network.explore?.sources.length ?? 0) > 0;
+  useEffect(() => {
+    if (!mayAsk || askedAtStart.current) return;
+    askedAtStart.current = true;
+    if (preferences.checkOnStart) void network.checkSources();
+  });
+
+  const changeSaves = async (request: () => Promise<string | null>) => {
+    setChanging(true);
+    setSavesResult(null);
+    try {
+      setSavesResult({ notice: await request() });
+    } catch (error) {
+      setSavesResult({ failure: asFailure(error) });
+    } finally {
+      setChanging(false);
+    }
+  };
+
+  const recover = async (keepExternal: boolean) => {
+    setRecovering(true);
+    try {
+      const outcome = await recoverInstallation(keepExternal);
+      if (outcome.kind === "restored") {
+        setOverview(outcome.overview);
+        setCheckedAt(new Date());
+        setRecoveryObstacle(null);
+        await refreshLibrary();
+      } else {
+        setRecoveryObstacle(outcome);
+      }
+    } catch (error) {
+      setRecoveryObstacle({ kind: "failed", detail: String(error) });
+    } finally {
+      setRecovering(false);
+    }
+  };
+
+  const start = (request: () => Promise<Overview | null>) => () => {
+    if (occupied) return;
+    setPlayResult(null);
+    setRecoveryObstacle(null);
+    void run(request);
+  };
+  return {
+    overview,
+    checkedAt,
+    failure,
+    language,
+    route,
+    go,
+    goBack: trail.past.length > 0 ? back : null,
+    goForward: trail.next.length > 0 ? forward : null,
+    preferences,
+    prefer: (change) => {
+      const next = { ...preferences, ...change };
+      setChosen(next);
+      setFailure(null);
+      savePreferences(next).catch((error: unknown) => {
+        setFailure(String(error));
+      });
+    },
+    toast,
+    say: setToast,
+    detail,
+    show: setDetail,
+    forgetProblems: () => {
+      setFailure(null);
+      setLibrary((last) => (last.content ? { ...last, failure: null } : last));
+      network.forgetFailure();
+    },
+    openProfile: (profile, tab) => void openProfile(profile, tab),
+    busy: occupied,
+    launching,
+    playResult,
+    dismissPlayResult: () => {
+      setPlayResult(null);
+    },
+    library,
+    importReport,
+    dismissImportReport: () => {
+      setImportReport(null);
+    },
+    bringIn: (request) => {
+      if (occupied) return;
+      setImportReport(null);
+      void change(async () => {
+        const report = await request();
+        setImportReport(report);
+        return report && report.library;
+      });
+    },
+    change,
+    readFiles: async (request) => {
+      if (occupied) return false;
+      setReading(true);
+      try {
+        return await change(request);
+      } finally {
+        setReading(false);
+      }
+    },
+    reading,
+    pack,
+    setPack,
+    report: (failures) => {
+      if (failures.length > 0) setImportReport({ imported: [], failures });
+    },
+    added,
+    savesResult,
+    network,
+    community,
+    cloud,
+    addReady: (id, profile) => {
+      if (!occupied) addReady(id, profile);
+    },
+    changeSaves: (request) => {
+      if (!occupied) void changeSaves(request);
+    },
+    recover: (keepExternal) => {
+      if (!occupied) void recover(keepExternal);
+    },
+    recovering,
+    recoveryObstacle,
+    play: (request, profile) => {
+      if (!occupied) void play(request, profile);
+    },
+    check: start(loadOverview),
+    chooseFolder: start(() => chooseGameFolder(t.chooseFolderTitle)),
+    useAutomatic: start(returnToAutomaticDetection),
+    replaceSettings: start(async () => {
+      const result = await replaceSettingsFile();
+      setChosenLanguage(null);
+      return result;
+    }),
+    // Independent of checks, which can stall on a disconnected drive.
+    changeLanguage: (next) => {
+      setFailure(null);
+      saveLanguage(next).then(
+        () => {
+          setChosenLanguage(next);
+        },
+        (error: unknown) => {
+          setFailure(String(error));
+        },
+      );
+    },
+  };
+}

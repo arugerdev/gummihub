@@ -1,0 +1,21 @@
+name: Bug · Error
+description: Something does not work as it should · Algo no funciona como debería
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected · Qué ha pasado y qué esperabas
+      description: Include the steps. Hide user names and personal paths. · Incluye los pasos. Oculta nombres de usuario y rutas personales.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of GummiHub and of Windows · Versión de GummiHub y de Windows
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Technical detail · Detalle técnico
+      description: The text shown by the application, if any. · El texto que muestra la aplicación, si aparece.

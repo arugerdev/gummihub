@@ -1,0 +1,15 @@
+{name}
+
+Escribe aquí qué hace tu mod, quién lo ha hecho y si otros pueden reutilizarlo.
+Este archivo va dentro del paquete.
+
+Cómo está organizado el proyecto:
+
+  gummihub.json        La descripción del mod: identificador, nombre y versión.
+  code/dlls/main.dll   Tu biblioteca ya compilada. Tiene que llamarse así.
+
+GummiForge no compila. Sigue la guía de mods de C++ de UE4SS
+(https://docs.ue4ss.com) y copia aquí el resultado. Tiene que ser de 64 bits y
+exportar "start_mod" y "uninstall_mod".
+Solo funcionará con la versión de UE4SS para la que la compiles: dilo aquí.
+El código fuente puede estar en otra carpeta del proyecto: no va en el paquete.

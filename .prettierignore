@@ -1,0 +1,6 @@
+target
+dist
+gen
+pnpm-lock.yaml
+docs/encargo.md
+docs/en/original-brief.md
