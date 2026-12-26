@@ -75,7 +75,7 @@ pub fn store(settings_file: &Path) -> Outcome<SettingsStore> {
     SettingsStore::open(settings_file).map_err(|error| Failure::new("settings", error))
 }
 
-fn official() -> Outcome<Community> {
+pub fn official() -> Outcome<Community> {
     #[cfg_attr(not(debug_assertions), expect(unused_mut))]
     let mut address = ADDRESS.to_owned();
     #[cfg(debug_assertions)]

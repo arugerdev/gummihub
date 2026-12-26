@@ -1,6 +1,7 @@
 import { Copy, FolderDown, LogOut, PackagePlus } from "lucide-react";
 import { useState } from "react";
 import {
+  openAbout,
   communityAccess,
   exportAccount,
   type Access,
@@ -93,7 +94,7 @@ function RecoveryKey({ value, onDone }: { value: string; onDone: () => void }) {
 type Way = "signIn" | "register" | "recover";
 
 function Enter({ onShown }: { onShown: (shown: Shown) => void }) {
-  const { t } = useText();
+  const { t, language } = useText();
   const { network } = useHub();
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState("");
@@ -171,6 +172,23 @@ function Enter({ onShown }: { onShown: (shown: Shown) => void }) {
         </label>
         {way === "signIn" && needsCode && <SixDigits value={code} onChange={setCode} />}
         {way !== "signIn" && <p className="aside">{t.net.passwordNote}</p>}
+        {way === "register" && (
+          <>
+            <p className="aside">{t.net.acceptsRules}</p>
+            <div className="actions">
+              {(["rules", "privacy"] as const).map((page) => (
+                <button
+                  key={page}
+                  type="button"
+                  className="link"
+                  onClick={() => void network.ask(() => openAbout(page, language === "en"))}
+                >
+                  {t.about.pages[page]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="actions">
           <button type="submit" className="primary" aria-disabled={network.asking}>
             {network.asking ? t.connecting : t.net.ways[way]}

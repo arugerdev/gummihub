@@ -1,4 +1,5 @@
 import { TechnicalDetail } from "../TechnicalDetail";
+import { openAbout } from "../community";
 import { useHub, type View } from "../hub";
 import { useText } from "../i18n";
 import { FailureText, Notice } from "./FailureText";
@@ -46,7 +47,7 @@ function Recalled() {
   const { t } = useText();
   const { community, library, show } = useHub();
   // One that was removed a moment ago is no longer a problem.
-  const found = community.recalled.filter(({ id }) =>
+  const found = community.notices.recalled.filter(({ id }) =>
     library.content?.mods.some((mod) => mod.id === id),
   );
   if (found.length === 0) return null;
@@ -88,6 +89,26 @@ function Recalled() {
   );
 }
 
+/** Only at the start, not to get in the way. */
+function NewVersion() {
+  const { t, language } = useText();
+  const { community, network } = useHub();
+  const { newVersion } = community.notices;
+  if (newVersion === null) return null;
+  return (
+    <section className="panel" role="status">
+      <h2>{t.about.newVersion(newVersion)}</h2>
+      <p>{t.about.newVersionNote}</p>
+      <button
+        type="button"
+        onClick={() => void network.ask(() => openAbout("download", language === "en"))}
+      >
+        {t.about.pages.download}
+      </button>
+    </section>
+  );
+}
+
 /** What the user has to know wherever they are. */
 export function Alerts() {
   const { t } = useText();
@@ -111,6 +132,7 @@ export function Alerts() {
       )}
       <Problems />
       <Recalled />
+      {route.view === "home" && <NewVersion />}
       {network.unavailable && USES_NETWORK.includes(route.view) && (
         <section className="notice" role="alert">
           <FailureText failure={network.unavailable} />

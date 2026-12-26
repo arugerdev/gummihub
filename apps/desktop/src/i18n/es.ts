@@ -815,6 +815,20 @@ export const es = {
     see: "Ver el mod",
     remove: "Desinstalarlo",
   },
+  about: {
+    title: "Acerca de GummiHub",
+    version: (version: string) => `Versión ${version}, en pruebas.`,
+    fanMade: "Proyecto de aficionados, sin relación con Square Enix ni Disney. Licencia GPL-3.0.",
+    newVersion: (version: string) => `Hay una versión nueva de GummiHub: ${version}`,
+    newVersionNote: "Se instala encima de esta. Tus mods, perfiles y ajustes se conservan.",
+    pages: {
+      download: "Ver la descarga",
+      rules: "Normas de la red",
+      privacy: "Privacidad",
+      source: "Código fuente",
+      licences: "Licencias de terceros",
+    },
+  },
   net: {
     signIn: "Entrar",
     tabs: {
@@ -1171,6 +1185,7 @@ export const es = {
     accountNote:
       "Solo hace falta para publicar o participar. No se pide correo ni ningún otro dato personal.",
     handle: "Usuario",
+    acceptsRules: "Al crear la cuenta confirmas que tienes 14 años o más y aceptas las normas.",
     handleNote:
       "De 3 a 20 letras sin acentos, números o guiones. Lo verá todo el mundo y no se puede cambiar.",
     password: "Contraseña",

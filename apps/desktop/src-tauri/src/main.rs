@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about;
 mod appearance;
 mod cloud;
 mod commands;
@@ -8,9 +9,9 @@ mod downloads;
 mod explore;
 mod forge;
 mod mods;
+mod notices;
 mod packs;
 mod play;
-mod recalls;
 mod review;
 mod saves;
 mod sharing;
@@ -142,7 +143,8 @@ fn main() -> tauri::Result<()> {
             sharing::open_sheet_page,
             sharing::choose_mod_file,
             sharing::publish_mod,
-            recalls::recalled_mods,
+            notices::load_notices,
+            about::open_about,
             review::fetch_for_review,
             review::show_review,
             review::import_review,

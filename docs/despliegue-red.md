@@ -40,6 +40,8 @@ Cualquier otro almacén compatible con S3 sirve igual, cambiando las variables `
 
 Cuando el instalador esté publicado en GitHub, añade `GUMMINET_APP_VERSION` con su versión, por ejemplo `0.1.0`, y la [web](gumminet.md#la-web) mostrará el botón de descarga.
 
+Antes de abrirla, pon en `GUMMINET_CONTACT` quién responde de la red y cómo escribirle. Sale en la página de privacidad, a la vista de todo el mundo.
+
 La contraseña de la tarea diaria se inventa y se guarda sola con este comando, sin enseñarla:
 
 ```powershell

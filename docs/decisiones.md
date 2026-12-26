@@ -339,9 +339,21 @@ Se añade `maud`, que comprueba el HTML al compilar y neutraliza todo texto de l
 
 La web no da el archivo de los mods. Fuera de GummiHub nadie comprobaría su huella ni pediría permiso para el código.
 
+## 073 · Avisar de la versión nueva, sin instalarla (2026-12-27)
+
+Una actualización automática segura necesita una clave de firma que alguien tiene que guardar y no perder: quien la robe puede instalar lo que quiera a todo el mundo. Para la beta basta con avisar. El número lo da el servidor de la red y la dirección de descarga está fija en el programa, así que un número falso solo llevaría a la web oficial.
+
+## 074 · Publicar en dos pasos (2026-12-27)
+
+El flujo compila y deja un borrador, y una persona publica. La parte que ejecuta código del proyecto no puede escribir en el repositorio, y la que puede escribir no ejecuta código del proyecto. La procedencia la firma GitHub, sin claves propias.
+
+## 075 · Las normas y la privacidad, en la web (2026-12-27)
+
+Las escribe el servidor, como lo demás, y GummiHub las enlaza al crear una cuenta. Dicen lo que el código hace hoy, y hay que cambiarlas a la vez. El contacto se pone en `GUMMINET_CONTACT` para que no quede en el repositorio.
+
 ## Pendientes de la persona titular
 
-- Red oficial: antes de abrirla, decidir el almacén de los mods (065), normas, texto de privacidad con contacto y quién más revisa.
+- Red oficial: antes de abrirla, decidir el almacén de los mods (065), aprobar las normas y el texto de privacidad, poner el contacto y decidir quién más revisa.
 - Registrar GummiHub en Nexus Mods y en GameBanana, si se quiere descargar desde ahí.
 - Identificador definitivo de la aplicación. Ahora es `dev.gummihub.launcher`. Cambiarlo después de publicar movería la carpeta de datos.
-- Antes de repartir el instalador: incluir en él los avisos de licencia de las dependencias y decidir si se firma.
+- Decidir si el instalador se firma. Sin firma, Windows avisa al abrirlo.

@@ -271,7 +271,7 @@ Va antes de subir el código a GitHub, y nada se sube hasta que la persona titul
 - [x] Mods con código solo de personas autorizadas.
 - [x] Retirada urgente, con aviso a quien lo tenga.
 - [x] Verificación en dos pasos, obligatoria para revisar y administrar.
-- [ ] Ponerlo en el servidor de internet. Necesita la aprobación de la persona titular.
+- [x] Puesto en el servidor de internet el 2026-12-27, cerrado al público.
 
 Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, un almacén de prueba que comprueba las firmas como S3, un juego simulado y mods inventados. Dos aplicaciones reales a la vez, una de quien envía y otra de quien administra:
 
@@ -296,7 +296,7 @@ Sin comprobar: archivos grandes en el almacén real, un mod que el antivirus det
 - [x] Un código trae un perfil y descarga solo todo lo que esté en la red.
 - [x] Los mods revisados pueden guardarse en un almacén aparte, con su propio límite de espacio.
 - [ ] Elegir y poner en marcha ese almacén. Lo decide la persona titular.
-- [ ] Ponerlo en el servidor de internet. Necesita la aprobación de la persona titular.
+- [x] Puesto en el servidor de internet el 2026-12-27, cerrado al público.
 
 Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, dos almacenes de prueba que comprueban las firmas como S3, un juego simulado y mods inventados. Dos aplicaciones reales a la vez:
 
@@ -319,7 +319,7 @@ Sin comprobar: un almacén en un servidor propio, un túnel de Cloudflare, y muc
 - [x] Al importar un archivo propio se avisa de que nadie lo ha revisado.
 - [x] «Crear mods» está oculto hasta activarlo en Ajustes.
 - [x] El servidor muestra una web en español e inglés, con las fichas de los mods y el botón de descarga.
-- [ ] Ponerlo en el servidor de internet. Necesita la aprobación de la persona titular.
+- [x] Puesto en el servidor de internet el 2026-12-27, cerrado al público.
 
 Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, la aplicación real y mods inventados:
 
@@ -331,8 +331,21 @@ Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, la aplicación real y
 | Archivos propios | El aviso sale al añadir dos PAK.                                                                                                                       |
 | Web              | Vista en ordenador y en ancho de móvil, con tema claro y oscuro. No enseña mods retirados, sin aprobar ni sin listar, ni ejecuta un título con código. |
 
-Sin comprobar: la web en Vercel y la descarga del instalador, que todavía no está publicado.
+El 2026-12-27 la web respondió en Vercel, en los dos idiomas y con la sesión de la persona titular. Sin ella no deja entrar.
 
-## Fase 14
+Sin comprobar: la descarga del instalador, que todavía no está publicado.
 
-Sin empezar: beta pública y 1.0. El multijugador queda fuera hasta aceptar la versión completa.
+## Fase 14 · Beta pública y 1.0
+
+- [x] Un flujo compila el instalador al crear una etiqueta, firma su procedencia y lo deja en borrador.
+- [x] El instalador incluye las licencias de todo lo que lleva dentro.
+- [x] GummiHub avisa cuando hay una versión nueva. No se actualiza solo.
+- [x] Instalar, actualizar encima y desinstalar conserva los datos.
+- [x] Rendimiento medido en la compilación de distribución, con presupuestos.
+- [x] La web tiene normas y texto de privacidad. Son una propuesta: falta que la persona titular los apruebe y ponga su contacto.
+- [ ] Abrir la red y publicar el primer instalador. Lo decide la persona titular.
+- [ ] Mods comprobados dentro del juego.
+- [ ] Otra persona, en otro equipo.
+- [ ] Aceptación expresa de la versión 1.0.
+
+Las medidas y el informe de aceptación están en [publicar una versión](lanzamiento.md). El flujo no se ha ejecutado todavía: necesita la primera etiqueta. El multijugador queda fuera hasta aceptar la versión completa.

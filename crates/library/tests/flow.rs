@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use gummi_core::{
     DesiredFile, ModId, Origin, Problem, Profile, ProfileId, Provider, RestoreReason,
@@ -1016,5 +1017,39 @@ fn renaming_an_archive_does_not_make_another_mod() {
         });
         assert_eq!(second.arrival, ArrivalKind::Known);
         assert_eq!(second.mod_id, first.mod_id);
+    }
+}
+
+/// Only says how long it takes: `cargo test -p gummi-library --release -- --ignored --nocapture`
+#[test]
+#[ignore = "it measures, and writes 1 GB"]
+fn how_long_a_change_of_profile_takes() {
+    const MODS: usize = 100;
+    let world = World::new();
+    let mut library = world.library();
+    let start = Instant::now();
+    let mods: Vec<_> = (0..MODS)
+        .map(|n| {
+            let text = format!("{n:08}").repeat(5 << 17);
+            let file = format!("Characters/{n}.uasset");
+            world.import(&mut library, &format!("Mod {n}_P.pak"), &text, &[&file])
+        })
+        .collect();
+    println!("{MODS} mods of 5 MiB imported in {:?}", start.elapsed());
+    let first = library.catalog.active_profile().unwrap();
+    let second = library.catalog.create_profile("Other", None).unwrap();
+    for (n, id) in mods.into_iter().enumerate() {
+        let profile = if n % 2 == 0 { first } else { second };
+        library.catalog.set_enabled(profile, id, true).unwrap();
+        library
+            .catalog
+            .set_enabled(if n % 2 == 0 { second } else { first }, id, false)
+            .unwrap();
+    }
+    for profile in [first, second, first, second, second] {
+        library.catalog.activate_profile(profile).unwrap();
+        let start = Instant::now();
+        let copied = world.apply_active(&library);
+        println!("{} MiB changed in {:?}", copied >> 20, start.elapsed());
     }
 }

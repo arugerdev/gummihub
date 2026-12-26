@@ -33,6 +33,8 @@ jobs:
       - run: pnpm --filter @gummihub/desktop build
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # Without the text of every licence there is no installer.
+      - run: node scripts/licences.mjs
 
   server:
     runs-on: ubuntu-latest

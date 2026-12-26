@@ -271,7 +271,7 @@ It comes before pushing the code to GitHub, and nothing is pushed until the owne
 - [x] Mods with code only from authorised people.
 - [x] Urgent withdrawal, warning whoever has it.
 - [x] Two-step verification, required to review and administer.
-- [ ] Putting it on the internet server. It needs the owner's approval.
+- [x] Put on the internet server on 2026-12-27, closed to the public.
 
 Evidence from 2026-12-26, on one computer, with PostgreSQL 17, a test storage that checks signatures as S3 does, a simulated game and made-up mods. Two real applications at once, one of whoever sends and one of whoever administers:
 
@@ -296,7 +296,7 @@ Not checked: large files on the real storage, a mod that the antivirus detects, 
 - [x] A code brings a profile and downloads by itself all that is in the network.
 - [x] Reviewed mods can be kept in a separate storage, with its own space limit.
 - [ ] Choosing and setting up that storage. The owner decides.
-- [ ] Putting it on the internet server. It needs the owner's approval.
+- [x] Put on the internet server on 2026-12-27, closed to the public.
 
 Evidence from 2026-12-26, on one computer, with PostgreSQL 17, two test storages that check signatures as S3 does, a simulated game and made-up mods. Two real applications at once:
 
@@ -319,7 +319,7 @@ Not checked: a storage on a server of one's own, a Cloudflare tunnel, and many d
 - [x] When importing a file of one's own, it warns that nobody has reviewed it.
 - [x] "Make mods" is hidden until it is turned on in Settings.
 - [x] The server shows a website in Spanish and English, with the sheets of the mods and the download button.
-- [ ] Putting it on the internet server. It needs the approval of the owner.
+- [x] Put on the internet server on 2026-12-27, closed to the public.
 
 Evidence of 2026-12-26, on one computer, with PostgreSQL 17, the real application and made-up mods:
 
@@ -331,8 +331,21 @@ Evidence of 2026-12-26, on one computer, with PostgreSQL 17, the real applicatio
 | Own files     | The warning shows when adding two PAKs.                                                                                                                            |
 | Website       | Seen on a computer and at the width of a phone, with light and dark themes. It does not show withdrawn, unapproved or unlisted mods, nor run a title with code.    |
 
-Not checked: the website on Vercel and downloading the installer, which is not published yet.
+On 2026-12-27 the website answered on Vercel, in both languages and with the owner's session. Without it, it does not let anyone in.
 
-## Phase 14
+Not checked: downloading the installer, which is not published yet.
 
-Not started: public beta and 1.0. Multiplayer stays out until the full version is accepted.
+## Phase 14 · Public beta and 1.0
+
+- [x] A workflow builds the installer when a tag is created, signs its provenance and leaves it as a draft.
+- [x] The installer includes the licences of everything inside it.
+- [x] GummiHub tells when there is a new version. It does not update itself.
+- [x] Installing, updating over it and uninstalling keeps the data.
+- [x] Performance measured in the release build, with budgets.
+- [x] The website has rules and a privacy text. They are a proposal: the owner still has to approve them and add their contact.
+- [ ] Opening the network and publishing the first installer. The owner decides it.
+- [ ] Mods checked inside the game.
+- [ ] Another person, on another computer.
+- [ ] Express acceptance of version 1.0.
+
+The measurements and the acceptance report are in [publishing a version](release.md). The workflow has not run yet: it needs the first tag. Multiplayer stays out until the full version is accepted.

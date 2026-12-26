@@ -339,9 +339,21 @@ Another web project would have to ask the server for the data, and there would b
 
 The website does not give out the file of a mod. Outside GummiHub nobody would check its hash or ask for permission for code.
 
+## 073 · Telling about the new version, without installing it (2026-12-27)
+
+A safe automatic update needs a signing key that someone has to keep and not lose: whoever steals it can install anything on everyone. For the beta, telling is enough. The number comes from the server of the network and the download address is fixed in the program, so a false number would only lead to the official website.
+
+## 074 · Publishing in two steps (2026-12-27)
+
+The workflow builds and leaves a draft, and a person publishes it. The part that runs the project's code cannot write to the repository, and the part that can write does not run the project's code. GitHub signs the provenance, without keys of our own.
+
+## 075 · Rules and privacy, on the website (2026-12-27)
+
+The server writes them, like the rest, and GummiHub links to them when creating an account. They say what the code does today, and have to change with it. The contact is set in `GUMMINET_CONTACT` so that it does not stay in the repository.
+
 ## Pending on the owner
 
-- Official network: before opening it, decide the storage for mods (065), rules, privacy text with contact details and who else reviews.
+- Official network: before opening it, decide the storage for mods (065), approve the rules and the privacy text, set the contact and decide who else reviews.
 - Register GummiHub on Nexus Mods and GameBanana, if downloading from there is wanted.
 - Definitive identifier for the application. It is now `dev.gummihub.launcher`. Changing it after publishing would move the data folder.
-- Before distributing the installer: include in it the licence notices of the dependencies and decide whether it is signed.
+- Decide whether the installer is signed. Without a signature, Windows warns when it is opened.

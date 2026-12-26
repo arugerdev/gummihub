@@ -18,6 +18,7 @@ use serde::Deserialize;
 
 use crate::community::Trouble;
 use crate::http::{Server, Shared};
+use crate::legal;
 
 const PROJECT: &str = "https://github.com/arugerdev/gummihub";
 /// Where the store of the pictures is depends on who runs the server.
@@ -52,7 +53,7 @@ pictures!(
 );
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Language {
+pub enum Language {
     Spanish,
     English,
 }
@@ -64,7 +65,7 @@ impl Language {
         self.pick("es", "en")
     }
 
-    fn pick<T>(self, spanish: T, english: T) -> T {
+    pub fn pick<T>(self, spanish: T, english: T) -> T {
         match self {
             Self::Spanish => spanish,
             Self::English => english,
@@ -91,6 +92,8 @@ pub fn routes() -> Router<Arc<Server>> {
         .route("/", get(choose))
         .route("/mods/{code}", get(choose_sheet))
         .route("/{language}", get(home))
+        .route("/{language}/rules", get(rules))
+        .route("/{language}/privacy", get(privacy))
         .route("/{language}/mods", get(mods))
         .route("/{language}/mods/{code}", get(sheet))
         .route(
@@ -316,6 +319,34 @@ fn download(language: Language, version: Option<&str>) -> Html {
             }
         }
     }
+}
+
+async fn rules(headers: HeaderMap, Path(name): Path<String>) -> Response {
+    let Some(language) = Language::named(&name) else {
+        return missing(Language::of(&headers));
+    };
+    let title = language.pick("Normas", "Rules");
+    let content = html! { article { (legal::rules(language)) } };
+    let says = language.pick(
+        "Normas de la red de GummiHub.",
+        "Rules of the GummiHub network.",
+    );
+    let content = whole(language, "/rules", title, says, true, content);
+    page(StatusCode::OK, PAGE_KEPT, content)
+}
+
+async fn privacy(State(server): Shared, headers: HeaderMap, Path(name): Path<String>) -> Response {
+    let Some(language) = Language::named(&name) else {
+        return missing(Language::of(&headers));
+    };
+    let title = language.pick("Privacidad", "Privacy");
+    let content = html! { article { (legal::privacy(language, server.contact.as_deref())) } };
+    let says = language.pick(
+        "Qué sabe de ti la red de GummiHub.",
+        "What the GummiHub network knows about you.",
+    );
+    let content = whole(language, "/privacy", title, says, true, content);
+    page(StatusCode::OK, PAGE_KEPT, content)
 }
 
 #[derive(Default, Deserialize)]
@@ -623,6 +654,8 @@ fn whole(
                         "A fan project, not related to Square Enix or Disney.",
                     )) }
                     p {
+                        a href={ (home) "/rules" } { (t("Normas", "Rules")) } " · "
+                        a href={ (home) "/privacy" } { (t("Privacidad", "Privacy")) } " · "
                         a href=(PROJECT) { (t("Código fuente", "Source code")) } " · "
                         a href={ (PROJECT) "/security" } { (t("Avisar de un problema de seguridad", "Report a security problem")) }
                     }

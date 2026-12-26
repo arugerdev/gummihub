@@ -11,8 +11,8 @@ use gummi_community::{
 use gummi_contents::hex;
 use gummi_core::WebAddress;
 use gummi_storage::write_new;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use crate::listing::{self, Entry, File as Published, parse_hash};
 use crate::web::{Reach, Response, Web, WebError, whole};
@@ -36,6 +36,11 @@ pub enum CommunityError {
 }
 
 type Result<T> = std::result::Result<T, CommunityError>;
+
+#[derive(Deserialize)]
+struct About {
+    app: Option<String>,
+}
 
 pub struct Community {
     web: Web,
@@ -69,6 +74,12 @@ impl Community {
 
     pub fn address(&self) -> &str {
         self.address.as_str()
+    }
+
+    /// The last version of GummiHub that can be downloaded.
+    pub fn app_version(&self) -> Result<Option<String>> {
+        let about: About = read(&accept(self.talk("", None, None, MAX_ANSWER)?)?)?;
+        Ok(about.app)
     }
 
     pub fn access(&self, access: &Access, token: Option<&str>) -> Result<Option<Session>> {
