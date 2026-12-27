@@ -18,6 +18,7 @@ use tauri::State;
 
 use crate::SettingsFile;
 use crate::commands::{CommandResult, detect, in_background, load_settings, overview};
+use crate::friends;
 use crate::mods::{ProblemView, is_installed, name_of, open_library, respect_settings};
 use crate::saves::{SavePlaces, copy_before_playing};
 use crate::view::{ConflictView, PlayOutcome, RecoveryOutcome, blocker_name, session_name};
@@ -235,11 +236,22 @@ fn prepare_and_launch(
                 .save_restore_point(profile, RestoreReason::Applied)
         });
     }
+    let wants_friends = library.as_ref().is_some_and(|library| {
+        let id = library.catalog.active_profile().map_err(LibraryError::from);
+        id.and_then(|id| library.profile(id))
+            .is_ok_and(|profile| friends::are_wanted(library, &profile))
+    });
+    if !wants_friends {
+        friends::take_back(folder);
+    }
     let profile = library.and_then(|library| library.catalog.active_profile().ok());
     let Some(client) = client.filter(|_| request.launch) else {
         return Ok(PlayOutcome::Applied);
     };
     launch(client, &mut pending, lock)?;
+    if wants_friends {
+        friends::hand_over(settings_file, folder);
+    }
     drop(pending);
     let outcome = wait_until_seen();
     if let (PlayOutcome::Started, Some(profile)) = (&outcome, profile)

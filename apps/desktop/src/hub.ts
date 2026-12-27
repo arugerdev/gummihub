@@ -5,6 +5,7 @@ import {
   activateProfile,
   addDownload,
   asFailure,
+  bringLoader,
   chooseGameFolder,
   completeProfile,
   gameSession,
@@ -113,6 +114,8 @@ export interface Hub {
   addReady: (id: number, profile: number) => void;
   /** Downloads what a profile lacks and the network has, and shows how it goes. */
   completeFromNetwork: (profile: number) => void;
+  /** Downloads UE4SS for the active profile. It enters by itself. */
+  bringLoader: () => void;
   /** Oldest first. */
   added: Added[];
   /** Like `change`, for what may read many files. */
@@ -368,6 +371,14 @@ export function useHubState(): Hub {
     }
   };
 
+  const askForLoader = (profile: number) => {
+    void network
+      .queue(() => bringLoader(profile))
+      .then((done) => {
+        if (done) setToast(t.loaderComing);
+      });
+  };
+
   const change = async (request: () => Promise<Library | null>, keepsReport = false) => {
     if (occupied) return false;
     setChanging(true);
@@ -383,6 +394,10 @@ export function useHubState(): Hub {
       const content = await request();
       if (content) {
         setLibrary((last) => ({ content, failure: keepsReport ? last.failure : null }));
+        // Only after something that the user did: GummiHub does not connect by itself.
+        if (content.lacksLoader && !library.content?.lacksLoader) {
+          askForLoader(content.activeProfile);
+        }
         // Home lists the files that GummiHub does not manage.
         if (content.external.length !== library.content?.external.length) {
           setOverview(await loadOverview());
@@ -622,6 +637,9 @@ export function useHubState(): Hub {
       if (!occupied) addReady(id, profile);
     },
     completeFromNetwork: (profile) => void completeFromNetwork(profile),
+    bringLoader: () => {
+      if (active !== undefined) askForLoader(active);
+    },
     changeSaves: (request) => {
       if (!occupied) void changeSaves(request);
     },

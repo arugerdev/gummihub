@@ -46,6 +46,25 @@ A mod with code can do the same as any program. GummiHub cannot know whether it 
 - when you use a library that already existed in another folder, you are asked again, because someone else may have accepted it;
 - if `ue4ss` still has code that is not from your profile, you are warned before playing: UE4SS would start it.
 
+## UE4SS comes by itself
+
+When a mod with code is accepted, GummiHub downloads UE4SS if it is not in the library, adds the settings for this game and turns it on. The same happens when receiving a mod or changing to a profile that were already accepted. The consent window says so first.
+
+- It is always the same version, 4.0.0, from its [official page](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0). Its size and SHA-256 are written in `apps/desktop/src-tauri/src/loader.rs`: another file is refused. Changing the version takes a new version of GummiHub.
+- Accepting the mod also accepts that exact UE4SS. One brought by the person, or by another mod, is still asked about.
+- If there is an accepted UE4SS that is off, turning on a mod with code turns it on. If it is turned off by hand, it stays off and the profile says so.
+- If the download fails, it can be tried again in Downloads or with the button in the profile. Nothing is downloaded when GummiHub opens.
+
+### Why the settings are from GummiHub
+
+The ones that UE4SS 4.0.0 publishes for KH3 do not suit the Steam executable (build 14790811): it does not find the game, or the game closes in the menu. GummiHub includes its own in `apps/desktop/src-tauri/ue4ss-kh3`, with these changes:
+
+- two new signatures: `FName_Constructor.lua` found nothing and `StaticConstructObject.lua` found another function;
+- `HookLoadMap`, `HookInitGameState`, `HookBeginPlay`, `HookEndPlay`, `HookAActorTick` and `HookGameViewportClientTick` are off: UE4SS assumes a position that holds another function in this game. A mod that uses those notices will not receive them;
+- without the debugging window, which opened for everyone.
+
+If the library already has settings for KH3, they are respected. If they are the original ones, the game will close: remove them and press "Download UE4SS".
+
 ## There is only one UE4SS
 
 - The library has a single UE4SS with several versions. Importing another one adds a version.
@@ -60,9 +79,20 @@ A mod with code can do the same as any program. GummiHub cannot know whether it 
 
 The `.ini`, `.json`, `.txt` and similar files in `ue4ss` are meant to be edited. If you change one, GummiHub leaves it as it is and does not delete it when you disable the mod. Home shows which ones they are, and they can be replaced with the profile's. If you have not touched it, it follows the mod's version. Altered scripts and DLLs are a conflict, and you are asked.
 
+## Friends in the game
+
+GummiMulti shows the GummiNet friends in the game's menu. When you press Play with that mod on, GummiHub asks the network for them and leaves them in `.gummihub\friends.txt`, inside the game's folder.
+
+- Only the handle and the visible name of each friend are written. The session does not leave GummiHub. The consent window says so first.
+- The game opens without waiting for the network. The mod reads the file each time that it shows the list.
+- The first line is the state: `friends`, `signedOut`, `off` or `unreachable`. Then, one friend per line: handle, tab and name. Without a connection, the list of the last time stays.
+- The file is deleted when the profile is applied again without the mod, when playing without mods, when signing out, when signing in with another account, when deleting the account and when turning the network off.
+- It is given to the mod with the `id` `arugerdev.gummimulti`. Nobody checks that an `id` belongs to who it says, but an accepted mod with code can already read the same as the person.
+
 ## Limits
 
-- **UE4SS has not been tested with GummiHub inside the game.** There is also no public confirmation that version 4 works with the current Steam build. There are reports of crashes with [3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/issues/700) and of [signatures that are not found](https://github.com/UE4SS-RE/RE-UE4SS/issues/1380).
+- UE4SS with a Lua script has been tested on a single computer, with Steam build 14790811: menu, new game and first scenes. C++ mods and the rest of the campaign have not. `BPModLoaderMod`, which comes with UE4SS, fails when starting and does not work.
+- If Square Enix updates the game, the signatures may stop working and another version of GummiHub will be needed.
 - A C++ mod only works with the UE4SS version it was compiled for. GummiHub cannot check this.
 - UE4SS starts C++ mods before Lua mods, whatever the order.
 - Blueprint mods (`ModActor`) are rejected. They need `BPModLoaderMod`, and nobody has confirmed that it works here.

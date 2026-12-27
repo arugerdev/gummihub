@@ -90,6 +90,11 @@ export function ProfilePage() {
         <section className="notice">
           <h2>{t.problemsTitle}</h2>
           <ProblemList problems={library.problems} />
+          {library.lacksLoader && (
+            <button type="button" onClick={hub.bringLoader}>
+              {t.bringLoader}
+            </button>
+          )}
         </section>
       )}
       {library.external.length > 0 && <ExternalMods library={library} />}

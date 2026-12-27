@@ -69,6 +69,7 @@
     "allow-download-file",
     "allow-download-missing",
     "allow-install-mod",
+    "allow-bring-loader",
     "allow-complete-profile",
     "allow-pause-download",
     "allow-resume-download",

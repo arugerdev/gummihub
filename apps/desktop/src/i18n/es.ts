@@ -431,6 +431,12 @@ export const es = {
   consentTitle: "Este mod ejecuta código en tu equipo",
   consentBody:
     "Puede hacer lo mismo que cualquier programa que abras: leer o borrar tus archivos y conectarse a internet. GummiHub no puede saber si es seguro. Actívalo solo si confías en quien lo hizo y en la página de la que lo descargaste.",
+  consentLoader:
+    "También se descargará UE4SS, el programa que inicia estos mods en el juego. Viene de su página oficial de GitHub y GummiHub comprueba que es el archivo exacto.",
+  consentFriends:
+    "Al jugar con él, GummiHub le da los nombres de tus amigos de GummiNet para mostrarlos en el menú del juego. No le da tu sesión.",
+  loaderComing: "UE4SS se está descargando. Se activará solo.",
+  bringLoader: "Descargar UE4SS",
   consentOrigin: (file: string, date: string) => `De ${file}, importado el ${date}`,
   consentFiles: (count: number) =>
     `Ver ${count === 1 ? "el archivo que se ejecuta" : `los ${String(count)} archivos que se ejecutan`}`,
@@ -447,7 +453,7 @@ export const es = {
   problemsTitle: "Estos mods no pueden funcionar juntos",
   problem: {
     needsLoader: (name: string) =>
-      `${name} necesita UE4SS. Si no lo tienes, pega «https://github.com/UE4SS-RE/RE-UE4SS» en Explorar, Orígenes, y descarga el ZIP que se llama «UE4SS» y la versión. Después, actívalo.`,
+      `${name} necesita UE4SS, el programa que inicia los mods con código, y no está activado.`,
     requires: (name: string, other: string, range: string) =>
       `${name} necesita ${other} (versión ${range}), que no está activado.`,
     requiresOther: (name: string, other: string, range: string, found: string) =>

@@ -14,6 +14,7 @@ use tauri::State;
 use crate::SettingsFile;
 use crate::community::Visit;
 use crate::explore::{Network, Shared, needs_the_team, parse_provider};
+use crate::loader;
 use crate::mods::{
     FailedFile, Failure, ImportReport, ImportedMod, OriginView, Outcome, change, hex,
     in_background, note_origin, open_library,
@@ -97,7 +98,7 @@ fn known_failure(reason: &str, detail: String) -> Failure {
     Failure::new(known.unwrap_or("other"), detail)
 }
 
-fn list(downloads: &Downloads) -> Outcome<Vec<DownloadView>> {
+pub fn list(downloads: &Downloads) -> Outcome<Vec<DownloadView>> {
     let items = downloads.list()?.into_iter();
     Ok(items.map(DownloadView::from).collect())
 }
@@ -401,7 +402,7 @@ pub async fn download_missing(
     .await
 }
 
-fn request(
+pub fn request(
     library: &Library,
     name: &str,
     file: &File,
@@ -507,8 +508,11 @@ fn add(
             .save_restore_point(active, RestoreReason::Replaced)?;
     }
     let Some(owner) = owner else {
-        let found = library.import_over(file, kh3::NAMES, &siblings)?;
+        let mut found = library.import_over(file, kh3::NAMES, &siblings)?;
         note_origin(library, &found, origin)?;
+        if loader::is_ours(&download.request) {
+            loader::accept(library, active, &mut found)?;
+        }
         let found = found.into_iter();
         return Ok(found
             .map(|item| ImportedMod::new(name.to_owned(), item))

@@ -66,6 +66,7 @@ fn main() {
         "download_file",
         "download_missing",
         "install_mod",
+        "bring_loader",
         "complete_profile",
         "pause_download",
         "resume_download",

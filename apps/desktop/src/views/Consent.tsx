@@ -1,8 +1,11 @@
 import { useHub } from "../hub";
 import { useText } from "../i18n";
-import { allowMod, setModEnabled, type Mod } from "../ipc";
+import { allowMod, setModEnabled, type Library, type Mod } from "../ipc";
 import { Dialog } from "../ui/Dialog";
 import { OriginLine } from "./Origin";
+
+const hasLoader = ({ mods }: Library) =>
+  mods.some(({ versions }) => versions.some(({ kind }) => kind === "loader"));
 
 interface Props {
   mod: Mod;
@@ -21,6 +24,10 @@ export function Consent({ mod, profile, onClose }: Props) {
     <Dialog title={t.actionOn(t.modState.review, mod.name)} onClose={onClose}>
       <h3>{t.consentTitle}</h3>
       <p>{t.consentBody}</p>
+      {version.kind === "code" && hub.library.content && !hasLoader(hub.library.content) && (
+        <p>{t.consentLoader}</p>
+      )}
+      {version.receivesFriends && <p>{t.consentFriends}</p>}
       <p className="path">
         {t.consentOrigin(
           version.fileName,
