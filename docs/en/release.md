@@ -10,11 +10,11 @@ GitHub builds the installer and leaves a **draft**. Nobody sees it until a perso
 2. Once it is merged and green, create the tag from `main`:
 
    ```powershell
-   git tag v0.1.0
+   git tag v0.1.1
    ```
 
    ```powershell
-   git push origin v0.1.0
+   git push origin v0.1.1
    ```
 
 3. The `Release` workflow checks that the tag is the version, builds, works out the hash and signs the provenance. It uses no stored key.
@@ -29,7 +29,7 @@ To build it on a computer, `pnpm build` is enough. It leaves the installer in `t
 `SHA256SUMS.txt` says the hash of the file. The provenance says which code it came from and which workflow built it:
 
 ```powershell
-gh attestation verify GummiHub_0.1.0_x64-setup.exe --repo arugerdev/gummihub
+gh attestation verify GummiHub_0.1.1_x64-setup.exe --repo arugerdev/gummihub
 ```
 
 That does not prove that the program is harmless, only where it comes from.
