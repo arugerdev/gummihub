@@ -349,11 +349,11 @@ El flujo compila y deja un borrador, y una persona publica. La parte que ejecuta
 
 ## 075 · Las normas y la privacidad, en la web (2026-12-27)
 
-Las escribe el servidor, como lo demás, y GummiHub las enlaza al crear una cuenta. Dicen lo que el código hace hoy, y hay que cambiarlas a la vez. El contacto se pone en `GUMMINET_CONTACT` para que no quede en el repositorio.
+Las escribe el servidor, como lo demás, y GummiHub las enlaza al crear una cuenta. Dicen lo que el código hace hoy, y hay que cambiarlas a la vez. La persona titular aprobó los textos el 2026-12-27 y eligió como contacto el formulario privado de GitHub. Las incidencias no valen, porque son públicas. Si hace falta otro nombre que `arugerdev`, se pone en `GUMMINET_RESPONSIBLE` y no queda en el repositorio.
 
 ## Pendientes de la persona titular
 
-- Red oficial: antes de abrirla, decidir el almacén de los mods (065), aprobar las normas y el texto de privacidad, poner el contacto y decidir quién más revisa.
+- Red oficial: antes de abrirla, decidir el almacén de los mods (065), confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.
 - Registrar GummiHub en Nexus Mods y en GameBanana, si se quiere descargar desde ahí.
 - Identificador definitivo de la aplicación. Ahora es `dev.gummihub.launcher`. Cambiarlo después de publicar movería la carpeta de datos.
 - Decidir si el instalador se firma. Sin firma, Windows avisa al abrirlo.

@@ -20,7 +20,7 @@ use crate::community::Trouble;
 use crate::http::{Server, Shared};
 use crate::legal;
 
-const PROJECT: &str = "https://github.com/arugerdev/gummihub";
+pub const PROJECT: &str = "https://github.com/arugerdev/gummihub";
 /// Where the store of the pictures is depends on who runs the server.
 const POLICY: &str = "default-src 'none'; style-src 'self'; img-src 'self' https:; \
     form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
@@ -340,7 +340,7 @@ async fn privacy(State(server): Shared, headers: HeaderMap, Path(name): Path<Str
         return missing(Language::of(&headers));
     };
     let title = language.pick("Privacidad", "Privacy");
-    let content = html! { article { (legal::privacy(language, server.contact.as_deref())) } };
+    let content = html! { article { (legal::privacy(language, server.responsible.as_deref())) } };
     let says = language.pick(
         "Qué sabe de ti la red de GummiHub.",
         "What the GummiHub network knows about you.",

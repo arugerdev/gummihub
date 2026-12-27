@@ -342,7 +342,7 @@ Not checked: downloading the installer, which is not published yet.
 - [x] GummiHub tells when there is a new version. It does not update itself.
 - [x] Installing, updating over it and uninstalling keeps the data.
 - [x] Performance measured in the release build, with budgets.
-- [x] The website has rules and a privacy text. They are a proposal: the owner still has to approve them and add their contact.
+- [x] The website has rules and a privacy text. The owner approved them on 2026-12-27, with GitHub as the contact.
 - [ ] Opening the network and publishing the first installer. The owner decides it.
 - [ ] Mods checked inside the game.
 - [ ] Another person, on another computer.
