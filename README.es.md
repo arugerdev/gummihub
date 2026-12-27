@@ -186,6 +186,7 @@ flowchart LR
 | [Orígenes y descargas](docs/descargas.md) |                                             | [La red oficial](docs/red-oficial.md)            |
 | [Comunidad](docs/gumminet.md)             |                                             | [Poner en marcha la red](docs/despliegue-red.md) |
 | [Nube](docs/gummicloud.md)                |                                             | [Encargo original](docs/encargo.md)              |
+|                                           |                                             | [Publicar una versión](docs/lanzamiento.md)      |
 
 ## Contribuir
 

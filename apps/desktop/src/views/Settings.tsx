@@ -1,6 +1,7 @@
 import { Accessibility, Gamepad2, Library, Save, SlidersHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { switchNetwork } from "../community";
+import { version } from "../../package.json";
+import { openAbout, switchNetwork, type AboutPage } from "../community";
 import { useHub } from "../hub";
 import { useText } from "../i18n";
 import {
@@ -129,7 +130,37 @@ function General({ overview }: { overview: Overview }) {
         <p>{t.dataBody}</p>
         <p className="path aside">{overview.settingsPath}</p>
       </section>
+      <About />
     </div>
+  );
+}
+
+// The licences are only next to the program once it is installed.
+const ABOUT: AboutPage[] = import.meta.env.DEV
+  ? ["rules", "privacy", "source"]
+  : ["rules", "privacy", "source", "licences"];
+
+function About() {
+  const { t, language } = useText();
+  const { network } = useHub();
+  return (
+    <section className="panel">
+      <h2>{t.about.title}</h2>
+      <p>{t.about.version(version)}</p>
+      <p className="aside">{t.about.fanMade}</p>
+      <div className="actions">
+        {ABOUT.map((page) => (
+          <button
+            key={page}
+            type="button"
+            className="link"
+            onClick={() => void network.ask(() => openAbout(page, language === "en"))}
+          >
+            {t.about.pages[page]}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

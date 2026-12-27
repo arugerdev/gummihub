@@ -186,6 +186,7 @@ flowchart LR
 | [Sources and downloads](docs/en/downloads.md) |                                             | [The official network](docs/en/official-network.md) |
 | [Community](docs/en/gumminet.md)              |                                             | [Setting up the network](docs/en/network-setup.md)  |
 | [Cloud](docs/en/gummicloud.md)                |                                             | [Original brief](docs/en/original-brief.md)         |
+|                                               |                                             | [Publishing a version](docs/en/release.md)          |
 
 ## Contribute
 

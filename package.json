@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @gummihub/desktop tauri dev",
-    "build": "pnpm --filter @gummihub/desktop tauri build",
+    "build": "node scripts/licences.mjs && pnpm --filter @gummihub/desktop tauri build --config src-tauri/tauri.release.json",
     "check": "pnpm --filter @gummihub/desktop check",
     "format": "prettier --write . && cargo fmt --all",
     "format:check": "prettier --check . && cargo fmt --all --check"

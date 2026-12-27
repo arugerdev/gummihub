@@ -1431,7 +1431,13 @@ fn the_website_shows_only_what_anyone_can_see_and_nobody_writes_in_its_pages() {
         Community::open(pool, store, Guard::new("a secret"), room(1 << 30))
     };
     // Outside the runtime, because its connections cannot be closed inside.
-    let server = std::sync::Arc::new(crate::http::Server::new(open().unwrap(), None, None, None));
+    let server = std::sync::Arc::new(crate::http::Server::new(
+        open().unwrap(),
+        None,
+        None,
+        None,
+        None,
+    ));
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let ask = |address: &str| {
         let request = Request::get(address).body(Body::empty()).unwrap();
@@ -1463,6 +1469,9 @@ fn the_website_shows_only_what_anyone_can_see_and_nobody_writes_in_its_pages() {
         let (status, headers, _) = ask(&format!("/en/mods/{hidden}"));
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(headers["cache-control"], "no-store");
+    }
+    for page in ["/es/rules", "/en/privacy"] {
+        assert_eq!(ask(page).0, StatusCode::OK, "{page}");
     }
     // The answers of the programs are not kept.
     assert_eq!(ask("/v1").1["cache-control"], "no-store");

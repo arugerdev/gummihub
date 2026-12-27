@@ -9,6 +9,7 @@ mod db;
 mod guard;
 mod http;
 mod leaving;
+mod legal;
 mod moderation;
 mod mods;
 mod people;
@@ -114,6 +115,7 @@ pub fn server() -> Outcome<Arc<Server>> {
     Ok(Arc::new(Server::new(
         community()?,
         given("GUMMINET_APP_VERSION"),
+        given("GUMMINET_CONTACT"),
         given("GUMMINET_CLIENT_HEADER"),
         given("CRON_SECRET"),
     )))

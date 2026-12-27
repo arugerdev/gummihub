@@ -34,6 +34,8 @@ pub struct Server {
     pub community: Community,
     /// The version of GummiHub that the website offers. Without one, it says that there is none yet.
     pub app: Option<String>,
+    /// Who answers for the network, and how to reach them, as the website says it.
+    pub contact: Option<String>,
     /// The header where whoever receives the connections says who asks.
     pub client_header: Option<String>,
     /// What has to be said to ask for the work of each day.
@@ -50,12 +52,14 @@ impl Server {
     pub fn new(
         community: Community,
         app: Option<String>,
+        contact: Option<String>,
         client_header: Option<String>,
         keep_secret: Option<String>,
     ) -> Self {
         Self {
             community,
             app,
+            contact,
             client_header,
             keep_secret,
             passwords: Semaphore::new(PASSWORDS_AT_ONCE),
@@ -175,11 +179,14 @@ async fn answer<T: IntoResponse + Send + 'static>(
 #[derive(Serialize)]
 struct About {
     service: &'static str,
+    /// The last version of GummiHub, for those who have another.
+    app: Option<String>,
 }
 
-async fn about() -> impl IntoResponse {
+async fn about(State(server): Shared) -> impl IntoResponse {
     axum::Json(About {
         service: "gumminet",
+        app: server.app.clone(),
     })
 }
 

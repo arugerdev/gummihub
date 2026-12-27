@@ -40,6 +40,8 @@ Any other S3-compatible storage works just as well, by changing the `AWS_…` va
 
 When the installer is published on GitHub, add `GUMMINET_APP_VERSION` with its version, for example `0.1.0`, and the [website](gumminet.md#the-website) will show the download button.
 
+Before opening it, set in `GUMMINET_CONTACT` who answers for the network and how to write to them. It is shown on the privacy page, for everyone to see.
+
 The password for the daily task is made up and saved on its own with this command, without showing it:
 
 ```powershell

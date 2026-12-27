@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import {
   askCommunity,
   loadCommunity,
-  recalledMods,
+  loadNotices,
   type Answers,
   type CommunityServer,
   type Me,
   type Question,
-  type RecalledMod,
+  type Notices,
 } from "./community";
 import { useHub } from "./hub";
 import { asFailure, type Failure, type Library } from "./ipc";
@@ -23,8 +23,8 @@ export interface CommunityState {
   changed: () => void;
   /** Reads again whether it is on and whether there is a session. Does not connect. */
   reload: () => Promise<void>;
-  /** What there is in the library that was withdrawn for being harmful. */
-  recalled: RecalledMod[];
+  /** What the network warns about. */
+  notices: Notices;
 }
 
 export function useCommunityState(library: Library | null): CommunityState {
@@ -48,14 +48,14 @@ export function useCommunityState(library: Library | null): CommunityState {
   useEffect(() => {
     void reload();
   }, [reload]);
-  const [recalled, setRecalled] = useState<RecalledMod[]>([]);
+  const [notices, setNotices] = useState<Notices>({ recalled: [], newVersion: null });
   const address = server?.address;
   useEffect(() => {
     if (!library) return;
     let current = true;
-    recalledMods().then(
+    loadNotices().then(
       (found) => {
-        if (current) setRecalled(found);
+        if (current) setNotices(found);
       },
       // It is asked for again with the next change.
       () => undefined,
@@ -65,7 +65,7 @@ export function useCommunityState(library: Library | null): CommunityState {
     };
   }, [library, address]);
   return {
-    recalled,
+    notices,
     server,
     me,
     setMe,

@@ -416,7 +416,16 @@ export const chooseModFile = (title: string) =>
 export const publishMod = (submission: ModSubmission) =>
   invoke<string>("publish_mod", { submission });
 export const openSheetPage = (address: string) => invoke<null>("open_sheet_page", { address });
-export const recalledMods = () => invoke<RecalledMod[]>("recalled_mods");
+export interface Notices {
+  recalled: RecalledMod[];
+  /** Of GummiHub, if there is a later one. */
+  newVersion: string | null;
+}
+
+export const loadNotices = () => invoke<Notices>("load_notices");
+export type AboutPage = "download" | "rules" | "privacy" | "source" | "licences";
+export const openAbout = (page: AboutPage, english: boolean) =>
+  invoke<null>("open_about", { page, english });
 export const fetchForReview = (version: number) =>
   invoke<ReviewedFile>("fetch_for_review", { version });
 export const showReview = (version: number) => invoke<null>("show_review", { version });
