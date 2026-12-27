@@ -27,6 +27,14 @@ Observado el 2026-12-25 con la compilación `14790811` y `StateFlags` 4:
 - Primer lanzamiento: orden a las 17:23:31, componentes previos hasta las 17:25:34 y proceso a las 17:25:37.
 - Al pedirle que se cierre, el juego pregunta «¿Salir del juego?» y espera respuesta.
 
+## Mods dentro del juego
+
+Observado el 2026-12-27 con la compilación `14790811` y GummiHub 0.1.0:
+
+- El juego lee `~GummiHub`. Con el [GoA Randomizer](https://github.com/Water-and-Critic/KH3-Rando-GoA) 1.3.5, de 2022, el menú muestra su versión y la partida nueva empieza en su mapa. Es un PAK de la versión 3 del formato, sin cifrar.
+- «Jugar sin mods» devuelve el juego original.
+- Con ese mod, el juego guardó en la carpeta de cuenta con todo ceros. Las partidas de la cuenta no cambiaron, pero desde el juego parece que no están. Sus autores avisan de que puede borrarlas.
+
 ## Archivos PAK
 
 Leído de la instalación real, sin modificarla, el 2026-12-25:

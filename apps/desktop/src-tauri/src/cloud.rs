@@ -487,7 +487,7 @@ fn content_of(item: &CloudItem) -> Outcome<Vec<u8>> {
 fn stops_everything(failure: &Failure) -> bool {
     match failure.reason {
         "community" => matches!(failure.subject.as_deref(), Some("signInNeeded" | "tooFast")),
-        "offline" | "timedOut" | "refused" | "serverProblem" | "limited" => true,
+        "offline" | "timedOut" | "networkClosed" | "serverProblem" | "limited" => true,
         _ => false,
     }
 }

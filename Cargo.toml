@@ -43,3 +43,7 @@ blake2.opt-level = 3
 codegen-units = 1
 lto = true
 strip = true
+
+# Until tao publishes a version after 0.38.0: decision 076.
+[patch.crates-io]
+tao = { git = "https://github.com/tauri-apps/tao", rev = "42e12a6b8b2aa4e08852be1379e46bd2564677bc" }

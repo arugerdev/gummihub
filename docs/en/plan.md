@@ -287,7 +287,7 @@ Evidence from 2026-12-26, on one computer, with PostgreSQL 17, a test storage th
 
 Not checked: large files on the real storage, a mod that the antivirus detects, and codes from a real phone app.
 
-**Known fault, from before this phase.** After choosing a file or a folder, the GummiHub process sometimes does not end when the window is closed. It also happens when importing mods. The cause has yet to be found.
+Sometimes the GummiHub process did not end when the window was closed. The cause was found on 2026-12-27 and is in [decision 076](decisions.md).
 
 ## Phase 12 · Explore and install
 
@@ -344,8 +344,8 @@ Not checked: downloading the installer, which is not published yet.
 - [x] Performance measured in the release build, with budgets.
 - [x] The website has rules and a privacy text. The owner approved them on 2026-12-27, with GitHub as the contact.
 - [ ] Opening the network and publishing the first installer. The owner decides it.
-- [ ] Mods checked inside the game.
+- [x] A PAK mod checked inside the game. Mods with code and the order between two mods are still missing.
 - [ ] Another person, on another computer.
 - [ ] Express acceptance of version 1.0.
 
-The measurements and the acceptance report are in [publishing a version](release.md). The workflow has not run yet: it needs the first tag. Multiplayer stays out until the full version is accepted.
+The measurements and the acceptance report are in [publishing a version](release.md). The workflow ran for the first time with the tag `v0.1.0`, which was left as a draft. Multiplayer stays out until the full version is accepted.
