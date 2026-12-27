@@ -351,6 +351,12 @@ El flujo compila y deja un borrador, y una persona publica. La parte que ejecuta
 
 Las escribe el servidor, como lo demás, y GummiHub las enlaza al crear una cuenta. Dicen lo que el código hace hoy, y hay que cambiarlas a la vez. La persona titular aprobó los textos el 2026-12-27 y eligió como contacto el formulario privado de GitHub. Las incidencias no valen, porque son públicas. Si hace falta otro nombre que `arugerdev`, se pone en `GUMMINET_RESPONSIBLE` y no queda en el repositorio.
 
+## 076 · Una corrección de `tao` antes de que se publique (2026-12-27)
+
+GummiHub se quedaba vivo y sin ventanas al cerrarlo desde otro programa. `tao`, la librería de ventanas de Tauri, tiene una ventana invisible que mueve la aplicación. Si otro programa pide cerrarse a esa ventana, desaparece, y al cerrar después la visible nadie termina el proceso. Se repite siempre siguiendo esos dos pasos.
+
+`tao` ya [ignora ese aviso](https://github.com/tauri-apps/tao/pull/1485), pero no hay una versión publicada con el arreglo. Se usa ese cambio exacto, fijado por su identificador. Terminar el proceso por nuestra cuenta dejaría rota la ventana visible en el primer paso. Al salir una versión posterior a la 0.38.0 se quitan el parche de `Cargo.toml` y el permiso de `deny.toml`.
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, decidir el almacén de los mods (065), confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.

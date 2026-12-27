@@ -1344,6 +1344,8 @@ export const en: typeof es = {
       "The network does not have its file, only the link to its page. See its sheet.",
     networkOff: () =>
       "The GummiHub network is turned off on this computer. Your mods and profiles work the same without it.",
+    networkClosed: () =>
+      "The GummiHub network is not available right now. Try later. Your mods and profiles still work.",
     onlyTheTeam: () => "Only the review team can bring mods from other places.",
     badCode: () => "That code is not valid. It has 8 letters or numbers, such as ABCD-2345.",
     credentials: () => "Windows did not let the session be kept in or read from its credentials.",

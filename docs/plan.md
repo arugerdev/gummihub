@@ -287,7 +287,7 @@ Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, un almacén de prueba
 
 Sin comprobar: archivos grandes en el almacén real, un mod que el antivirus detecte y códigos de una aplicación de móvil real.
 
-**Fallo conocido, anterior a esta fase.** Después de elegir un archivo o una carpeta, a veces el proceso de GummiHub no termina al cerrar la ventana. Pasa también al importar mods. Falta encontrar la causa.
+A veces el proceso de GummiHub no terminaba al cerrar la ventana. La causa se encontró el 2026-12-27 y está en la [decisión 076](decisiones.md).
 
 ## Fase 12 · Explorar e instalar
 
@@ -344,8 +344,8 @@ Sin comprobar: la descarga del instalador, que todavía no está publicado.
 - [x] Rendimiento medido en la compilación de distribución, con presupuestos.
 - [x] La web tiene normas y texto de privacidad. La persona titular los aprobó el 2026-12-27, con GitHub como contacto.
 - [ ] Abrir la red y publicar el primer instalador. Lo decide la persona titular.
-- [ ] Mods comprobados dentro del juego.
+- [x] Un mod PAK comprobado dentro del juego. Faltan los mods con código y el orden entre dos mods.
 - [ ] Otra persona, en otro equipo.
 - [ ] Aceptación expresa de la versión 1.0.
 
-Las medidas y el informe de aceptación están en [publicar una versión](lanzamiento.md). El flujo no se ha ejecutado todavía: necesita la primera etiqueta. El multijugador queda fuera hasta aceptar la versión completa.
+Las medidas y el informe de aceptación están en [publicar una versión](lanzamiento.md). El flujo se ejecutó por primera vez con la etiqueta `v0.1.0`, que quedó en borrador. El multijugador queda fuera hasta aceptar la versión completa.

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use gummi_community::{Access, Call, Refusal, Reply, Role, Submission, read_code};
 use gummi_core::ProfileId;
-use gummi_providers::{Community, CommunityError, web_reason};
+use gummi_providers::{Community, CommunityError, WebError, web_reason};
 use gummi_storage::SettingsStore;
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
@@ -52,6 +52,10 @@ impl From<CommunityError> for Failure {
     fn from(error: CommunityError) -> Self {
         let detail = error.to_string();
         let (reason, subject) = match error {
+            // The network explains why it says no. This came from whatever is in front of it.
+            CommunityError::Web(WebError::Status(300..=399 | 401 | 403 | 451)) => {
+                ("networkClosed", None)
+            }
             CommunityError::Web(error) => (web_reason(&error), None),
             CommunityError::Refused(refusal) => {
                 let name = serde_json::to_value(refusal).ok();
@@ -392,6 +396,16 @@ mod tests {
         // The corner of every QR code.
         assert!(shown.drawing.starts_with("M0 0h1v1h-1zM1 0"));
         assert!(shown.side > 20);
+    }
+
+    #[test]
+    fn a_network_that_does_not_let_in_is_not_taken_for_a_file() {
+        let reason = |status| {
+            let error = CommunityError::Web(WebError::Status(status));
+            Failure::from(error).reason
+        };
+        assert_eq!([302, 401, 403].map(reason), ["networkClosed"; 3]);
+        assert_eq!([404, 500].map(reason), ["gone", "serverProblem"]);
     }
 
     #[test]

@@ -27,6 +27,14 @@ Observed on 2026-12-25 with build `14790811` and `StateFlags` 4:
 - First launch: order at 17:23:31, prerequisite components until 17:25:34 and process at 17:25:37.
 - When asked to close, the game asks "Quit the game?" and waits for an answer.
 
+## Mods inside the game
+
+Seen on 2026-12-27 with build `14790811` and GummiHub 0.1.0:
+
+- The game reads `~GummiHub`. With the [GoA Randomizer](https://github.com/Water-and-Critic/KH3-Rando-GoA) 1.3.5, from 2022, the menu shows its version and a new game starts on its map. It is a PAK of version 3 of the format, not encrypted.
+- "Play without mods" brings back the original game.
+- With that mod, the game saved in the account folder made of zeros. The saves of the account did not change, but from the game they seem to be missing. Its authors warn that it can delete them.
+
 ## PAK files
 
 Read from the real installation, without modifying it, on 2026-12-25:

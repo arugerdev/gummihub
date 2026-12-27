@@ -177,6 +177,7 @@ export interface Failure {
     | "stopped"
     | "community"
     | "networkOff"
+    | "networkClosed"
     | "onlyTheTeam"
     | "badCode"
     | "onlyALink"

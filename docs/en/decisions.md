@@ -351,6 +351,12 @@ The workflow builds and leaves a draft, and a person publishes it. The part that
 
 The server writes them, like the rest, and GummiHub links to them when creating an account. They say what the code does today, and have to change with it. The owner approved the texts on 2026-12-27 and chose the private GitHub form as the contact. Issues will not do, because they are public. If a name other than `arugerdev` is needed, it is set in `GUMMINET_RESPONSIBLE` and does not stay in the repository.
 
+## 076 · A fix in `tao` before it is published (2026-12-27)
+
+GummiHub stayed alive without windows when another program closed it. `tao`, the window library of Tauri, has an invisible window that drives the application. If another program asks that window to close, it disappears, and when the visible one is closed later nothing ends the process. Those two steps always reproduce it.
+
+`tao` already [ignores that request](https://github.com/tauri-apps/tao/pull/1485), but no published version has the fix. That exact change is used, pinned by its identifier. Ending the process ourselves would leave the visible window broken after the first step. When a version after 0.38.0 comes out, the patch in `Cargo.toml` and the permission in `deny.toml` are removed.
+
 ## Pending on the owner
 
 - Official network: before opening it, decide the storage for mods (065), confirm with someone who knows the law which name has to be in the privacy text and decide who else reviews.

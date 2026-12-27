@@ -1362,6 +1362,8 @@ export const es = {
     onlyALink: () => "La red no tiene su archivo, solo el enlace a su página. Mira su ficha.",
     networkOff: () =>
       "La red de GummiHub está apagada en este equipo. Tus mods y perfiles funcionan igual sin ella.",
+    networkClosed: () =>
+      "La red de GummiHub no está disponible ahora mismo. Inténtalo más tarde. Tus mods y perfiles siguen funcionando.",
     onlyTheTeam: () => "Solo el equipo de revisión puede traer mods de otros sitios.",
     badCode: () => "Ese código no vale. Tiene 8 letras o números, como ABCD-2345.",
     credentials: () => "Windows no ha dejado guardar o leer la sesión en sus credenciales.",
