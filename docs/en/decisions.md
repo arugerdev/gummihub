@@ -92,7 +92,7 @@ A mod's identity is its content, not the ZIP. So a loose PAK and the same one in
 
 ## 021 · Only one UE4SS (2026-12-25)
 
-It is one more mod in the library, with versions, and there cannot be two. The one that another mod brings is saved, but it does not replace the one in use. GummiHub does not include it or download it on its own: the person adds its GitHub project in "Explore" or imports its ZIP.
+It is one more mod in the library, with versions, and there cannot be two. The one that another mod brings is saved, but it does not replace the one in use. GummiHub does not include it. How it arrives: [078](#078--ue4ss-comes-by-itself-2026-12-27).
 
 ## 022 · Accept code, version by version (2026-12-25)
 
@@ -362,6 +362,14 @@ GummiHub stayed alive without windows when another program closed it. `tao`, the
 The server at home of decision 065 is chosen, with Garage and a tunnel. `deploy/mods-store.sh` installs it, and checks the hash of Garage because its website does not publish any. Neither program can connect to the other computers of the house, in case someone got into them.
 
 The speed depends on the connection of the house. If it falls short, changing the storage is copying the files and setting other keys.
+
+## 078 · UE4SS comes by itself (2026-12-27)
+
+Looking for a loader on GitHub was the hardest step of using a mod with code. Now it is downloaded when accepting the first one that needs it. The version and its SHA-256 are fixed in the program, so that accepting a mod does not mean running whatever is published later on another page. Consequence: updating UE4SS takes a new version of GummiHub. The settings for KH3 are inside GummiHub, because [the published ones close the game](code-mods.md#why-the-settings-are-from-gummihub). It does not contradict [032](#032--no-automatic-connections-2026-12-25): it only happens after something that the person does, never when opening.
+
+## 079 · Friends, in the game (2026-12-27)
+
+GummiMulti needs the list of GummiNet friends. GummiHub leaves it in a file when playing, instead of giving it the session: that way the mod cannot act on behalf of the account. Only that mod receives it, by its `id`. A permission that any mod can ask for will be made when another one needs it. Consequence: the list is the one of the moment when Play is pressed. It does not contradict [032](#032--no-automatic-connections-2026-12-25). It is in [code-mods.md](code-mods.md#friends-in-the-game).
 
 ## Pending on the owner
 

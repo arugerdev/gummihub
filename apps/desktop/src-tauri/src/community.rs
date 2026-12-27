@@ -12,6 +12,7 @@ use tauri::State;
 use tauri::ipc::Response;
 
 use crate::SettingsFile;
+use crate::friends;
 use crate::mods::{Failure, Outcome, in_background};
 use crate::packs::{PackView, look_at_pack, write_pack};
 
@@ -227,6 +228,9 @@ pub async fn load_community(file: State<'_, SettingsFile>) -> Outcome<Option<Com
 pub async fn use_network(file: State<'_, SettingsFile>, on: bool) -> Outcome<()> {
     let path = file.0.clone();
     in_background(move || {
+        if !on {
+            friends::forget(&path);
+        }
         let saved = saved(&path)?;
         save(&path, &Saved { off: !on, ..saved })
     })
@@ -281,6 +285,7 @@ pub async fn community_access(file: State<'_, SettingsFile>, access: Access) -> 
         let mut visit = Visit::needed(&path)?;
         if matches!(access, Access::SignOut) {
             sign_out(&visit)?;
+            friends::forget(&path);
             return Ok(Shown::default());
         }
         let entering = match &access {
@@ -293,6 +298,9 @@ pub async fn community_access(file: State<'_, SettingsFile>, access: Access) -> 
         let token = visit.token()?;
         let session = visit.server.access(&access, token.as_deref());
         let session = visit.check(session)?;
+        if erasing || entering.is_some() {
+            friends::forget(&path);
+        }
         if erasing {
             if let Some(account) = visit.account() {
                 store(&path)?

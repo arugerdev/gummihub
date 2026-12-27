@@ -94,6 +94,9 @@ for (const item of [...crates(), ...packages()]) {
     texts.set(clean, [...names, `${item.name} ${item.version} (${item.license})`]);
   }
 }
+// Its settings for KH3 go inside the program.
+const loader = readFileSync("apps/desktop/src-tauri/ue4ss-kh3/LICENSE", "utf8").trim();
+texts.set(loader, [...(texts.get(loader) ?? []), "Settings of UE4SS 4.0.0 (MIT), changed"]);
 if (missing.length > 0) {
   console.error(`Without a licence text:\n${missing.join("\n")}`);
   process.exit(1);

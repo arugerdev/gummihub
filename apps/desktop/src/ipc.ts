@@ -205,6 +205,8 @@ export interface Library {
   keptSettings: string[];
   external: string[];
   problems: Problem[];
+  /** A mod needs UE4SS, and it is not in the library. */
+  lacksLoader: boolean;
 }
 
 export interface Profile {
@@ -303,6 +305,8 @@ export interface ModVersion {
   /** Scripts and libraries that would run. */
   code: string[];
   codeCount: number;
+  /** It is given the friends of the user when they play. */
+  receivesFriends: boolean;
   hasLibraries: boolean;
   /** The user accepts running its code. */
   allowed: boolean;
@@ -613,6 +617,8 @@ export const installMod = (profile: number, code: string) =>
     /** What it needs that is in the library but not on. */
     off: string[];
   }>("install_mod", { profile, code });
+/** Downloads UE4SS, if a mod of the profile needs it and it is not in the library. */
+export const bringLoader = (profile: number) => invoke<Download[]>("bring_loader", { profile });
 /** Downloads all that a profile lacks and the network has. */
 export const completeProfile = (profile: number) =>
   invoke<{ downloads: Download[]; failures: ImportReport["failures"] }>("complete_profile", {

@@ -92,7 +92,7 @@ La identidad de un mod es su contenido, no el ZIP. Así un PAK suelto y el mismo
 
 ## 021 · Un solo UE4SS (2026-12-25)
 
-Es un mod más de la biblioteca, con versiones, y no puede haber dos. El que trae otro mod se guarda, pero no sustituye al que se usa. GummiHub no lo incluye ni lo descarga por su cuenta: la persona añade su proyecto de GitHub en «Explorar» o importa su ZIP.
+Es un mod más de la biblioteca, con versiones, y no puede haber dos. El que trae otro mod se guarda, pero no sustituye al que se usa. GummiHub no lo incluye. Cómo llega: [078](#078--ue4ss-llega-solo-2026-12-27).
 
 ## 022 · Aceptar código, versión a versión (2026-12-25)
 
@@ -362,6 +362,14 @@ GummiHub se quedaba vivo y sin ventanas al cerrarlo desde otro programa. `tao`, 
 Se elige el servidor en casa de la decisión 065, con Garage y un túnel. Lo instala `deploy/mods-store.sh`, que comprueba la huella de Garage porque su web no publica ninguna. Los dos programas no pueden conectarse a los demás equipos de la casa, por si alguien entrara en ellos.
 
 La velocidad depende de la conexión de casa. Si se queda corta, cambiar de almacén es copiar los archivos y poner otras claves.
+
+## 078 · UE4SS llega solo (2026-12-27)
+
+Buscar un cargador en GitHub era el paso más difícil de usar un mod con código. Ahora se descarga al aceptar el primero que lo necesita. La versión y su SHA-256 están fijados en el programa, para que aceptar un mod no signifique ejecutar lo que se publique después en otra página. Consecuencia: actualizar UE4SS requiere una versión nueva de GummiHub. Los ajustes para KH3 van dentro de GummiHub, porque [los publicados cierran el juego](codigo.md#por-qué-los-ajustes-son-de-gummihub). No contradice la [032](#032--sin-conexiones-automáticas-2026-12-25): solo ocurre tras una acción de la persona, nunca al abrir.
+
+## 079 · Los amigos, en el juego (2026-12-27)
+
+GummiMulti necesita la lista de amigos de GummiNet. GummiHub se la deja en un archivo al jugar, en lugar de darle la sesión: así el mod no puede actuar en nombre de la cuenta. Solo la recibe ese mod, por su `id`. Un permiso que cualquier mod pueda pedir se hará cuando haya otro que lo necesite. Consecuencia: la lista es la del momento de pulsar Jugar. No contradice la [032](#032--sin-conexiones-automáticas-2026-12-25). Está en [codigo.md](codigo.md#amigos-en-el-juego).
 
 ## Pendientes de la persona titular
 

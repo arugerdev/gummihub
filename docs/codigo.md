@@ -46,6 +46,25 @@ Un mod con código puede hacer lo mismo que cualquier programa. GummiHub no pued
 - al usar una biblioteca que ya existía en otra carpeta se vuelve a preguntar, porque pudo aceptarlo otra persona;
 - si en `ue4ss` queda código que no es de tu perfil, se avisa antes de jugar: UE4SS lo iniciaría.
 
+## UE4SS llega solo
+
+Al aceptar un mod con código, GummiHub descarga UE4SS si no está en la biblioteca, le añade los ajustes de este juego y lo activa. Lo mismo al recibir un mod o cambiar a un perfil que ya estaban aceptados. La ventana de consentimiento lo dice antes.
+
+- Es siempre la misma versión, la 4.0.0, desde su [página oficial](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0). Su tamaño y su SHA-256 están escritos en `apps/desktop/src-tauri/src/loader.rs`: otro archivo se rechaza. Cambiar de versión requiere una versión nueva de GummiHub.
+- Aceptar el mod acepta también ese UE4SS exacto. Uno que traiga la persona, u otro mod, se sigue preguntando.
+- Si ya hay un UE4SS aceptado pero apagado, activar un mod con código lo enciende. Si se apaga a mano, se queda apagado y el perfil avisa.
+- Si la descarga falla, se reintenta en Descargas o con el botón del perfil. Al abrir GummiHub no se descarga nada.
+
+### Por qué los ajustes son de GummiHub
+
+Los que publica UE4SS 4.0.0 para KH3 no valen para el ejecutable de Steam (compilación 14790811): el juego no los encuentra o se cierra en el menú. GummiHub incluye los suyos en `apps/desktop/src-tauri/ue4ss-kh3`, con estos cambios:
+
+- dos firmas nuevas: `FName_Constructor.lua` no encontraba nada y `StaticConstructObject.lua` encontraba otra función;
+- apagados `HookLoadMap`, `HookInitGameState`, `HookBeginPlay`, `HookEndPlay`, `HookAActorTick` y `HookGameViewportClientTick`: UE4SS supone una posición que en este juego ocupa otra función. Un mod que use esos avisos no los recibirá;
+- sin la ventana de depuración, que se abría a cualquiera.
+
+Si la biblioteca ya tiene ajustes para KH3, se respetan. Si son los originales, el juego se cerrará: hay que quitarlos y pulsar «Descargar UE4SS».
+
 ## UE4SS es uno solo
 
 - La biblioteca tiene un único UE4SS con varias versiones. Importar otro añade una versión.
@@ -60,9 +79,20 @@ Un mod con código puede hacer lo mismo que cualquier programa. GummiHub no pued
 
 Los `.ini`, `.json`, `.txt` y similares de `ue4ss` están pensados para editarse. Si cambias uno, GummiHub lo deja como está y no lo borra al desactivar el mod. En Inicio se ve cuáles son y se pueden sustituir por los del perfil. Si no lo has tocado, sigue a la versión del mod. Los scripts y las DLL alterados sí son un conflicto y se pregunta.
 
+## Amigos en el juego
+
+GummiMulti muestra los amigos de GummiNet en el menú del juego. Al pulsar Jugar con ese mod activado, GummiHub los pide a la red y los deja en `.gummihub\friends.txt`, dentro de la carpeta del juego.
+
+- Solo se escriben el usuario y el nombre visible de cada amigo. La sesión no sale de GummiHub. La ventana de consentimiento lo dice antes.
+- El juego se abre sin esperar a la red. El mod lee el archivo cada vez que muestra la lista.
+- La primera línea es el estado: `friends`, `signedOut`, `off` o `unreachable`. Después, un amigo por línea: usuario, tabulador y nombre. Sin conexión se conserva la lista de la última vez.
+- El archivo se borra al volver a aplicar el perfil sin el mod, al jugar sin mods, al cerrar sesión, al entrar con otra cuenta, al borrar la cuenta y al desactivar la red.
+- Lo recibe el mod con el `id` `arugerdev.gummimulti`. Nadie comprueba que un `id` sea de quien dice ser, pero un mod con código aceptado ya puede leer lo mismo que la persona.
+
 ## Límites
 
-- **UE4SS no se ha probado con GummiHub dentro del juego.** Tampoco hay confirmación pública de que la versión 4 funcione con la compilación actual de Steam. Hay avisos de cierres con la [3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/issues/700) y de [firmas que no se encuentran](https://github.com/UE4SS-RE/RE-UE4SS/issues/1380).
+- UE4SS con un script de Lua se ha probado en un solo equipo, con la compilación 14790811 de Steam: menú, partida nueva y primeras escenas. Los mods de C++ y el resto de la campaña no. `BPModLoaderMod`, que viene con UE4SS, da un error al iniciarse y no funciona.
+- Si Square Enix actualiza el juego, las firmas pueden dejar de valer y hará falta otra versión de GummiHub.
 - Un mod de C++ solo sirve para la versión de UE4SS para la que se compiló. GummiHub no puede comprobarlo.
 - UE4SS inicia los mods de C++ antes que los de Lua, sea cual sea el orden.
 - Los mods Blueprint (`ModActor`) se rechazan. Necesitan `BPModLoaderMod`, y nadie ha confirmado que funcione aquí.

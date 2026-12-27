@@ -422,6 +422,12 @@ export const en: typeof es = {
   consentTitle: "This mod runs code on your PC",
   consentBody:
     "It can do the same as any program you open: read or delete your files and connect to the internet. GummiHub cannot know whether it is safe. Turn it on only if you trust who made it and the page you downloaded it from.",
+  consentLoader:
+    "UE4SS, the program that starts these mods in the game, will be downloaded too. It comes from its official GitHub page and GummiHub checks that it is the exact file.",
+  consentFriends:
+    "When you play with it, GummiHub gives it the names of your GummiNet friends to show them in the game's menu. It does not give it your session.",
+  loaderComing: "UE4SS is being downloaded. It will turn on by itself.",
+  bringLoader: "Download UE4SS",
   consentOrigin: (file, date) => `From ${file}, imported on ${date}`,
   consentFiles: (count) =>
     `See the ${count === 1 ? "file that runs" : `${String(count)} files that run`}`,
@@ -438,7 +444,7 @@ export const en: typeof es = {
   problemsTitle: "These mods cannot work together",
   problem: {
     needsLoader: (name) =>
-      `${name} needs UE4SS. If you do not have it, paste "https://github.com/UE4SS-RE/RE-UE4SS" in Explore, Sources, and download the ZIP named "UE4SS" and the version. Then turn it on.`,
+      `${name} needs UE4SS, the program that starts the mods with code, and it is not turned on.`,
     requires: (name, other, range) =>
       `${name} needs ${other} (version ${range}), which is not turned on.`,
     requiresOther: (name, other, range, found) =>

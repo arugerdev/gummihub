@@ -21,6 +21,8 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::SettingsFile;
 use crate::commands::{detect, load_settings};
+use crate::friends;
+use crate::loader;
 use crate::play::{LAUNCH_PENDING, is_launch_pending};
 
 /// Created inside a folder that already has other things.
@@ -117,6 +119,8 @@ pub struct LibraryView {
     external: Vec<String>,
     /// Why the active profile cannot be installed as it is.
     problems: Vec<ProblemView>,
+    /// A mod needs UE4SS, and it is not in the library.
+    lacks_loader: bool,
 }
 
 #[derive(Serialize)]
@@ -281,6 +285,8 @@ struct VersionView {
     /// Scripts and libraries that would run.
     code: Vec<String>,
     code_count: usize,
+    /// It is given the friends of the user when they play.
+    receives_friends: bool,
     has_libraries: bool,
     allowed: bool,
     /// It came with a UE4SS that is not the one in use.
@@ -617,6 +623,7 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
     let problems = library.problems(&active)?;
 
     Ok(LibraryView {
+        lacks_loader: loader::is_lacking(library, active_id)?,
         folder: library.root().display().to_string(),
         active_profile: active_id.0,
         profiles: profile_views,
@@ -653,6 +660,7 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
                                 .map(|file| file.place.path.to_string())
                                 .collect(),
                             code_count: version.code().count(),
+                            receives_friends: friends::receives(version),
                             has_libraries: version.is_native(),
                             allowed: version.allowed,
                             other_loader: loader.is_some()
@@ -1000,7 +1008,8 @@ pub async fn allow_mod(
         let version = VersionId(version);
         library.catalog.use_version(profile, mod_id, version)?;
         library.catalog.allow(version)?;
-        Ok(library.catalog.set_enabled(profile, mod_id, true)?)
+        library.catalog.set_enabled(profile, mod_id, true)?;
+        loader::turn_on(library, profile, mod_id)
     };
     Ok(change(file, work).await?.1)
 }
@@ -1039,9 +1048,15 @@ pub async fn set_mod_enabled(
     enabled: bool,
 ) -> Outcome<LibraryView> {
     let work = move |library: &mut Library, _: &Settings| {
-        Ok(library
+        let profile = ProfileId(profile);
+        library
             .catalog
-            .set_enabled(ProfileId(profile), ModId(mod_id), enabled)?)
+            .set_enabled(profile, ModId(mod_id), enabled)?;
+        // Whoever turns UE4SS off does not want it back.
+        if enabled {
+            loader::turn_on(library, profile, ModId(mod_id))?;
+        }
+        Ok(())
     };
     Ok(change(file, work).await?.1)
 }

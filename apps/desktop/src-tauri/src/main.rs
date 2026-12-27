@@ -8,6 +8,8 @@ mod community;
 mod downloads;
 mod explore;
 mod forge;
+mod friends;
+mod loader;
 mod mods;
 mod notices;
 mod packs;
@@ -128,6 +130,7 @@ fn main() -> tauri::Result<()> {
             downloads::download_file,
             downloads::download_missing,
             downloads::install_mod,
+            loader::bring_loader,
             downloads::complete_profile,
             downloads::pause_download,
             downloads::resume_download,
