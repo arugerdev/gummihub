@@ -2,7 +2,7 @@
 
 # The official network
 
-**Status: accepted on 2026-12-26. Phase 10 working on the internet, closed to the public**, with some [checks pending](network-setup.md#6-what-has-been-checked). Phase 11 is done in the code and [how it works](gumminet.md#mods) is described, and so are phases 12 and 13. They have yet to be put on that server. The rest is not implemented. Data looked up on 2026-12-26. Prices and limits change: they must be checked again before opening accounts.
+**Status: accepted on 2026-12-26. Open to the public on 2026-12-27**, with some [checks pending](network-setup.md#6-what-has-been-checked). [How it works](gumminet.md). Data looked up on 2026-12-26. Prices and limits change: they must be checked again before opening accounts.
 
 ## What changes
 

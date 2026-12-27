@@ -2,9 +2,9 @@
 
 # Poner en marcha la red oficial
 
-Guía para la persona titular. Al terminar habrá un servidor en internet **que solo puede abrir su dueño**. Abrirlo al público es la fase 14.
+Guía para la persona titular. Al terminar habrá un servidor en internet **que solo puede abrir su dueño**. Se abre cambiando la protección del paso 3 a **Standard Protection**: queda pública la dirección propia y las internas de Vercel siguen cerradas.
 
-**Estado del 2026-12-26:** funcionando en `gummihub.aruger.dev`, cerrado al público, con la base de datos y los archivos en Neon.
+**Estado del 2026-12-27:** abierto en `gummihub.aruger.dev`, con la base de datos y los archivos en Neon.
 
 ## Antes de empezar
 

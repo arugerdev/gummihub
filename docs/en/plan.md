@@ -333,7 +333,7 @@ Evidence of 2026-12-26, on one computer, with PostgreSQL 17, the real applicatio
 
 On 2026-12-27 the website answered on Vercel, in both languages and with the owner's session. Without it, it does not let anyone in.
 
-Not checked: downloading the installer, which is not published yet.
+Not checked: downloading the installer, which was not published then.
 
 ## Phase 14 · Public beta and 1.0
 
@@ -343,7 +343,7 @@ Not checked: downloading the installer, which is not published yet.
 - [x] Installing, updating over it and uninstalling keeps the data.
 - [x] Performance measured in the release build, with budgets.
 - [x] The website has rules and a privacy text. The owner approved them on 2026-12-27, with GitHub as the contact.
-- [ ] Opening the network and publishing the first installer. The owner decides it.
+- [x] Network open and first installer published (0.1.1), by decision of the owner.
 - [x] A PAK mod checked inside the game. Mods with code and the order between two mods are still missing.
 - [ ] Another person, on another computer.
 - [ ] Express acceptance of version 1.0.

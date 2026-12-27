@@ -4,7 +4,7 @@
 
 La parte de comunidad: compartir perfiles y capturas, encontrar los de otras personas y participar. Es opcional: se puede apagar en Ajustes, y entonces GummiHub no se conecta a ella.
 
-**Todavía no está abierta.** Hay una sola, la [red oficial](red-oficial.md), y GummiHub ya trae su dirección puesta. Lo descrito aquí está probado en un equipo. Ponerlo en internet se explica en [Poner en marcha la red](despliegue-red.md).
+**Abierta desde el 2026-12-27.** Hay una sola, la [red oficial](red-oficial.md), y GummiHub ya trae su dirección puesta. Lo descrito aquí está probado en un equipo. Ponerlo en internet se explica en [Poner en marcha la red](despliegue-red.md).
 
 ## Qué guarda el servidor
 
