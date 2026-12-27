@@ -95,7 +95,7 @@ Esa cuenta no puede moderar hasta activar la [verificación en dos pasos](gummin
 
 ## 7. Almacén de los mods
 
-**Sin hacer.** Es opcional: sin él, los mods van con lo demás. Con él, allí solo están los ya revisados. Sirve cualquier almacén compatible con S3 que admita el nombre del _bucket_ en la ruta (`https://servidor/bucket/archivo`). En Vercel se añade:
+**Hecho el 2026-12-27**, en un servidor en casa. Es opcional: sin él, los mods van con lo demás. Con él, allí solo están los ya revisados. Sirve cualquier almacén compatible con S3 que admita el nombre del _bucket_ en la ruta (`https://servidor/bucket/archivo`). En Vercel se añade:
 
 | Nombre                   | Valor                                      |
 | ------------------------ | ------------------------------------------ |
@@ -110,14 +110,30 @@ Si ya hay mods aprobados, antes hay que copiar allí la carpeta `mods`, con los 
 
 **En un servidor en casa:**
 
-1. Crea un contenedor o una máquina virtual solo para esto, separado del resto de la red de casa.
-2. Instala [Garage](https://garagehq.deuxfleurs.fr/documentation/quick-start/) y crea en él un _bucket_ privado y una clave que solo sirva para ese _bucket_.
-3. Instala `cloudflared` y crea un [túnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) con una dirección nueva, por ejemplo `mods.ejemplo.dev`, que lleve **solo** al puerto S3 de Garage. No publiques su puerto de administración ni el panel del servidor.
-4. No pongas delante Cloudflare Access ni otra página de acceso: GummiHub no podría entrar. Lo que protege es que cada descarga necesita una dirección firmada, que caduca en 5 minutos.
-5. En Cloudflare, desactiva la caché para esa dirección.
-6. Guarda copias de ese disco. `gumminet backup` también se lleva los mods.
+1. Crea un contenedor o una máquina virtual con **Debian 13** solo para esto: 2 núcleos, 1 GB de memoria y el disco que quieras dedicar a los mods. Si es un contenedor, que sea sin privilegios. Lo ideal es que no llegue al resto de la red de casa: basta con que salga a internet.
+2. Copia dentro [`deploy/mods-store.sh`](../deploy/mods-store.sh) y ejecútalo como `root`. Instala [Garage](https://garagehq.deuxfleurs.fr/documentation/quick-start/), que guarda los archivos, y `cloudflared`, y crea un _bucket_ privado con una clave que solo sirve para él. Garage no se ve desde la red de casa:
 
-Antes de abrirlo hay que probar un mod de más de 100 MB y medir cuánto tarda desde fuera de casa.
+   ```bash
+   bash mods-store.sh install
+   ```
+
+3. En Cloudflare, en **Networking → Tunnels**, crea un túnel y copia solo su _token_, el texto largo del comando que enseña. El programa lo pide sin mostrarlo:
+
+   ```bash
+   bash mods-store.sh tunnel
+   ```
+
+4. En ese túnel, añade una ruta **Published application** con una dirección nueva, por ejemplo `mods.ejemplo.dev`, y `http://127.0.0.1:3900` como servicio.
+5. No pongas delante Cloudflare Access ni otra página de acceso: GummiHub no podría entrar. Lo que protege es que cada descarga necesita una dirección firmada, que caduca en 5 minutos. En **Caching → Cache Rules**, que esa dirección no se guarde en caché.
+6. Este comando enseña los valores que van en Vercel. No los pegues en ningún otro sitio:
+
+   ```bash
+   bash mods-store.sh key
+   ```
+
+7. Guarda copias de ese disco. `gumminet backup` también se lleva los mods.
+
+Probado el 2026-12-27 con el código del servidor y a través del túnel: un archivo de 150 MB se guarda en partes y vuelve igual, una descarga cortada se puede continuar y una dirección cambiada se rechaza. La descarga tardó 66 segundos, unos 18 Mbit/s, que se reparten entre todas las que haya a la vez. Falta medirlo desde otra red.
 
 ## Si se queda pequeño
 

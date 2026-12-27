@@ -357,9 +357,15 @@ GummiHub stayed alive without windows when another program closed it. `tao`, the
 
 `tao` already [ignores that request](https://github.com/tauri-apps/tao/pull/1485), but no published version has the fix. That exact change is used, pinned by its identifier. Ending the process ourselves would leave the visible window broken after the first step. When a version after 0.38.0 comes out, the patch in `Cargo.toml` and the permission in `deny.toml` are removed.
 
+## 077 · The storage for mods, at home (2026-12-27)
+
+The server at home of decision 065 is chosen, with Garage and a tunnel. `deploy/mods-store.sh` installs it, and checks the hash of Garage because its website does not publish any. Neither program can connect to the other computers of the house, in case someone got into them.
+
+The speed depends on the connection of the house. If it falls short, changing the storage is copying the files and setting other keys.
+
 ## Pending on the owner
 
-- Official network: before opening it, decide the storage for mods (065), confirm with someone who knows the law which name has to be in the privacy text and decide who else reviews.
+- Official network: before opening it, confirm with someone who knows the law which name has to be in the privacy text and decide who else reviews.
 - Register GummiHub on Nexus Mods and GameBanana, if downloading from there is wanted.
 - Definitive identifier for the application. It is now `dev.gummihub.launcher`. Changing it after publishing would move the data folder.
 - Decide whether the installer is signed. Without a signature, Windows warns when it is opened.
