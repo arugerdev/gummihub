@@ -2,9 +2,9 @@
 
 # Setting up the official network
 
-A guide for the owner. At the end there will be a server on the internet **that only its owner can open**. Opening it to the public is phase 14.
+A guide for the owner. At the end there will be a server on the internet **that only its owner can open**. It is opened by changing the protection of step 3 to **Standard Protection**: its own address becomes public and the internal ones of Vercel stay closed.
 
-**Status on 2026-12-26:** working at `gummihub.aruger.dev`, closed to the public, with the database and the files on Neon.
+**Status on 2026-12-27:** open at `gummihub.aruger.dev`, with the database and the files on Neon.
 
 ## Before you start
 

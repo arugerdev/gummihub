@@ -4,7 +4,7 @@
 
 The community part: sharing profiles and screenshots, finding other people's and taking part. It is optional: it can be turned off in Settings, and then GummiHub does not connect to it.
 
-**It is not open yet.** There is only one, the [official network](official-network.md), and GummiHub already comes with its address. What is described here has been tested on one computer. Putting it on the internet is explained in [Setting up the network](network-setup.md).
+**Open since 2026-12-27.** There is only one, the [official network](official-network.md), and GummiHub already comes with its address. What is described here has been tested on one computer. Putting it on the internet is explained in [Setting up the network](network-setup.md).
 
 ## What the server stores
 

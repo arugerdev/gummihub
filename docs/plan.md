@@ -333,7 +333,7 @@ Evidencia del 2026-12-26, en un equipo, con PostgreSQL 17, la aplicación real y
 
 El 2026-12-27 la web respondió en Vercel, en los dos idiomas y con la sesión de la persona titular. Sin ella no deja entrar.
 
-Sin comprobar: la descarga del instalador, que todavía no está publicado.
+Sin comprobar: la descarga del instalador, que entonces no estaba publicado.
 
 ## Fase 14 · Beta pública y 1.0
 
@@ -343,7 +343,7 @@ Sin comprobar: la descarga del instalador, que todavía no está publicado.
 - [x] Instalar, actualizar encima y desinstalar conserva los datos.
 - [x] Rendimiento medido en la compilación de distribución, con presupuestos.
 - [x] La web tiene normas y texto de privacidad. La persona titular los aprobó el 2026-12-27, con GitHub como contacto.
-- [ ] Abrir la red y publicar el primer instalador. Lo decide la persona titular.
+- [x] Red abierta y primer instalador publicado (0.1.1), por decisión de la persona titular.
 - [x] Un mod PAK comprobado dentro del juego. Faltan los mods con código y el orden entre dos mods.
 - [ ] Otra persona, en otro equipo.
 - [ ] Aceptación expresa de la versión 1.0.

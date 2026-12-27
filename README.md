@@ -7,7 +7,7 @@
 [![CI](https://github.com/arugerdev/gummihub/actions/workflows/ci.yml/badge.svg)](https://github.com/arugerdev/gummihub/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-27b4ff)](LICENSE)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20and%2011-1c62e8)
-![Status: in development](https://img.shields.io/badge/status-in%20development-ffae12)
+![Status: public beta](https://img.shields.io/badge/status-public%20beta-ffae12)
 
 [What it does](#what-it-does) · [Status](#status) · [Roadmap](#roadmap) · [Build](#build-on-windows) · [Documentation](#documentation) · [Contribute](CONTRIBUTING.md)
 
@@ -18,7 +18,7 @@ GummiHub is an open source launcher and mod manager for Kingdom Hearts on Window
 The first supported game is **Kingdom Hearts III + Re Mind** on Steam.
 
 > [!IMPORTANT]
-> **GummiHub is in development and there is no installer yet.** Mods have not been tested inside the game. Check the [status](#status) before using it.
+> **GummiHub is a beta.** [Download it](https://gummihub.aruger.dev/en) from its website. It has been tested on one computer, and with one mod inside the game. Keep your own copy of your saves and check the [status](#status) before using it.
 
 ## What it looks like
 
@@ -33,28 +33,28 @@ The first supported game is **Kingdom Hearts III + Re Mind** on Steam.
 
 ## What it does
 
-|     | Feature                       | What it does                                                                                                                                     |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 🎮  | **Play with or without mods** | Finds the game, prepares the profile and starts it through Steam. [How](docs/en/kh3-steam.md)                                                    |
-| 🧩  | **Mod library**               | PAK, ZIP, Lua scripts, C++ mods and the UE4SS loader, with their versions and dependencies. [How](docs/en/mods.md)                               |
-| 🗂️  | **Profiles**                  | Several combinations of mods, with priority, comparison and a way back to a previous state. Shared as a file. [How](docs/en/gummipack.md)        |
-| ↩️  | **Reversible changes**        | Records every file it puts in the game. If something is cut off halfway, it recovers the next time you open it. [How](docs/en/deployment.md)     |
-| 💾  | **Save backups**              | Backs up your saves before you play with mods, and warns before replacing a newer one. [How](docs/en/saves.md)                                   |
-| ⬇️  | **Downloads**                 | Brings the reviewed mods of the network, checks each file and resumes interrupted downloads. [How](docs/en/downloads.md)                         |
-| 🔨  | **GummiForge**                | Checks and packages your own mods, from the application or the terminal. [How](docs/en/gummiforge.md)                                            |
-| 🌐  | **Community and cloud**       | Profiles, screenshots and challenges with prior review, and the same profiles on several computers. **Not open yet.** [How](docs/en/gumminet.md) |
+|     | Feature                       | What it does                                                                                                                                 |
+| --- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🎮  | **Play with or without mods** | Finds the game, prepares the profile and starts it through Steam. [How](docs/en/kh3-steam.md)                                                |
+| 🧩  | **Mod library**               | PAK, ZIP, Lua scripts, C++ mods and the UE4SS loader, with their versions and dependencies. [How](docs/en/mods.md)                           |
+| 🗂️  | **Profiles**                  | Several combinations of mods, with priority, comparison and a way back to a previous state. Shared as a file. [How](docs/en/gummipack.md)    |
+| ↩️  | **Reversible changes**        | Records every file it puts in the game. If something is cut off halfway, it recovers the next time you open it. [How](docs/en/deployment.md) |
+| 💾  | **Save backups**              | Backs up your saves before you play with mods, and warns before replacing a newer one. [How](docs/en/saves.md)                               |
+| ⬇️  | **Downloads**                 | Brings the reviewed mods of the network, checks each file and resumes interrupted downloads. [How](docs/en/downloads.md)                     |
+| 🔨  | **GummiForge**                | Checks and packages your own mods, from the application or the terminal. [How](docs/en/gummiforge.md)                                        |
+| 🌐  | **Community and cloud**       | Profiles, screenshots and challenges with prior review, and the same profiles on several computers. [How](docs/en/gumminet.md)               |
 
 The interface is in English and Spanish, with light and dark themes, larger text and keyboard control.
 
 ## Status
 
-| Part                                                 | Situation                                                                 |
-| ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| Detecting KH3 on Steam                               | Tested with the real game                                                 |
-| Library, profiles, downloads, backups and GummiForge | Done and tested with simulated files                                      |
-| Mods working **inside the game**                     | **Not tested.** The load order between mods also remains to be confirmed  |
-| Community network                                    | The server works, closed to the public. Mods, tested only on one computer |
-| Installer                                            | It can be built. None is published yet                                    |
+| Part                                                 | Situation                                                                             |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Detecting KH3 on Steam                               | Tested with the real game                                                             |
+| Library, profiles, downloads, backups and GummiForge | Done and tested with simulated files                                                  |
+| Mods working **inside the game**                     | Tested with one PAK mod. Mods with code and the order between two mods are not tested |
+| Community network                                    | Open since 2026-12-27. It starts without mods                                         |
+| Installer                                            | Published as a beta, not signed: Windows may warn when it is opened                   |
 
 The [plan](docs/en/plan.md) details what has been checked, how, and with what result.
 
@@ -68,11 +68,12 @@ The [plan](docs/en/plan.md) details what has been checked, how, and with what re
 - [x] GummiForge, for people who make mods
 - [x] Downloads from GitHub and catalogues
 - [x] Community and cloud, with their server
-- [x] Server of the official network, running and closed
+- [x] Server of the official network
 - [x] Mods on the network: submission, quarantine and review before publication
 - [x] **Explore and install with one click**: updates and complete profiles from a code
 - [x] **A single network, already set up**, with no addresses to type, and a website to download GummiHub
-- [ ] **Public beta** and version 1.0
+- [x] **Public beta**
+- [ ] Version 1.0
 
 There are no dates. The design of the network is in [the official network](docs/en/official-network.md). Multiplayer is out of scope for version 1.0.
 
