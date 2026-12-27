@@ -34,8 +34,8 @@ pub struct Server {
     pub community: Community,
     /// The version of GummiHub that the website offers. Without one, it says that there is none yet.
     pub app: Option<String>,
-    /// Who answers for the network, and how to reach them, as the website says it.
-    pub contact: Option<String>,
+    /// Name of who answers for the network, as the website says it.
+    pub responsible: Option<String>,
     /// The header where whoever receives the connections says who asks.
     pub client_header: Option<String>,
     /// What has to be said to ask for the work of each day.
@@ -52,14 +52,14 @@ impl Server {
     pub fn new(
         community: Community,
         app: Option<String>,
-        contact: Option<String>,
+        responsible: Option<String>,
         client_header: Option<String>,
         keep_secret: Option<String>,
     ) -> Self {
         Self {
             community,
             app,
-            contact,
+            responsible,
             client_header,
             keep_secret,
             passwords: Semaphore::new(PASSWORDS_AT_ONCE),

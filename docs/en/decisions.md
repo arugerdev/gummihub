@@ -349,11 +349,11 @@ The workflow builds and leaves a draft, and a person publishes it. The part that
 
 ## 075 · Rules and privacy, on the website (2026-12-27)
 
-The server writes them, like the rest, and GummiHub links to them when creating an account. They say what the code does today, and have to change with it. The contact is set in `GUMMINET_CONTACT` so that it does not stay in the repository.
+The server writes them, like the rest, and GummiHub links to them when creating an account. They say what the code does today, and have to change with it. The owner approved the texts on 2026-12-27 and chose the private GitHub form as the contact. Issues will not do, because they are public. If a name other than `arugerdev` is needed, it is set in `GUMMINET_RESPONSIBLE` and does not stay in the repository.
 
 ## Pending on the owner
 
-- Official network: before opening it, decide the storage for mods (065), approve the rules and the privacy text, set the contact and decide who else reviews.
+- Official network: before opening it, decide the storage for mods (065), confirm with someone who knows the law which name has to be in the privacy text and decide who else reviews.
 - Register GummiHub on Nexus Mods and GameBanana, if downloading from there is wanted.
 - Definitive identifier for the application. It is now `dev.gummihub.launcher`. Changing it after publishing would move the data folder.
 - Decide whether the installer is signed. Without a signature, Windows warns when it is opened.

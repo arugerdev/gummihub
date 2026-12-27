@@ -2,7 +2,7 @@
 
 use maud::{Html, html};
 
-use crate::web::Language;
+use crate::web::{Language, PROJECT};
 
 pub fn rules(language: Language) -> Html {
     let t = |spanish, english| language.pick(spanish, english);
@@ -48,15 +48,15 @@ pub fn rules(language: Language) -> Html {
         ol { @for (title, body) in allowed { li { strong { (title) } " " (body) } } }
         h2 { (t("Revisión", "Review")) }
         p { (t(
-            "Los mods, perfiles, capturas y desafíos se revisan antes de verse. Quien revisa puede rechazar o retirar algo, y siempre dice el motivo. La revisión reduce el riesgo, pero no garantiza que un mod sea seguro o funcione. Usar mods es decisión tuya.",
-            "Mods, profiles, captures and challenges are reviewed before they are seen. Whoever reviews can reject or withdraw something, and always says why. The review lowers the risk, but does not guarantee that a mod is safe or works. Using mods is your decision.",
+            "Los mods, perfiles, capturas y desafíos se revisan antes de verse. Quien revisa puede rechazar o retirar algo, y siempre dice el motivo. Los comentarios se ven al momento y se moderan después. La revisión reduce el riesgo, pero no garantiza que un mod sea seguro o funcione. Usar mods es decisión tuya.",
+            "Mods, profiles, captures and challenges are reviewed before they are seen. Whoever reviews can reject or withdraw something, and always says why. Comments are seen at once and moderated afterwards. The review lowers the risk, but does not guarantee that a mod is safe or works. Using mods is your decision.",
         )) }
         h2 { (t("Si algo no cumple las normas", "If something breaks the rules")) }
         ul {
             li { (t("Denúncialo desde su ficha, en GummiHub. Lo lee el equipo de revisión.", "Report it from its sheet, in GummiHub. The review team reads it.")) }
             li { (t(
-                "Si es obra tuya y se publicó sin permiso, escribe al contacto del texto de privacidad. Di qué es, dónde está y por qué es tuyo. No hace falta cuenta.",
-                "If it is your work and was published without permission, write to the contact in the privacy text. Say what it is, where it is and why it is yours. No account is needed.",
+                "Si es obra tuya y se publicó sin permiso, escribe al contacto del texto de privacidad. Di qué es, dónde está y por qué es tuyo. No hace falta cuenta en la red.",
+                "If it is your work and was published without permission, write to the contact in the privacy text. Say what it is, where it is and why it is yours. No account on the network is needed.",
             )) }
             li { (t(
                 "Una cuenta que incumple las normas puede quedar suspendida. Se puede pedir que lo mire otra vez una persona, en el mismo contacto.",
@@ -71,7 +71,7 @@ pub fn rules(language: Language) -> Html {
     }
 }
 
-pub fn privacy(language: Language, contact: Option<&str>) -> Html {
+pub fn privacy(language: Language, responsible: Option<&str>) -> Html {
     let t = |spanish, english| language.pick(spanish, english);
     let kept: [(&str, &str); 7] = [
         (
@@ -121,10 +121,14 @@ pub fn privacy(language: Language, contact: Option<&str>) -> Html {
     html! {
         h1 { (t("Privacidad", "Privacy")) }
         h2 { (t("Quién responde", "Who is responsible")) }
-        p.written {
-            @if let Some(contact) = contact { (contact) } @else {
-                (t("Todavía sin indicar: la red no está abierta al público.", "Not stated yet: the network is not open to the public."))
-            }
+        p { (responsible.unwrap_or("arugerdev")) (t(", que mantiene GummiHub.", ", who maintains GummiHub.")) }
+        p {
+            (t("Para escribir en privado: ", "To write in private: "))
+            a href={ (PROJECT) "/security/advisories/new" } { (t("formulario de GitHub", "GitHub form")) } ". "
+            (t(
+                "Es el de los avisos de seguridad y sirve también para privacidad y autoría. Hace falta una cuenta de GitHub. No escribas datos personales en las incidencias, que son públicas.",
+                "It is the one for security reports, and is also for privacy and authorship. A GitHub account is needed. Do not write personal data in the issues, which are public.",
+            ))
         }
         h2 { (t("Sin cuenta", "Without an account")) }
         p { (t(
@@ -137,8 +141,8 @@ pub fn privacy(language: Language, contact: Option<&str>) -> Html {
             "It keeps your username, the password transformed so that it cannot be read, what you write and publish, and what you do with other people, such as following or blocking them. If you turn on the cloud, also your profiles and settings. No email or real name is asked for. Your profile is private until you make it public. Reports are read by the review team.",
         )) }
         p { (t(
-            "Se usa para darte el servicio que pides y para mantener la red segura. No se vende ni se cede.",
-            "It is used to give you the service that you ask for and to keep the network safe. It is not sold or given away.",
+            "Se usa para darte el servicio que pides al crear la cuenta, que es el acuerdo entre tú y la red. Los límites, las denuncias y la moderación se basan en el interés legítimo de mantenerla segura. No se vende ni se cede.",
+            "It is used to give you the service that you ask for when creating the account, which is the agreement between you and the network. The limits, reports and moderation are based on the legitimate interest of keeping it safe. It is not sold or given away.",
         )) }
         h2 { (t("Cuánto se guarda", "How long it is kept")) }
         dl { @for (what, long) in kept { dt { (what) } dd { (long) } } }

@@ -36,7 +36,7 @@ GUMMINET_MODS_ROOM_GIB   How much they can take there. Needed if they are apart
 GUMMINET_LISTEN          Address and port. 127.0.0.1:8790 by default
 GUMMINET_APP_VERSION     Version of GummiHub that the website offers, once its installer is
                          published on GitHub, such as 0.1.0. Without it, there is none yet
-GUMMINET_CONTACT         Who answers for the network and how to reach them. The website shows it
+GUMMINET_RESPONSIBLE     Name of who answers for the network, if it is another than arugerdev
 GUMMINET_CLIENT_HEADER   Header with the address of who asks, behind a proxy that writes it
 CRON_SECRET              What has to be said to ask for `keep` over HTTP
 ";

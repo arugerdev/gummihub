@@ -342,7 +342,7 @@ Sin comprobar: la descarga del instalador, que todavía no está publicado.
 - [x] GummiHub avisa cuando hay una versión nueva. No se actualiza solo.
 - [x] Instalar, actualizar encima y desinstalar conserva los datos.
 - [x] Rendimiento medido en la compilación de distribución, con presupuestos.
-- [x] La web tiene normas y texto de privacidad. Son una propuesta: falta que la persona titular los apruebe y ponga su contacto.
+- [x] La web tiene normas y texto de privacidad. La persona titular los aprobó el 2026-12-27, con GitHub como contacto.
 - [ ] Abrir la red y publicar el primer instalador. Lo decide la persona titular.
 - [ ] Mods comprobados dentro del juego.
 - [ ] Otra persona, en otro equipo.
