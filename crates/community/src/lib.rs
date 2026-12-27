@@ -238,6 +238,12 @@ pub struct Upload {
 #[serde(tag = "do", rename_all = "camelCase")]
 pub enum Call {
     Me,
+    /// To play together: says which Steam account is theirs and gets the ones of their friends.
+    /// Nobody else can ask for it.
+    Meet {
+        /// As a text: JavaScript does not keep a number that long.
+        steam: String,
+    },
     #[serde(rename_all = "camelCase")]
     EditProfile {
         name: String,
@@ -432,6 +438,7 @@ pub struct Browse {
 pub enum Reply {
     Done,
     Me(Me),
+    Friends(Vec<Friend>),
     Page(Page),
     Publication(Box<Publication>),
     People(Vec<PersonLine>),
@@ -513,6 +520,15 @@ pub struct Need {
     pub name: String,
     /// If it is in the network.
     pub code: Option<String>,
+}
+
+/// Someone to play with.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Friend {
+    pub handle: String,
+    pub name: String,
+    /// Without one, they have not played with friends for a while.
+    pub steam: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

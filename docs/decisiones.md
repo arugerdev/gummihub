@@ -371,6 +371,10 @@ Buscar un cargador en GitHub era el paso más difícil de usar un mod con códig
 
 GummiMulti necesita la lista de amigos de GummiNet. GummiHub se la deja en un archivo al jugar, en lugar de darle la sesión: así el mod no puede actuar en nombre de la cuenta. Solo la recibe ese mod, por su `id`. Un permiso que cualquier mod pueda pedir se hará cuando haya otro que lo necesite. Consecuencia: la lista es la del momento de pulsar Jugar. No contradice la [032](#032--sin-conexiones-automáticas-2026-12-25). Está en [codigo.md](codigo.md#amigos-en-el-juego).
 
+## 080 · Las invitaciones van por Steam (2026-12-27)
+
+Para jugar juntos con GummiMulti hay que encontrarse. GummiNet solo da a cada persona la cuenta de Steam de sus amigos; la invitación va de un juego al otro por la red de Steam. Así no hay que preguntar al servidor cada pocos segundos, que gastaría su plan gratuito, y Steam garantiza quién llama. El mod no contesta a quien no está en la lista. Consecuencia: la red guarda un dato personal más, que solo ven los amigos y se borra a los 90 días sin jugar. Completa la [079](#079--los-amigos-en-el-juego-2026-12-27).
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.

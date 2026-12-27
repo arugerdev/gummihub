@@ -73,7 +73,7 @@ pub fn rules(language: Language) -> Html {
 
 pub fn privacy(language: Language, responsible: Option<&str>) -> Html {
     let t = |spanish, english| language.pick(spanish, english);
-    let kept: [(&str, &str); 7] = [
+    let kept: [(&str, &str); 8] = [
         (
             t(
                 "Cuenta, perfil, lo aprobado, comentarios y nube",
@@ -94,6 +94,16 @@ pub fn privacy(language: Language, responsible: Option<&str>) -> Html {
                 "Unused sessions and notifications",
             ),
             t("90 días", "90 days"),
+        ),
+        (
+            t(
+                "Número de tu cuenta de Steam, si juegas con amigos",
+                "Number of your Steam account, if you play with friends",
+            ),
+            t(
+                "90 días desde la última vez que juegas con GummiMulti",
+                "90 days since the last time that you play with GummiMulti",
+            ),
         ),
         (
             t(
@@ -137,8 +147,8 @@ pub fn privacy(language: Language, responsible: Option<&str>) -> Html {
         )) }
         h2 { (t("Con cuenta", "With an account")) }
         p { (t(
-            "Se guarda tu usuario, la contraseña transformada para que no se pueda leer, lo que escribes y publicas, y lo que haces con otras personas, como seguirlas o bloquearlas. Si activas la nube, también tus perfiles y ajustes. No se pide correo ni nombre real. Tu perfil es privado hasta que lo haces público. Los avisos de una denuncia los lee el equipo de revisión.",
-            "It keeps your username, the password transformed so that it cannot be read, what you write and publish, and what you do with other people, such as following or blocking them. If you turn on the cloud, also your profiles and settings. No email or real name is asked for. Your profile is private until you make it public. Reports are read by the review team.",
+            "Se guarda tu usuario, la contraseña transformada para que no se pueda leer, lo que escribes y publicas, y lo que haces con otras personas, como seguirlas o bloquearlas. Si activas la nube, también tus perfiles y ajustes. Si juegas con el mod GummiMulti, también el número de tu cuenta de Steam, que solo reciben tus amigos de la red para poder invitarte. No se pide correo ni nombre real. Tu perfil es privado hasta que lo haces público. Los avisos de una denuncia los lee el equipo de revisión.",
+            "It keeps your username, the password transformed so that it cannot be read, what you write and publish, and what you do with other people, such as following or blocking them. If you turn on the cloud, also your profiles and settings. If you play with the GummiMulti mod, also the number of your Steam account, which only your friends on the network receive so that they can invite you. No email or real name is asked for. Your profile is private until you make it public. Reports are read by the review team.",
         )) }
         p { (t(
             "Se usa para darte el servicio que pides al crear la cuenta, que es el acuerdo entre tú y la red. Los límites, las denuncias y la moderación se basan en el interés legítimo de mantenerla segura. No se vende ni se cede.",

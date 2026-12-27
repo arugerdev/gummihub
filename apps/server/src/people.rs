@@ -2,12 +2,12 @@
 
 use crate::db::{Db, Value, Word, values};
 use gummi_community::{
-    About, Friendship, Kind, Me, Mine, News, Notification, Person, PersonLine, Refusal, Reply,
-    Role, State,
+    About, Friend, Friendship, Kind, Me, Mine, News, Notification, Person, PersonLine, Refusal,
+    Reply, Role, State,
 };
 
 use crate::check::text;
-use crate::community::{Account, Notice, Outcome, Viewer, notify, refuse, require};
+use crate::community::{Account, Notice, Outcome, Viewer, notify, now, refuse, require};
 use crate::mods;
 use crate::publications::{by_author, favourites_of, images_of, pattern, person_line};
 
@@ -123,9 +123,41 @@ pub fn person(db: &Db, viewer: Viewer<'_>, handle: &str) -> Outcome<Person> {
     Ok(person)
 }
 
+/// The numbers that Steam gives to the accounts of people.
+const STEAM: std::ops::RangeInclusive<i64> = 76_561_197_960_265_729..=76_561_202_255_233_023;
+
+/// It is not checked that the account is theirs. Whoever says another one only gets that their
+/// friends call someone who does not know them: Steam says who is calling, and the mod answers
+/// nobody else.
+pub fn meet(db: &Db, me: &Account, steam: &str) -> Outcome<Vec<Friend>> {
+    let steam: i64 = steam.parse().map_err(|_| Refusal::BadRequest)?;
+    require(STEAM.contains(&steam), Refusal::BadRequest)?;
+    db.execute(
+        "UPDATE account SET steam = $2, steam_at = $3 WHERE id = $1",
+        &values![me.id, steam, now()],
+    )?;
+    db.all(
+        &format!(
+            "SELECT a.handle, a.name, a.steam {FRIENDS}
+             WHERE $1 IN (f.asker, f.asked) AND f.accepted ORDER BY a.name"
+        ),
+        &values![me.id],
+        |row| {
+            Ok(Friend {
+                handle: row.get(0)?,
+                name: row.get(1)?,
+                steam: row.get::<Option<i64>>(2)?.map(|steam| steam.to_string()),
+            })
+        },
+    )
+}
+
+const FRIENDS: &str = "FROM friendship f
+    JOIN account a ON a.id = CASE WHEN f.asker = $1 THEN f.asked ELSE f.asker END
+        AND a.suspended IS NULL";
+
 pub fn me(db: &Db, me: &Account) -> Outcome<Me> {
-    let friends = "SELECT a.handle, a.name FROM friendship f
-         JOIN account a ON a.id = CASE WHEN f.asker = $1 THEN f.asked ELSE f.asker END AND a.suspended IS NULL";
+    let friends = format!("SELECT a.handle, a.name {FRIENDS}");
     let mut publications = db.all(
         "SELECT p.code, p.kind, v.title, p.listed, p.pack_id, v.number, v.state, v.reason,
                 EXISTS (SELECT 1 FROM version WHERE publication = p.id AND state = 'approved'),

@@ -18,7 +18,11 @@ use crate::store::{Given, Store, folder_of};
 use crate::{cloud, copies, guard, leaving, moderation, mods, people, publications, second};
 
 /// Applied in order; `progress` says how many have run. Only append to this list.
-pub const MIGRATIONS: [&str; 2] = [include_str!("schema.sql"), include_str!("mods.sql")];
+pub const MIGRATIONS: [&str; 3] = [
+    include_str!("schema.sql"),
+    include_str!("mods.sql"),
+    include_str!("meet.sql"),
+];
 pub const GAME: &str = "kh3";
 pub const DAY: i64 = 24 * 3600;
 const SESSION_DAYS: i64 = 90;
@@ -508,7 +512,8 @@ impl Community {
         let act = match &call {
             Call::Comment { .. } => Some(Act::Comment),
             Call::Report { .. } => Some(Act::Report),
-            Call::EditProfile { .. }
+            Call::Meet { .. }
+            | Call::EditProfile { .. }
             | Call::Favourite { .. }
             | Call::Use { .. }
             | Call::Rate { .. }
@@ -528,6 +533,7 @@ impl Community {
         );
         let work = |db: &Db| match call {
             Call::Me => people::me(db, me).map(Reply::Me),
+            Call::Meet { steam } => people::meet(db, me, &steam).map(Reply::Friends),
             Call::Notifications => people::notifications(db, me).map(Reply::Notifications),
             Call::EditProfile {
                 name,

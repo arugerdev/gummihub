@@ -662,6 +662,45 @@ fn deleting_an_account_leaves_nothing_of_it() {
 
 #[test]
 #[ignore = "needs PostgreSQL"]
+fn only_friends_know_the_steam_account() {
+    let town = Town::new();
+    let [ana, leo, eva] = ["ana", "leo", "eva"].map(|who| town.person(who, Role::Member));
+    let befriend = |handle: &str, on| Call::Befriend {
+        handle: handle.into(),
+        on,
+    };
+    let meet = |steam: &str| Call::Meet {
+        steam: steam.into(),
+    };
+    let sees = |who: &Account, steam: &str| -> Vec<_> {
+        let friends = ask!(town, Some(who), meet(steam), Friends);
+        friends.into_iter().map(|f| (f.handle, f.steam)).collect()
+    };
+    let (one, two) = ("76561197960265729", "76561197960265730");
+    town.did(&ana, befriend("leo", true));
+    // Having asked for it is not enough.
+    assert!(sees(&ana, one).is_empty() && sees(&leo, two).is_empty());
+    town.did(&leo, befriend("ana", true));
+    assert_eq!(sees(&leo, two), [("ana".into(), Some(one.into()))]);
+    assert_eq!(sees(&ana, one), [("leo".into(), Some(two.into()))]);
+    assert!(sees(&eva, "76561197960265731").is_empty());
+    for wrong in ["", "1", "-76561197960265729", "76561202255233024", "ana"] {
+        assert_eq!(town.refuses(Some(&ana), meet(wrong)), Refusal::BadRequest);
+    }
+    assert_eq!(town.refuses(None, meet(one)), Refusal::SignInNeeded);
+    let mine = ask!(town, Some(&ana), Call::Export, Export);
+    assert_eq!(mine["account"]["steam"], one);
+    // Whoever stops playing is forgotten, and so is a friend that is not one any more.
+    town.community
+        .sql("UPDATE account SET steam_at = 1 WHERE handle = 'ana'");
+    town.community.purge().unwrap();
+    assert_eq!(sees(&leo, two), [("ana".into(), None)]);
+    town.did(&ana, befriend("leo", false));
+    assert!(sees(&ana, one).is_empty());
+}
+
+#[test]
+#[ignore = "needs PostgreSQL"]
 fn what_is_over_is_deleted_in_time() {
     let town = Town::new();
     let (author, reviewer) = (

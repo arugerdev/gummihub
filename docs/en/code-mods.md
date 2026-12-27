@@ -83,9 +83,10 @@ The `.ini`, `.json`, `.txt` and similar files in `ue4ss` are meant to be edited.
 
 GummiMulti shows the GummiNet friends in the game's menu. When you press Play with that mod on, GummiHub asks the network for them and leaves them in `.gummihub\friends.txt`, inside the game's folder.
 
-- Only the handle and the visible name of each friend are written. The session does not leave GummiHub. The consent window says so first.
+- Only the handle, the visible name and the Steam account of each friend are written. The session does not leave GummiHub. The consent window says so first.
 - The game opens without waiting for the network. The mod reads the file each time that it shows the list.
-- The first line is the state: `friends`, `signedOut`, `off` or `unreachable`. Then, one friend per line: handle, tab and name. Without a connection, the list of the last time stays.
+- When asking for them, GummiHub tells the network which Steam account is yours. Only your friends receive it, and it is what lets you invite each other without GummiNet taking part: the invitation and the game go through Steam.
+- The first line is the state: `friends`, `signedOut`, `off` or `unreachable`. Then, one friend per line: handle, name and Steam account, with tabs between them. The account is missing if that friend has not played with the mod in 90 days. Without a connection, the list of the last time stays.
 - The file is deleted when the profile is applied again without the mod, when playing without mods, when signing out, when signing in with another account, when deleting the account and when turning the network off.
 - It is given to the mod with the `id` `arugerdev.gummimulti`. Nobody checks that an `id` belongs to who it says, but an accepted mod with code can already read the same as the person.
 
