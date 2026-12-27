@@ -357,9 +357,15 @@ GummiHub se quedaba vivo y sin ventanas al cerrarlo desde otro programa. `tao`, 
 
 `tao` ya [ignora ese aviso](https://github.com/tauri-apps/tao/pull/1485), pero no hay una versión publicada con el arreglo. Se usa ese cambio exacto, fijado por su identificador. Terminar el proceso por nuestra cuenta dejaría rota la ventana visible en el primer paso. Al salir una versión posterior a la 0.38.0 se quitan el parche de `Cargo.toml` y el permiso de `deny.toml`.
 
+## 077 · El almacén de los mods, en casa (2026-12-27)
+
+Se elige el servidor en casa de la decisión 065, con Garage y un túnel. Lo instala `deploy/mods-store.sh`, que comprueba la huella de Garage porque su web no publica ninguna. Los dos programas no pueden conectarse a los demás equipos de la casa, por si alguien entrara en ellos.
+
+La velocidad depende de la conexión de casa. Si se queda corta, cambiar de almacén es copiar los archivos y poner otras claves.
+
 ## Pendientes de la persona titular
 
-- Red oficial: antes de abrirla, decidir el almacén de los mods (065), confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.
+- Red oficial: antes de abrirla, confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.
 - Registrar GummiHub en Nexus Mods y en GameBanana, si se quiere descargar desde ahí.
 - Identificador definitivo de la aplicación. Ahora es `dev.gummihub.launcher`. Cambiarlo después de publicar movería la carpeta de datos.
 - Decidir si el instalador se firma. Sin firma, Windows avisa al abrirlo.
