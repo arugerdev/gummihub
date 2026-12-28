@@ -10,11 +10,11 @@ GitHub compila el instalador y deja un **borrador**. Nadie lo ve hasta que una p
 2. Con la propuesta ya unida y en verde, crea la etiqueta desde `main`:
 
    ```powershell
-   git tag v0.1.1
+   git tag v0.1.2
    ```
 
    ```powershell
-   git push origin v0.1.1
+   git push origin v0.1.2
    ```
 
 3. El flujo `Release` comprueba que la etiqueta es la versión, compila, calcula la huella y firma la procedencia. No usa ninguna clave guardada.
@@ -29,7 +29,7 @@ Para compilarlo en un equipo basta `pnpm build`. Deja el instalador en `target/r
 `SHA256SUMS.txt` dice la huella del archivo. La procedencia dice de qué código salió y qué flujo lo compiló:
 
 ```powershell
-gh attestation verify GummiHub_0.1.1_x64-setup.exe --repo arugerdev/gummihub
+gh attestation verify GummiHub_0.1.2_x64-setup.exe --repo arugerdev/gummihub
 ```
 
 Eso no demuestra que el programa sea inofensivo, solo de dónde viene.
