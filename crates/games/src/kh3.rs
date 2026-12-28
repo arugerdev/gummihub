@@ -231,7 +231,7 @@ pub fn allowed_places() -> Result<Vec<RelativePath>, PathError> {
 pub fn destination(slot: &Slot<'_>) -> Result<RelativePath, PathError> {
     let path = &slot.file.place.path;
     match slot.file.place.role {
-        Role::Pak => mod_path(slot.rank, slot.mod_id, slot.name, slot.part),
+        Role::Pak => mod_path(MODS, slot),
         Role::Script => RelativePath::parse(&format!(r"{LOADER}\Mods\{path}")),
         // The library never gives this game one of the other two.
         Role::Loader | Role::ScriptLoader | Role::Asset => {
@@ -273,10 +273,11 @@ pub fn save_folders(documents: &Path) -> io::Result<Vec<(String, PathBuf)>> {
 /// Where a PAK goes. When two PAKs contain the same file the game uses the one whose name
 /// comes later, and those ending in `_P` go before the game's own. The id tells apart mods
 /// with the same name.
-fn mod_path(rank: usize, id: ModId, name: &str, part: usize) -> Result<RelativePath, PathError> {
+pub(crate) fn mod_path(folder: &str, slot: &Slot<'_>) -> Result<RelativePath, PathError> {
+    let (rank, id) = (slot.rank, slot.mod_id.0);
     // No underscores: a number between them would change the priority.
     let mut slug = String::new();
-    for character in name.chars() {
+    for character in slot.name.chars() {
         if character.is_ascii_alphanumeric() {
             slug.push(character);
         } else if !slug.is_empty() && !slug.ends_with('-') {
@@ -288,19 +289,23 @@ fn mod_path(rank: usize, id: ModId, name: &str, part: usize) -> Result<RelativeP
     }
     let slug = slug.trim_end_matches('-');
     let slug = if slug.is_empty() { "mod" } else { slug };
-    let part = if part == 0 {
+    let part = if slot.part == 0 {
         String::new()
     } else {
-        format!("-p{part}")
+        format!("-p{}", slot.part)
     };
-    RelativePath::parse(&format!(r"{MODS}\{rank:04}-{slug}{part}-{}_P.pak", id.0))
+    RelativePath::parse(&format!(r"{folder}\{rank:04}-{slug}{part}-{id}_P.pak"))
 }
 
 /// The mod that a PAK in GummiHub's folder belongs to, whatever its rank was then.
 pub fn mod_at(path: &RelativePath) -> Option<ModId> {
+    mod_in(MODS, path)
+}
+
+pub(crate) fn mod_in(folder: &str, path: &RelativePath) -> Option<ModId> {
     let name = path.file_name().strip_suffix("_P.pak")?;
     let (_, id) = name.rsplit_once('-')?;
-    let ours = path.is_inside(&mods_folder().ok()?);
+    let ours = path.is_inside(&RelativePath::parse(folder).ok()?);
     ours.then(|| id.parse().ok().map(ModId))?
 }
 

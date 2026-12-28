@@ -76,7 +76,14 @@ export type RecoveryOutcome =
   | { kind: "conflicts"; files: string[] }
   | { kind: "blocked"; reason: Blocker };
 
-export type Game = "kh3-steam" | "kh1-steam" | "recom-steam" | "kh2-steam" | "bbs-steam";
+export type Game =
+  | "kh3-steam"
+  | "kh1-steam"
+  | "recom-steam"
+  | "kh2-steam"
+  | "bbs-steam"
+  | "kh3d-steam"
+  | "kh02-steam";
 
 export interface Overview {
   language: LanguageCode;

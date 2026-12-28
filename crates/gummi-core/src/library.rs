@@ -166,6 +166,11 @@ impl GameNames {
         project: "KINGDOM HEARTS III",
         loader_settings: "Kingdom Hearts 3",
     };
+    /// UE4SS publishes no settings for it.
+    pub const KH02: Self = Self {
+        project: "KINGDOM HEARTS 0.2 Birth by Sleep",
+        loader_settings: "",
+    };
 }
 
 /// One file of an enabled mod, with what is needed to give it a place in the game.

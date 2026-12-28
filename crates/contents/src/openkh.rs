@@ -148,13 +148,39 @@ const BBS: Layout = Layout {
     telling: &[],
 };
 
+const DDD: Layout = Layout {
+    folders: &[
+        "_grpdef",
+        "cam",
+        "chara",
+        "effect",
+        "event",
+        "font",
+        "game",
+        "item",
+        "map",
+        "menu",
+        "message",
+        "minigame",
+        "mission",
+        "motionNE",
+        "save_image",
+        "setdata",
+        "sound",
+        "system",
+    ],
+    loose: &[],
+    telling: &[],
+};
+
 fn layout(game: Game) -> &'static Layout {
     match game {
         Game::KingdomHearts1 => &KH1,
         Game::ReChainOfMemories => &RECOM,
         Game::BirthBySleep => &BBS,
-        // The other one does not come here.
-        Game::KingdomHearts2 | Game::KingdomHearts3 => &KH2,
+        Game::DreamDropDistance => &DDD,
+        // The other two do not come here.
+        Game::KingdomHearts2 | Game::KingdomHearts3 | Game::FragmentaryPassage => &KH2,
     }
 }
 
@@ -622,6 +648,11 @@ assets:
         ];
         assert_eq!(found.unwrap(), expected);
         assert!(files(Game::BirthBySleep, &["Pack/obj/a.mdlx"]).is_err());
+        let found = files(Game::DreamDropDistance, &["Pack/motionne/a.bin"]);
+        assert_eq!(
+            found.unwrap(),
+            ["asset/motionne/a.bin < Pack/motionne/a.bin"]
+        );
     }
 
     #[test]

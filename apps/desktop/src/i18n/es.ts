@@ -1,7 +1,10 @@
 import type { News } from "../community";
 
-/** Los juegos de la colección 1.5+2.5 solo cambian de nombre. */
-const inCollection = (game: string) => ({
+const REMIX = "Kingdom Hearts HD 1.5+2.5 ReMIX";
+const PROLOGUE = "Kingdom Hearts HD 2.8 Final Chapter Prologue";
+
+/** Los juegos que carga OpenKH solo cambian de nombre y de colección. */
+const inCollection = (game: string, collection = REMIX) => ({
   files: "ZIP o Lua",
   consentLoader:
     "Para funcionar en el juego necesita dos programas: Panacea, de OpenKH, y LuaBackend. Si te faltan, podrás descargarlos desde la página del perfil.",
@@ -12,7 +15,7 @@ const inCollection = (game: string) => ({
   loaderNote: `GummiHub todavía no se ha probado con la versión actual de ${game} en Steam. Si el juego se cierra al abrirse, desactívalo.`,
   needsLoader: (name: string) =>
     `${name} necesita un programa que carga los mods en el juego, y no está activado.`,
-  launchNote: `Steam vende este juego dentro de «Kingdom Hearts HD 1.5+2.5 ReMIX». Con mods se abre directamente; sin ellos aparece el menú de la colección, donde eliges ${game}. Los juegos de la colección comparten carpeta, así que al jugar a uno salen los mods de los demás. Tus bibliotecas no cambian.`,
+  launchNote: `Steam vende este juego dentro de «${collection}». Con mods se abre directamente; sin ellos aparece el menú de la colección, donde eliges ${game}. Los juegos de la colección comparten carpeta, así que al jugar a uno salen los mods de los demás. Tus bibliotecas no cambian.`,
 });
 
 export const es = {
@@ -32,6 +35,8 @@ export const es = {
     "recom-steam": "Re:Chain of Memories",
     "kh2-steam": "Kingdom Hearts II",
     "bbs-steam": "Birth by Sleep",
+    "kh3d-steam": "Dream Drop Distance",
+    "kh02-steam": "0.2 Birth by Sleep",
   },
   importMods: (files: string) => `Desde archivos ${files}…`,
   importTitle: (files: string) => `Elige uno o varios mods en ${files}`,
@@ -56,6 +61,18 @@ export const es = {
     "recom-steam": inCollection("Re:Chain of Memories"),
     "kh2-steam": inCollection("Kingdom Hearts II"),
     "bbs-steam": inCollection("Birth by Sleep"),
+    "kh3d-steam": inCollection("Dream Drop Distance", PROLOGUE),
+    "kh02-steam": {
+      files: "PAK o ZIP",
+      // Sus mods no llevan código, así que no necesitan ningún programa.
+      consentLoader: "",
+      loaderComing: "",
+      bringLoader: "",
+      bringLoaderNote: "",
+      loaderNote: "",
+      needsLoader: (name: string) => `${name} lleva código, y este juego no lo admite.`,
+      launchNote: `Steam vende este juego dentro de «${PROLOGUE}» y abre el menú de la colección, donde eliges 0.2, también con mods. Comparte carpeta con Dream Drop Distance, así que al jugar a uno salen los mods del otro. Tus bibliotecas no cambian.`,
+    },
   },
   mods: "Mods",
   gameSettings: "Ajustes del juego",
@@ -382,7 +399,7 @@ export const es = {
   languageHeading: "Idioma",
   dataHeading: "Tus datos",
   dataBody:
-    "Todo se guarda en este equipo, salvo lo que tú publicas o sincronizas en la red de GummiHub. En la carpeta del juego crea «.gummihub», para poder deshacer sus cambios, y «~GummiHub», con los mods PAK. Si usas UE4SS, también «ue4ss» y «dwmapi.dll», junto al ejecutable. En Kingdom Hearts II crea «GummiHub» y, junto al ejecutable, los programas que cargan los mods. Las partidas solo se cambian cuando tú restauras una copia.",
+    "Todo se guarda en este equipo, salvo lo que tú publicas o sincronizas en la red de GummiHub. En la carpeta del juego crea «.gummihub», para poder deshacer sus cambios, y «~GummiHub», con los mods PAK. Si usas UE4SS, también «ue4ss» y «dwmapi.dll», junto al ejecutable. En los juegos de 1.5+2.5 y en Dream Drop Distance crea «GummiHub» y, junto al ejecutable, los programas que cargan los mods. Las partidas solo se cambian cuando tú restauras una copia.",
 
   activeProfile: "Perfil",
   noModsYet: "Todavía no tienes mods en la biblioteca.",
@@ -1442,12 +1459,13 @@ export const es = {
     ambiguous: () =>
       "No está claro qué hay que instalar: trae más de un UE4SS o archivos que se pisan entre sí.",
     noGameFiles: () =>
-      "Dentro no hay archivos ni scripts de Kingdom Hearts II que GummiHub reconozca. Si trae un instalador o más archivos comprimidos, GummiHub no los abre.",
+      "Dentro no hay archivos ni scripts de este juego que GummiHub reconozca. Si trae un instalador o más archivos comprimidos, GummiHub no los abre.",
     needsMixing: () =>
       "Cambia partes de archivos del juego, que hay que combinar con los originales. GummiHub todavía no sabe hacerlo: solo admite mods que sustituyen archivos completos y scripts.",
     anotherGame: () => "Su descripción dice que es para otro juego.",
     hasLibrary: () =>
       "Trae una DLL o un programa que se ejecutaría dentro del juego. GummiHub no los admite en este juego.",
+    hasCode: () => "Lleva código o UE4SS. En 0.2 Birth by Sleep, GummiHub solo admite mods en PAK.",
     badSheet: () =>
       "Su archivo «mod.yml» tiene un error o una ruta que no es segura. Avisa a su autor.",
     newerManifest: () =>

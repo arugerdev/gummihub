@@ -6,7 +6,7 @@ The code is in `crates/saves`. The screens are in Settings.
 
 ## Where they are
 
-`Documents\My Games\KINGDOM HEARTS III\Steam\<account>\SaveGames`. Windows says where the Documents folder is, so it works even if it is on OneDrive or on another disk. GummiHub only looks at Steam saves. Those of the 1.5+2.5 collection are in [their page](kh15-25-steam.md#saved-games).
+`Documents\My Games\KINGDOM HEARTS III\Steam\<account>\SaveGames`. Windows says where the Documents folder is, so it works even if it is on OneDrive or on another disk. GummiHub only looks at Steam saves. Those of the 1.5+2.5 collection are in [their page](kh15-25-steam.md#saved-games), and those of 2.8 in [this one](kh28-steam.md).
 
 Each save is tied to the Steam account of its folder. There are players who, on copying saves from another account or from Epic, saw the game treat them as damaged and delete them. That is why a backup **is only restored to the same account**.
 

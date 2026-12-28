@@ -1,5 +1,6 @@
-//! The games that Steam sells inside "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-". They share a folder, so
-//! only one of them has its mods in place at a time. OpenKH's Panacea reads the files of the mods
+//! The games that Steam sells inside "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-" and "KINGDOM HEARTS HD 2.8
+//! Final Chapter Prologue". Those of a collection share a folder, so only one of them has its mods
+//! in place at a time. OpenKH's Panacea reads the files of the mods
 //! from a folder in place of the game's, and LuaBackend runs their scripts.
 
 use std::fs;
@@ -9,11 +10,21 @@ use std::path::{Path, PathBuf};
 use gummi_core::{Game, ModId, PathError, RelativePath, Role, Slot};
 
 use crate::installation::{SteamGame, is_absent};
-use crate::{Adapter, accounts_in};
+use crate::{Adapter, accounts_in, kh02};
+
+pub struct Collection {
+    app_id: u32,
+    folder: &'static str,
+    /// With any of them open, the files of the folder are in use.
+    executables: &'static [&'static str],
+    /// Its folder in the documents, where all its games keep what is saved.
+    documents: &'static str,
+}
 
 pub struct Collected {
     game: Game,
     steam: SteamGame,
+    collection: &'static Collection,
     /// Makes Panacea go on from the menu of the collection to the game.
     straight: &'static str,
     /// How the names of its saved games begin.
@@ -26,21 +37,49 @@ const RECOM: &str = "KINGDOM HEARTS Re_Chain of Memories.exe";
 const KH2: &str = "KINGDOM HEARTS II FINAL MIX.exe";
 const BBS: &str = "KINGDOM HEARTS Birth by Sleep FINAL MIX.exe";
 
-const fn steam(executable: &'static str, required_files: &'static [&'static str]) -> SteamGame {
-    SteamGame {
-        app_id: 2_552_430,
-        folder: "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-",
-        executable,
-        // With any of them open, the files of the folder are in use.
-        neighbours: &[KH1, RECOM, KH2, BBS, "KINGDOM HEARTS Theater.exe"],
-        required_files,
-        verified_builds: &[],
+const LAUNCHER_28: &str = "KINGDOM HEARTS HD 2.8 Launcher.exe";
+const DDD: &str = "KINGDOM HEARTS Dream Drop Distance.exe";
+
+const REMIX: Collection = Collection {
+    app_id: 2_552_430,
+    folder: "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-",
+    executables: &[KH1, RECOM, KH2, BBS, "KINGDOM HEARTS Theater.exe"],
+    documents: "KINGDOM HEARTS HD 1.5+2.5 ReMIX",
+};
+
+pub const PROLOGUE: Collection = Collection {
+    app_id: 2_552_440,
+    folder: "KINGDOM HEARTS HD 2.8 Final Chapter Prologue",
+    executables: &[DDD, kh02::EXECUTABLE],
+    documents: "KINGDOM HEARTS HD 2.8 Final Chapter Prologue",
+};
+
+impl Collection {
+    pub const fn steam(
+        &self,
+        executable: &'static str,
+        required_files: &'static [&'static str],
+    ) -> SteamGame {
+        SteamGame {
+            app_id: self.app_id,
+            folder: self.folder,
+            executable,
+            neighbours: self.executables,
+            required_files,
+            verified_builds: &[],
+        }
+    }
+
+    pub fn save_folders(&self, documents: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+        let own = documents.join("My Games").join(self.documents);
+        accounts_in(&own.join("Steam"))
     }
 }
 
 pub const KINGDOM_HEARTS_1: Collected = Collected {
     game: Game::KingdomHearts1,
-    steam: steam(KH1, &[KH1, LAUNCHER, r"Image\dt\kh1_first.pkg"]),
+    steam: REMIX.steam(KH1, &[KH1, LAUNCHER, r"Image\dt\kh1_first.pkg"]),
+    collection: &REMIX,
     straight: "quick_launch=kh1",
     // Theater has its own, which begins with `KHFM_Theater`.
     save_prefix: "KHFM_WW",
@@ -48,23 +87,34 @@ pub const KINGDOM_HEARTS_1: Collected = Collected {
 
 pub const RE_CHAIN_OF_MEMORIES: Collected = Collected {
     game: Game::ReChainOfMemories,
-    steam: steam(RECOM, &[RECOM, LAUNCHER, r"Image\dt\Recom.pkg"]),
+    steam: REMIX.steam(RECOM, &[RECOM, LAUNCHER, r"Image\dt\Recom.pkg"]),
+    collection: &REMIX,
     straight: "quick_launch=Recom",
     save_prefix: "KHReCoM",
 };
 
 pub const KINGDOM_HEARTS_2: Collected = Collected {
     game: Game::KingdomHearts2,
-    steam: steam(KH2, &[KH2, LAUNCHER, r"Image\dt\kh2_first.pkg"]),
+    steam: REMIX.steam(KH2, &[KH2, LAUNCHER, r"Image\dt\kh2_first.pkg"]),
+    collection: &REMIX,
     straight: "quick_launch=kh2",
     save_prefix: "KHII",
 };
 
 pub const BIRTH_BY_SLEEP: Collected = Collected {
     game: Game::BirthBySleep,
-    steam: steam(BBS, &[BBS, LAUNCHER, r"Image\dt\bbs_first.pkg"]),
+    steam: REMIX.steam(BBS, &[BBS, LAUNCHER, r"Image\dt\bbs_first.pkg"]),
+    collection: &REMIX,
     straight: "quick_launch=bbs",
     save_prefix: "KHBbSFM",
+};
+
+pub const DREAM_DROP_DISTANCE: Collected = Collected {
+    game: Game::DreamDropDistance,
+    steam: PROLOGUE.steam(DDD, &[DDD, LAUNCHER_28]),
+    collection: &PROLOGUE,
+    straight: "quick_launch=kh3d",
+    save_prefix: "KH3D",
 };
 
 /// GummiHub's own folder in the game. Panacea looks inside for one with the code of the game.
@@ -189,7 +239,7 @@ impl Adapter for Collected {
     }
 
     fn save_folders(&self, documents: &Path) -> io::Result<Vec<(String, PathBuf)>> {
-        accounts_in(&documents.join(r"My Games\KINGDOM HEARTS HD 1.5+2.5 ReMIX\Steam"))
+        self.collection.save_folders(documents)
     }
 
     /// The other games of the collection keep theirs in the same folder.
@@ -198,13 +248,20 @@ impl Adapter for Collected {
     }
 
     fn other_owner(&self, path: &RelativePath) -> Option<Game> {
-        let mut parts = path.components();
-        if !parts.next()?.eq_ignore_ascii_case(MODS) {
-            return None;
-        }
-        let code = parts.next()?.to_lowercase();
-        Game::from_code(&code).filter(|game| *game != self.game)
+        owner(path).filter(|game| *game != self.game)
     }
+}
+
+/// The game of a collection whose mods have that place.
+pub fn owner(path: &RelativePath) -> Option<Game> {
+    if kh02::is_mod(path) {
+        return Some(Game::FragmentaryPassage);
+    }
+    let mut parts = path.components();
+    if !parts.next()?.eq_ignore_ascii_case(MODS) {
+        return None;
+    }
+    Game::from_code(&parts.next()?.to_lowercase())
 }
 
 fn is(path: &RelativePath, name: &str) -> bool {

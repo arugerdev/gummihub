@@ -1043,19 +1043,24 @@ fn enabled<'a>(mods: &'a [Mod], profile: &Profile) -> Result<Vec<(&'a Mod, &'a M
 /// The names that LuaBackend expects. A game that is not in them starts without scripts.
 fn lua_backend_settings(game: Game) -> String {
     let executable = match game {
-        // UE4SS starts its scripts.
-        Game::KingdomHearts3 => "",
+        // LuaBackend does not run in these.
+        Game::KingdomHearts3 | Game::FragmentaryPassage => "",
         Game::KingdomHearts1 => "KINGDOM HEARTS FINAL MIX.exe",
         Game::ReChainOfMemories => "KINGDOM HEARTS Re_Chain of Memories.exe",
         Game::KingdomHearts2 => "KINGDOM HEARTS II FINAL MIX.exe",
         Game::BirthBySleep => "KINGDOM HEARTS Birth by Sleep FINAL MIX.exe",
+        Game::DreamDropDistance => "KINGDOM HEARTS Dream Drop Distance.exe",
+    };
+    let documents = match game {
+        Game::DreamDropDistance => "KINGDOM HEARTS HD 2.8 Final Chapter Prologue",
+        _ => "KINGDOM HEARTS HD 1.5+2.5 ReMIX",
     };
     let code = game.code();
     format!(
         "[{code}]\r\n\
          scripts = [{{ path = \"GummiHub/{code}/scripts\", relative = false }}]\r\n\
          exe = \"{executable}\"\r\n\
-         game_docs = \"My Games/KINGDOM HEARTS HD 1.5+2.5 ReMIX\"\r\n"
+         game_docs = \"My Games/{documents}\"\r\n"
     )
 }
 

@@ -61,10 +61,23 @@ pub fn packages(
 ) -> Result<Vec<Package>> {
     match game.family() {
         Family::Unreal => {
-            let settings = GameNames::KH3.loader_settings;
-            Ok(classify(entries, stem, settings, manifest)?)
+            let found = classify(entries, stem, names(game).loader_settings, manifest)?;
+            // Nobody has published a UE4SS that works in this one.
+            let runs_code = game != Game::FragmentaryPassage;
+            let code = |package: &Package| package.files.iter().any(|(f, _)| f.role != Role::Pak);
+            if !runs_code && found.iter().any(code) {
+                return Err(PackageError::Code.into());
+            }
+            Ok(found)
         }
         Family::OpenKh => openkh::packages(source, entries, stem, game, manifest),
+    }
+}
+
+fn names(game: Game) -> GameNames {
+    match game {
+        Game::FragmentaryPassage => GameNames::KH02,
+        _ => GameNames::KH3,
     }
 }
 
@@ -72,7 +85,7 @@ pub fn packages(
 pub fn is_for(game: Game, paths: &[String]) -> bool {
     match game.family() {
         Family::Unreal => {
-            let folder = format!("{}/", GameNames::KH3.project.to_lowercase());
+            let folder = format!("{}/", names(game).project.to_lowercase());
             paths.is_empty() || paths.iter().any(|path| path.starts_with(&folder))
         }
         // Another one would not have been recognised.

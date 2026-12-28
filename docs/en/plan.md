@@ -355,5 +355,5 @@ The measurements and the acceptance report are in [publishing a version](release
 - [x] A library, profiles and saves for each game.
 - [x] [Kingdom Hearts II](kh15-25-steam.md) with whole files and scripts. **Not tested inside the game.**
 - [x] Kingdom Hearts, Re:Chain of Memories and Birth by Sleep, the same way. **Not tested inside the games.**
-- [ ] Dream Drop Distance and 0.2 Birth by Sleep.
+- [x] [Dream Drop Distance and 0.2 Birth by Sleep](kh28-steam.md), the latter only with PAKs. **Not tested with the game.**
 - [ ] Mods that combine changes inside a file.

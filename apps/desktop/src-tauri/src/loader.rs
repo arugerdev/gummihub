@@ -64,6 +64,10 @@ const LUA_BACKEND: Program = Program {
 };
 
 fn programs(game: Game) -> &'static [Program] {
+    if game == Game::FragmentaryPassage {
+        // Its mods have no code.
+        return &[];
+    }
     match game.family() {
         Family::Unreal => &[UE4SS],
         Family::OpenKh => &[PANACEA, LUA_BACKEND],

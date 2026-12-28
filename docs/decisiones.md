@@ -387,6 +387,10 @@ El segundo juego usa [Panacea y LuaBackend](kh15-25-steam.md), los cargadores qu
 
 [Kingdom Hearts, Re:Chain of Memories, Kingdom Hearts II y Birth by Sleep](kh15-25-steam.md) se instalan en la misma carpeta y usan los mismos cargadores, así que comparten el código y solo cambian los nombres. Cada uno conserva su biblioteca, pero en la carpeta solo hay mods de uno a la vez: así se sabe siempre qué hay puesto, y retirarlo todo sigue siendo un solo paso. Consecuencia: al pasar de un juego a otro hay que volver a copiar sus mods, y con cualquiera de los cuatro abierto no se cambia nada.
 
+## 084 · 0.2 Birth by Sleep solo admite PAK (2026-12-28)
+
+[Dream Drop Distance](kh28-steam.md) reutiliza lo hecho para 1.5+2.5. 0.2 Birth by Sleep comparte carpeta con él, pero es un juego de Unreal y tiene su propio adaptador, con la misma forma de colocar los PAK que Kingdom Hearts III. No se ofrece UE4SS porque no publica ajustes para este juego, y unos equivocados lo cierran al abrirse. Consecuencia: un mod con código se rechaza al añadirlo, en lugar de instalarse sin funcionar.
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.

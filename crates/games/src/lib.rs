@@ -2,6 +2,7 @@
 
 mod collection;
 mod installation;
+mod kh02;
 pub mod kh3;
 pub mod steam;
 mod vdf;
@@ -75,6 +76,8 @@ pub fn adapter(game: Game) -> &'static dyn Adapter {
         Game::ReChainOfMemories => &collection::RE_CHAIN_OF_MEMORIES,
         Game::KingdomHearts2 => &collection::KINGDOM_HEARTS_2,
         Game::BirthBySleep => &collection::BIRTH_BY_SLEEP,
+        Game::DreamDropDistance => &collection::DREAM_DROP_DISTANCE,
+        Game::FragmentaryPassage => &kh02::FragmentaryPassage,
     }
 }
 

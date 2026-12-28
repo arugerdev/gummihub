@@ -10,6 +10,9 @@ pub enum Game {
     ReChainOfMemories,
     KingdomHearts2,
     BirthBySleep,
+    DreamDropDistance,
+    /// 0.2 Birth by Sleep -A fragmentary passage-.
+    FragmentaryPassage,
 }
 
 /// How the mods of a game are made and loaded, which several games share.
@@ -22,21 +25,24 @@ pub enum Family {
 }
 
 impl Game {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::KingdomHearts3,
         Self::KingdomHearts1,
         Self::ReChainOfMemories,
         Self::KingdomHearts2,
         Self::BirthBySleep,
+        Self::DreamDropDistance,
+        Self::FragmentaryPassage,
     ];
 
     pub fn family(self) -> Family {
         match self {
-            Self::KingdomHearts3 => Family::Unreal,
+            Self::KingdomHearts3 | Self::FragmentaryPassage => Family::Unreal,
             Self::KingdomHearts1
             | Self::ReChainOfMemories
             | Self::KingdomHearts2
-            | Self::BirthBySleep => Family::OpenKh,
+            | Self::BirthBySleep
+            | Self::DreamDropDistance => Family::OpenKh,
         }
     }
 
@@ -48,6 +54,8 @@ impl Game {
             Self::ReChainOfMemories => "recom-steam",
             Self::KingdomHearts2 => "kh2-steam",
             Self::BirthBySleep => "bbs-steam",
+            Self::DreamDropDistance => "kh3d-steam",
+            Self::FragmentaryPassage => "kh02-steam",
         }
     }
 
@@ -63,6 +71,8 @@ impl Game {
             Self::ReChainOfMemories => "recom",
             Self::KingdomHearts2 => "kh2",
             Self::BirthBySleep => "bbs",
+            Self::DreamDropDistance => "kh3d",
+            Self::FragmentaryPassage => "kh02",
         }
     }
 

@@ -53,6 +53,8 @@ pub enum PackageError {
     AnotherGame,
     #[error("it has a library that the game would run")]
     Library,
+    #[error("it has code, which this game cannot run yet")]
+    Code,
     #[error("its mod.yml cannot be understood")]
     BadSheet,
 }

@@ -1,15 +1,17 @@
-//! The path of the mods of the games of the 1.5+2.5 collection, from their download to the folder
-//! that they share and back.
+//! The path of the mods of the games that Steam sells in collections, from their download to
+//! the folder that they share and back.
 #![allow(clippy::unwrap_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use gummi_contents::{is_for, pak};
 use gummi_core::{Game, ModId, Problem, Profile, RelativePath};
 use gummi_deployment::{Deployment, Request};
 use gummi_games::adapter;
-use gummi_library::{Library, LibraryError};
+use gummi_library::{Library, LibraryError, PackageError};
+use sha1::{Digest, Sha1};
 use tempfile::TempDir;
 
 struct World {
@@ -102,7 +104,7 @@ fn read(root: &Path) -> BTreeMap<String, String> {
                 }
             } else {
                 let name = path.strip_prefix(root).unwrap().to_str().unwrap();
-                let text = fs::read_to_string(&path).unwrap();
+                let text = String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned();
                 found.insert(name.replace('\\', "/"), text);
             }
         }
@@ -120,6 +122,9 @@ fn whole_files_and_scripts_go_in_and_come_out() {
     );
     let blue = world.bring("Blue", &[("KH2/obj/p_ex100.mdlx", "blue")]);
     let script = world.bring("Fast", &[("fast.lua", "script")]);
+    let mods = world.library.catalog.mods().unwrap();
+    let red_mod = mods.iter().find(|found| found.id == red).unwrap();
+    assert_eq!(red_mod.versions[0].file_count, 2);
     let missing = |world: &World| {
         let refused = world.library.problems(&world.profile()).unwrap();
         refused
@@ -235,6 +240,74 @@ fn playing_another_game_takes_out_the_mods_of_the_first() {
         let is_kh2 = game == Game::KingdomHearts2;
         assert_eq!(owner, (!is_kh2).then_some(Game::KingdomHearts2));
     }
+}
+
+const PASSAGE: &str = "KINGDOM HEARTS 0.2 Birth by Sleep";
+
+fn pak_of(project: &str) -> Vec<u8> {
+    let entry = pak::Entry {
+        name: format!("{project}/Content/a.uasset"),
+        size: 1,
+        sha1: Sha1::digest("a").into(),
+    };
+    let mut out = Vec::new();
+    pak::write(&mut out, &[entry], |_| Ok(&b"a"[..])).unwrap();
+    out
+}
+
+#[test]
+fn the_two_games_of_2_8_take_turns_in_their_folder() {
+    let world = World::of(TempDir::new().unwrap(), Game::FragmentaryPassage);
+    let paks = world.game().join(PASSAGE).join(r"Content\Paks");
+    write(&paks.join("TresGame-WindowsNoEditor.pak"), "original");
+    let before = read(&world.game());
+
+    let mut world = World::of(world.dir, Game::DreamDropDistance);
+    world.bring("Dream", &[("kh3d/chara/a.bin", "dream")]);
+    world.bring("openkh", &[("Apps/OpenKH.Panacea.dll", "panacea")]);
+    assert_eq!(world.apply()["GummiHub/kh3d/chara/a.bin"], "dream");
+
+    let mut world = World::of(world.dir, Game::FragmentaryPassage);
+    let file = world.dir.path().join("Aqua.pak");
+    fs::write(&file, pak_of(PASSAGE)).unwrap();
+    world.library.import(&file).unwrap();
+    let paths = gummi_library::read_mod(&file).unwrap();
+    assert!(is_for(Game::FragmentaryPassage, &paths));
+    assert!(!is_for(Game::KingdomHearts3, &paths));
+    let code = world.dir.path().join("Code");
+    write(&code.join("Fast/Scripts/main.lua"), "script");
+    let refused = world.library.import(&code);
+    assert!(matches!(
+        refused,
+        Err(LibraryError::Package(PackageError::Code))
+    ));
+
+    let installed = world.apply();
+    let added: Vec<_> = installed
+        .keys()
+        .filter(|path| !before.contains_key(*path))
+        .collect();
+    let [aqua] = added[..] else {
+        panic!("{added:?}")
+    };
+    let path = RelativePath::parse(aqua).unwrap();
+    assert!(aqua.starts_with(&format!("{PASSAGE}/Content/Paks/~GummiHub/")));
+    let owner = |game| adapter(game).other_owner(&path);
+    assert_eq!(
+        owner(Game::DreamDropDistance),
+        Some(Game::FragmentaryPassage)
+    );
+    assert_eq!(owner(Game::FragmentaryPassage), None);
+    write(&paks.join("~mods/a.pak"), "");
+    let rules = adapter(Game::FragmentaryPassage);
+    let left = rules.unrecognised_files(&world.game(), &[path]).unwrap();
+    assert_eq!(rules.external_mods(&world.game(), &left).len(), 1);
+    fs::remove_dir_all(paks.join("~mods")).unwrap();
+
+    let world = World::of(world.dir, Game::DreamDropDistance);
+    let back = world.apply();
+    assert!(!back.contains_key(aqua));
+    assert_eq!(back["GummiHub/kh3d/chara/a.bin"], "dream");
 }
 
 #[test]

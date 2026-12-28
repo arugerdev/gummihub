@@ -74,6 +74,7 @@ impl From<LibraryError> for Failure {
             LibraryError::Package(PackageError::NeedsMixing) => ("needsMixing", None),
             LibraryError::Package(PackageError::AnotherGame) => ("anotherGame", None),
             LibraryError::Package(PackageError::Library) => ("hasLibrary", None),
+            LibraryError::Package(PackageError::Code) => ("hasCode", None),
             LibraryError::Package(PackageError::BadSheet) => ("badSheet", None),
             LibraryError::Manifest(ManifestError::NewerSchema(_)) => ("newerManifest", None),
             LibraryError::Manifest(_) => ("badManifest", None),
