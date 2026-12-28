@@ -18,6 +18,8 @@ pub struct SteamGame {
     /// Its folder in `steamapps\common`.
     pub folder: &'static str,
     pub executable: &'static str,
+    /// Steam opens a menu to choose among several games, and this is the one of `executable`.
+    pub in_menu: bool,
     /// Other games that run from the same folder.
     pub neighbours: &'static [&'static str],
     /// Without these, it is not this game or it is not whole.
@@ -81,8 +83,16 @@ impl SteamGame {
         steam::launch(client_root, self.app_id)
     }
 
-    /// What Steam shows for the game: `name` is one of its files, or `None` for the icon.
-    pub fn artwork(&self, client_root: &Path, name: Option<&str>) -> Option<PathBuf> {
+    /// Opens the game without the menu of its collection, once Steam is ready. `false` if it has
+    /// no menu or Steam does not get ready, and then `launch` is what is left.
+    pub fn launch_past_menu(&self, client_root: &Path, folder: &Path) -> bool {
+        self.in_menu
+            && steam::wake(client_root)
+            && steam::start(&folder.join(self.executable), folder, self.app_id).is_ok()
+    }
+
+    /// What Steam shows for the game: `name` is one of its files.
+    pub fn artwork(&self, client_root: &Path, name: &str) -> Option<PathBuf> {
         steam::artwork(client_root, self.app_id, name)
     }
 

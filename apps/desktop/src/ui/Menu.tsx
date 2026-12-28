@@ -4,6 +4,8 @@ import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 export interface MenuItem {
   label: string;
   icon?: LucideIcon | undefined;
+  /** In place of the icon. */
+  picture?: ReactNode;
   onSelect: () => void;
   disabled?: boolean;
   danger?: boolean;
@@ -93,6 +95,7 @@ export function Menu({ label, className = "icon-button", children, items }: Prop
                 item.onSelect();
               }}
             >
+              {item.picture}
               {item.icon && <item.icon aria-hidden="true" />}
               {item.label}
             </button>

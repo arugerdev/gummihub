@@ -158,7 +158,7 @@ Mods live inside their profile, because enabling and ordering them depends on it
 
 ## 037 · The game's artwork is not included (2026-12-26)
 
-The background, logo and icon of Kingdom Hearts III are read from the Steam cache on the computer and are not copied. So no third-party material is distributed. If they are not there, scenes drawn for GummiHub are used, which also serve as the cover. The person can choose their own images.
+The background, logo and icon of Kingdom Hearts III are read from the Steam cache on the computer and are not copied. So no third-party material is distributed. If they are not there, a plain background is used. The covers: [088](#088--official-logos-and-covers-read-from-the-computer-2026-12-29). The person can choose their own images.
 
 ## 038 · Our own title bar (2026-12-26)
 
@@ -394,6 +394,18 @@ The second game uses [Panacea and LuaBackend](kh15-25-steam.md), the loaders tha
 ## 085 · Combining changes without extracting the game (2026-12-28)
 
 To [combine changes](kh15-25-steam.md#mods-that-combine-changes), OpenKH first extracts the whole game, which takes tens of gigabytes in Kingdom Hearts II. GummiHub reads from the packages only the files that are needed, when you play. It is written in Rust, in `gummi-mixing`, instead of including OpenKH, which needs .NET: so there is no other program to install, and damaged files are rejected like any other. It begins with what published mods use the most, and the rest is rejected when it is added. What is kept of each mod is the recipe and not the result, because that depends on the other mods and on the version of the game. `md-5` is added, because that is how the packages identify each file. Consequence: if OpenKH adds kinds of change, they have to be added here too.
+
+## 086 · Each profile has its own mods (2026-12-29)
+
+A downloaded mod used to appear in every profile, turned off. The owner asked for what CurseForge does: a mod is installed in the chosen profile and is only there. When Explore is opened from a profile, everything goes to it; from outside, it asks. Repeated files are still kept only once. On updating, each profile keeps the mods that it had on, and those that none used stay off in the profile in use so as not to lose them.
+
+## 087 · The games of a collection open without its menu (2026-12-29)
+
+The menu of Square Enix lets people enter a game other than the chosen one, with the mods of another. GummiHub [starts the program of the game directly](kh15-25-steam.md), which has no protection of its own and checks the account with Steam. If Steam is not ready, the menu is used again. Consequence: Steam takes no part in the opening, so what it does with the cloud and the time played is still to be checked.
+
+## 088 · Official logos and covers, read from the computer (2026-12-29)
+
+The drawn scenes did not resemble Kingdom Hearts and are removed. The selector and the covers use the official illustrations that the computer already has: those in the Steam cache and those of the menu of 1.5+2.5, inside `Image\Mare.pkg`. They are read at that moment and neither copied nor distributed, as in 037. `png` is added to cut them out. Consequence: the two games of 2.8 share a logo, and without the games installed an icon is shown.
 
 ## Pending on the owner
 

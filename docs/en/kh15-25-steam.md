@@ -71,7 +71,11 @@ The two programs are downloaded by pressing a button in the page of the profile,
 
 ## Launch
 
-Steam opens the menu of the collection. With mods, GummiHub adds `quick_launch` with the game to the settings of Panacea right before opening, and Panacea goes straight to the game and deletes the line. Without mods nothing does that, and the menu appears.
+When you play from Steam, the menu of the collection opens. GummiHub skips it, with and without mods: it starts the program of the chosen game from its folder, with `SteamAppId` and `SteamGameId` in its environment. That is how `steam_api64.dll` lets a game run without asking Steam to open it again. Nothing is written in the folder and no protection is touched: the game still needs Steam open with the account that owns it.
+
+If Steam is closed, GummiHub opens it and waits up to 45 seconds for the session. If that fails, it asks Steam to open the collection, as before. In that case, with mods, it adds `quick_launch` to the settings of Panacea so that it goes from the menu to the game; without mods, the menu appears.
+
+> Still to be checked with the games: that Steam counts the time played, shows its overlay and syncs the cloud when they are opened this way.
 
 ## Saved games
 

@@ -55,7 +55,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
         (content?.profiles ?? []).map((profile) => ({
           key: `profile-${String(profile.id)}`,
           label: profile.name,
-          detail: t.modCount(profile.mods.length),
+          detail: t.modsOf(profile.total, profile.mods.length),
           open: () => {
             openProfile(profile.id);
           },

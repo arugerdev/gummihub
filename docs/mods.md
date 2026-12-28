@@ -30,6 +30,7 @@ La huella comprueba que el archivo no ha cambiado. No dice quién lo hizo ni si 
 
 ## Perfiles
 
+- Cada perfil tiene sus propios mods y sus versiones. Lo que se añade a uno no aparece en los demás, y quitarlo de uno no afecta al resto. El archivo de un mod que está en varios se guarda una sola vez y se borra cuando ninguno lo usa.
 - Cada entrada guarda mod, versión exacta, orden y si está activado.
 - El de arriba tiene prioridad. Al instalar recibe el número más alto: `0002-nombre-7_P.pak` va por delante de `0001-otro-3_P.pak`. El último número identifica al mod.
 - Elegir o editar un perfil no cambia el juego. Se aplica al jugar, con el [despliegue reversible](despliegue.md).
@@ -40,7 +41,7 @@ La huella comprueba que el archivo no ha cambiado. No dice quién lo hizo ni si 
 
 GummiHub guarda los mods activados, su versión y su orden cada vez que se instala el perfil, y también antes de sustituirlo al importar, restaurar o seguir sin los archivos que faltan. Conserva los 10 últimos de cada perfil y no repite dos iguales.
 
-Mientras un estado use una versión, esa versión no se puede borrar suelta. Desinstalar el mod entero sí es posible: al restaurar se pedirá su archivo. Las partidas no forman parte de estos estados: tienen [sus propias copias](partidas.md).
+Mientras un estado use una versión, esa versión no se puede borrar suelta. Quitar el mod entero del perfil sí es posible: si al restaurar ya no está su archivo, se pedirá. Las partidas no forman parte de estos estados: tienen [sus propias copias](partidas.md).
 
 ## Conflictos
 

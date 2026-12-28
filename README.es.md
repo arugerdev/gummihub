@@ -13,9 +13,14 @@
 
 </div>
 
-GummiHub es un launcher y gestor de mods de código abierto para Kingdom Hearts en Windows. Guarda tus mods, los combina en perfiles e inicia el juego por Steam con los que elijas. Quita del juego lo que puso y hace una copia de tus partidas antes de jugar con mods.
+GummiHub es un launcher y gestor de mods de código abierto para Kingdom Hearts en Windows. Guarda tus mods, los combina en perfiles e inicia el juego de Steam con los que elijas. Quita del juego lo que puso y hace una copia de tus partidas antes de jugar con mods.
 
-El primer juego compatible es **Kingdom Hearts III + Re Mind** en Steam.
+Funciona con las versiones de Steam. **Kingdom Hearts III + Re Mind** es el más probado. Desde la 0.2.0 admite además, **de forma experimental**:
+
+- De [HD 1.5+2.5 ReMIX](docs/kh15-25-steam.md): Kingdom Hearts, Re:Chain of Memories, Kingdom Hearts II y Birth by Sleep.
+- De [HD 2.8 Final Chapter Prologue](docs/kh28-steam.md): Dream Drop Distance y 0.2 Birth by Sleep.
+
+La red de la comunidad y GummiForge son, por ahora, solo para Kingdom Hearts III.
 
 > [!IMPORTANT]
 > **GummiHub es una beta.** [Descárgalo](https://gummihub.aruger.dev/es) desde su web. Se ha probado en un equipo, y con un mod dentro del juego. Guarda tu propia copia de tus partidas y consulta el [estado](#estado) antes de usarlo.
@@ -29,20 +34,20 @@ El primer juego compatible es **Kingdom Hearts III + Re Mind** en Steam.
 | <img src="assets/screenshots/profile-es.webp" alt="Un perfil con su tabla de mods, versiones y prioridad" width="100%"> | <img src="assets/screenshots/create-es.webp" alt="GummiForge: comprobar, simular y empaquetar un mod" width="100%"> |
 | Activa mods, cambia su prioridad y mira cuáles comparten archivos.                                                      | Busca errores y conflictos, simula la instalación y crea el paquete.                                                |
 
-<sub>Capturas de la aplicación con un juego simulado y mods inventados.</sub>
+<sub>Capturas de la versión 0.1, con un juego simulado y mods inventados.</sub>
 
 ## Qué hace
 
-|     | Función                  | Qué hace                                                                                                                                      |
-| --- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🎮  | **Jugar con o sin mods** | Encuentra el juego, prepara el perfil y lo inicia por Steam. [Cómo](docs/kh3-steam.md)                                                        |
-| 🧩  | **Biblioteca de mods**   | PAK, ZIP, scripts Lua, mods en C++ y el cargador UE4SS, con sus versiones y dependencias. [Cómo](docs/mods.md)                                |
-| 🗂️  | **Perfiles**             | Varias combinaciones de mods, con prioridad, comparación y vuelta a un estado anterior. Se comparten en un archivo. [Cómo](docs/gummipack.md) |
-| ↩️  | **Cambios reversibles**  | Anota cada archivo que pone en el juego. Si algo se corta a medias, lo recupera al volver a abrir. [Cómo](docs/despliegue.md)                 |
-| 💾  | **Copias de partidas**   | Copia tus partidas antes de jugar con mods y avisa antes de sustituir una más reciente. [Cómo](docs/partidas.md)                              |
-| ⬇️  | **Descargas**            | Trae los mods revisados de la red, comprueba cada archivo y continúa las descargas cortadas. [Cómo](docs/descargas.md)                        |
-| 🔨  | **GummiForge**           | Comprueba y empaqueta tus propios mods, desde la aplicación o la terminal. [Cómo](docs/gummiforge.md)                                         |
-| 🌐  | **Comunidad y nube**     | Perfiles, capturas y retos con revisión previa, y los mismos perfiles en varios equipos. [Cómo](docs/gumminet.md)                             |
+|     | Función                  | Qué hace                                                                                                                                                   |
+| --- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🎮  | **Jugar con o sin mods** | Encuentra el juego, prepara el perfil y lo inicia. [Cómo](docs/kh3-steam.md)                                                                               |
+| 🧩  | **Biblioteca de mods**   | PAK, ZIP, scripts Lua, mods en C++ y el cargador UE4SS, con sus versiones y dependencias. [Cómo](docs/mods.md)                                             |
+| 🗂️  | **Perfiles**             | Cada uno con sus propios mods y versiones, con prioridad, comparación y vuelta a un estado anterior. Se comparten en un archivo. [Cómo](docs/gummipack.md) |
+| ↩️  | **Cambios reversibles**  | Anota cada archivo que pone en el juego. Si algo se corta a medias, lo recupera al volver a abrir. [Cómo](docs/despliegue.md)                              |
+| 💾  | **Copias de partidas**   | Copia tus partidas antes de jugar con mods y avisa antes de sustituir una más reciente. [Cómo](docs/partidas.md)                                           |
+| ⬇️  | **Descargas**            | Trae los mods revisados de la red, comprueba cada archivo y continúa las descargas cortadas. [Cómo](docs/descargas.md)                                     |
+| 🔨  | **GummiForge**           | Comprueba y empaqueta tus propios mods, desde la aplicación o la terminal. [Cómo](docs/gummiforge.md)                                                      |
+| 🌐  | **Comunidad y nube**     | Perfiles, capturas y retos con revisión previa, y los mismos perfiles en varios equipos. [Cómo](docs/gumminet.md)                                          |
 
 La interfaz está en español e inglés, con temas claro y oscuro, texto más grande y manejo con teclado.
 
@@ -51,9 +56,10 @@ La interfaz está en español e inglés, con temas claro y oscuro, texto más gr
 | Parte                                                | Situación                                                                         |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Detectar KH3 en Steam                                | Probado con el juego real                                                         |
+| Los otros seis juegos                                | Experimental: probados con archivos simulados, sin mods dentro del juego          |
 | Biblioteca, perfiles, descargas, copias y GummiForge | Hecho y probado con archivos simulados                                            |
 | Que los mods funcionen **dentro del juego**          | Probado con un mod PAK. Sin probar los mods con código ni el orden entre dos mods |
-| Red de la comunidad                                  | Abierta desde el 2026-12-27. Empieza sin mods                                     |
+| Red de la comunidad                                  | Abierta desde el 2026-12-27. Con pocos mods                                       |
 | Instalador                                           | Publicado como beta, sin firmar: Windows puede avisar al abrirlo                  |
 
 El [plan](docs/plan.md) detalla qué se ha comprobado, cómo y con qué resultado.

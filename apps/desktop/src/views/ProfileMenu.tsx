@@ -25,10 +25,10 @@ import {
   type Library,
   type Profile,
 } from "../ipc";
-import { Cover, SCENES } from "../ui/Cover";
+import { ARTS, artOf, type Art } from "../ui/Cover";
 import { Dialog } from "../ui/Dialog";
 import { Menu } from "../ui/Menu";
-import { choosePictureOf } from "../ui/picture";
+import { choosePictureOf, useArtwork } from "../ui/picture";
 import { NameForm } from "./NameForm";
 
 /** Everything that can be done with a profile, the same in its card and in its page. */
@@ -173,29 +173,20 @@ export function ProfileMenu({ profile }: { profile: Profile }) {
       {open === "cover" && (
         <Dialog title={t.actionOn(t.changeCover, profile.name)} wide onClose={close}>
           <ul className="cover-choices">
-            {SCENES.map((scene, index) => {
-              const cover = `scene:${scene}`;
-              const current =
-                profile.cover === cover ||
-                (profile.cover === null && profile.id % SCENES.length === index);
-              return (
-                <li key={scene}>
-                  <button
-                    type="button"
-                    aria-label={t.scenes[scene]}
-                    title={t.scenes[scene]}
-                    aria-pressed={current}
-                    aria-disabled={busy}
-                    onClick={() => {
-                      finish(() => setCover(profile.id, cover));
-                    }}
-                  >
-                    <Cover cover={cover} seed={0} />
-                  </button>
-                </li>
-              );
-            })}
+            {ARTS.map((art) => (
+              <CoverChoice
+                key={art}
+                art={art}
+                current={
+                  !profile.cover?.startsWith("data:") && artOf(profile.cover, hub.game) === art
+                }
+                onChoose={() => {
+                  finish(() => setCover(profile.id, `art:${art}`));
+                }}
+              />
+            ))}
           </ul>
+          <p className="aside">{t.coversNote}</p>
           <div className="actions">
             <button
               type="button"
@@ -244,5 +235,33 @@ export function ProfileMenu({ profile }: { profile: Profile }) {
         </Dialog>
       )}
     </>
+  );
+}
+
+interface ChoiceProps {
+  art: Art;
+  current: boolean;
+  onChoose: () => void;
+}
+
+/** Only the ones that this computer has. */
+function CoverChoice({ art, current, onChoose }: ChoiceProps) {
+  const { t } = useText();
+  const { busy } = useHub();
+  const url = useArtwork("cover", art);
+  if (url === null) return null;
+  return (
+    <li>
+      <button
+        type="button"
+        aria-label={t.arts[art]}
+        title={t.arts[art]}
+        aria-pressed={current}
+        aria-disabled={busy}
+        onClick={onChoose}
+      >
+        {url ? <img className="cover" src={url} alt="" /> : <div className="cover blank" />}
+      </button>
+    </li>
   );
 }

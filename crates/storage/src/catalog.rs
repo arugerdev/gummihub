@@ -14,7 +14,7 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehav
 
 use crate::{StorageError, migrate};
 
-const MIGRATIONS: [&str; 6] = [
+const MIGRATIONS: [&str; 7] = [
     "
     CREATE TABLE mod (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL) STRICT;
     CREATE TABLE version (
@@ -122,6 +122,31 @@ const MIGRATIONS: [&str; 6] = [
     CREATE TABLE owner (id INTEGER PRIMARY KEY CHECK (id = 1), game TEXT NOT NULL) STRICT;
     INSERT INTO owner SELECT 1, 'kh3-steam' WHERE EXISTS (SELECT 1 FROM mod);
 ",
+    // Until now every profile showed all the mods. One that none had goes to the active one.
+    "
+    CREATE TABLE profile_version (
+        profile INTEGER NOT NULL REFERENCES profile (id) ON DELETE CASCADE,
+        version INTEGER NOT NULL REFERENCES version (id) ON DELETE CASCADE,
+        PRIMARY KEY (profile, version)
+    ) STRICT, WITHOUT ROWID;
+    INSERT INTO profile_mod
+        SELECT active_profile.profile, mod.id,
+               (SELECT max(id) FROM version WHERE version.mod = mod.id), 0,
+               mod.id + (SELECT coalesce(max(position), 0) FROM profile_mod
+                         WHERE profile = active_profile.profile)
+        FROM mod, active_profile
+        WHERE NOT EXISTS (SELECT 1 FROM profile_mod WHERE profile_mod.mod = mod.id)
+        AND EXISTS (SELECT 1 FROM version WHERE version.mod = mod.id);
+    INSERT INTO profile_version
+        SELECT profile_mod.profile, version.id
+        FROM profile_mod JOIN version ON version.mod = profile_mod.mod;
+    CREATE TRIGGER entry_added AFTER INSERT ON profile_mod BEGIN
+        INSERT OR IGNORE INTO profile_version VALUES (new.profile, new.version);
+    END;
+    CREATE TRIGGER entry_changed AFTER UPDATE OF version ON profile_mod BEGIN
+        INSERT OR IGNORE INTO profile_version VALUES (new.profile, new.version);
+    END;
+",
 ];
 /// Each one keeps the versions it uses from being deleted.
 const MAX_RESTORE_POINTS: i64 = 10;
@@ -137,7 +162,7 @@ pub enum CatalogError {
     LastProfile,
     #[error("two of the files are versions of \"{0}\" here")]
     SameMod(String),
-    #[error("a profile or restore point needs that version, or it is the only one")]
+    #[error("the profile or one of its restore points needs that version")]
     VersionInUse,
     #[error("it no longer exists")]
     NotFound,
@@ -471,6 +496,63 @@ impl Catalog {
         found(changed)
     }
 
+    /// The versions that each profile can use: the ones that were brought for it.
+    pub fn versions_in(&self, profile: ProfileId) -> Result<BTreeSet<VersionId>> {
+        let query = "SELECT version FROM profile_version WHERE profile = ?1";
+        let mut statement = self.connection.prepare(query)?;
+        let versions = statement.query_map([profile.0], |row| Ok(VersionId(row.get(0)?)))?;
+        Ok(versions.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Lets a profile use a version, without starting to.
+    pub fn offer_version(&mut self, profile: ProfileId, version: VersionId) -> Result<()> {
+        self.connection.execute(
+            "INSERT OR IGNORE INTO profile_version VALUES (?1, ?2)",
+            [profile.0, version.0],
+        )?;
+        Ok(())
+    }
+
+    /// Takes a mod out of one profile. What no other profile needs of it is forgotten, even if
+    /// a restore point of this one names it.
+    pub fn take_out(&mut self, profile: ProfileId, mod_id: ModId) -> Result<()> {
+        let transaction = self.write()?;
+        let changed = transaction.execute(
+            "DELETE FROM profile_mod WHERE profile = ?1 AND mod = ?2",
+            [profile.0, mod_id.0],
+        )?;
+        found(changed)?;
+        transaction.execute(
+            "DELETE FROM profile_version WHERE profile = ?1
+             AND version IN (SELECT id FROM version WHERE mod = ?2)",
+            [profile.0, mod_id.0],
+        )?;
+        transaction.execute(
+            "DELETE FROM version WHERE mod = ?2
+             AND id NOT IN (SELECT version FROM profile_version)
+             AND sha256 NOT IN (SELECT sha256 FROM missing_mod)
+             AND sha256 NOT IN (
+                 SELECT sha256 FROM restore_point_mod
+                 JOIN restore_point ON restore_point.id = point WHERE profile <> ?1)",
+            [profile.0, mod_id.0],
+        )?;
+        forget_empty(&transaction)?;
+        Ok(transaction.commit()?)
+    }
+
+    /// Forgets the versions that no profile has and no restore point needs.
+    pub fn forget_unused(&mut self) -> Result<()> {
+        let transaction = self.write()?;
+        transaction.execute(
+            "DELETE FROM version WHERE id NOT IN (SELECT version FROM profile_version)
+             AND sha256 NOT IN (SELECT sha256 FROM missing_mod)
+             AND sha256 NOT IN (SELECT sha256 FROM restore_point_mod)",
+            [],
+        )?;
+        forget_empty(&transaction)?;
+        Ok(transaction.commit()?)
+    }
+
     /// Also removes it from every profile.
     pub fn remove_mod(&mut self, mod_id: ModId) -> Result<()> {
         let transaction = self.write()?;
@@ -481,15 +563,17 @@ impl Catalog {
         Ok(transaction.commit()?)
     }
 
-    pub fn remove_version(&mut self, version: VersionId) -> Result<()> {
+    /// A profile no longer keeps a version that it does not use.
+    pub fn remove_version(&mut self, profile: ProfileId, version: VersionId) -> Result<()> {
         let changed = self.connection.execute(
-            "DELETE FROM version WHERE id = ?1
-             AND NOT EXISTS (SELECT 1 FROM profile_mod WHERE version = ?1)
-             AND NOT EXISTS (SELECT 1 FROM restore_point_mod WHERE sha256 = version.sha256)
-             AND NOT EXISTS (SELECT 1 FROM missing_mod WHERE sha256 = version.sha256)
-             AND EXISTS (SELECT 1 FROM version other
-                         WHERE other.mod = version.mod AND other.id <> version.id)",
-            [version.0],
+            "DELETE FROM profile_version WHERE profile = ?1 AND version = ?2
+             AND NOT EXISTS (SELECT 1 FROM profile_mod WHERE profile = ?1 AND version = ?2)
+             AND NOT EXISTS (
+                 SELECT 1 FROM restore_point_mod
+                 JOIN restore_point ON restore_point.id = point
+                 JOIN version ON version.sha256 = restore_point_mod.sha256
+                 WHERE profile = ?1 AND version.id = ?2)",
+            [profile.0, version.0],
         )?;
         if changed == 0 {
             return Err(CatalogError::VersionInUse);
@@ -642,7 +726,7 @@ impl Catalog {
         found(self.connection.execute(query, [profile.0])?)
     }
 
-    /// The mods stay in the library. If it was the active one, another takes its place.
+    /// If it was the active one, another takes its place.
     pub fn remove_profile(&mut self, profile: ProfileId) -> Result<()> {
         let transaction = self.write()?;
         let other: Option<i64> = transaction
@@ -804,6 +888,12 @@ fn entries(connection: &Connection, profile: ProfileId) -> Result<Vec<ProfileEnt
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+fn forget_empty(transaction: &Transaction<'_>) -> Result<()> {
+    let query = "DELETE FROM mod WHERE id NOT IN (SELECT mod FROM version)";
+    transaction.execute(query, [])?;
+    Ok(())
 }
 
 fn insert_version(
@@ -1125,4 +1215,47 @@ fn require_free_name(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mods_that_no_profile_had_are_kept_off_in_the_active_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("library.db");
+        let mut old = Connection::open(&path).unwrap();
+        migrate(&mut old, &MIGRATIONS[..6]).unwrap();
+        old.execute_batch(
+            "INSERT INTO profile (id, name, pack_id) VALUES (2, 'Segundo', 'b');
+             UPDATE active_profile SET profile = 2;
+             INSERT INTO mod (id, name) VALUES (1, 'used'), (2, 'loose');
+             INSERT INTO version (id, mod, size, sha256, file_name, imported_at, for_this_game)
+             VALUES (1, 1, 1, randomblob(32), 'a', 0, 1), (2, 1, 1, randomblob(32), 'b', 0, 1),
+                    (3, 2, 1, randomblob(32), 'c', 0, 1);
+             INSERT INTO profile_mod VALUES (1, 1, 1, 1, 0);",
+        )
+        .unwrap();
+        drop(old);
+
+        let mut catalog = Catalog::open(&path, "kh3-steam").unwrap();
+        let entries = |catalog: &Catalog| -> Vec<Vec<_>> {
+            let profiles = catalog.profiles().unwrap();
+            let entries = profiles.iter().map(|profile| {
+                let entries = profile.entries.iter();
+                entries
+                    .map(|e| (e.mod_id.0, e.version.0, e.enabled))
+                    .collect()
+            });
+            entries.collect()
+        };
+        assert_eq!(entries(&catalog), [vec![(1, 1, true)], vec![(2, 3, false)]]);
+        let brought = |catalog: &Catalog, id| catalog.versions_in(ProfileId(id)).unwrap().len();
+        assert_eq!((brought(&catalog, 1), brought(&catalog, 2)), (2, 1));
+
+        catalog.take_out(ProfileId(2), ModId(2)).unwrap();
+        assert_eq!(catalog.mods().unwrap().len(), 1);
+    }
 }

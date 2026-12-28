@@ -1,12 +1,14 @@
-import { Camera, PackagePlus, Search } from "lucide-react";
+import { Camera, PackagePlus, Search, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { askCommunity, type Item, type Kind, type Order } from "../../community";
 import { useHub } from "../../hub";
 import { useText } from "../../i18n";
+import { LayoutToggle, useAsList } from "../../ui/LayoutToggle";
 import { useAnswer } from "../../useCommunity";
 import { ItemCard, Pending } from "./parts";
 
 const TYPING_MS = 350;
+const LAYOUT_KEY = "network-as-list";
 
 interface Props {
   kind: Kind;
@@ -24,6 +26,7 @@ export function Browse({ kind, challenge }: Props) {
   const [order, setOrder] = useState<Order>("recent");
   const [mine, setMine] = useState<"" | "favourites" | "following">("");
   const [forMine, setForMine] = useState(false);
+  const [asList, setAsList] = useAsList(LAYOUT_KEY);
   const signedIn = community.server?.signedIn ?? false;
   const build = network.explore?.build ?? null;
 
@@ -53,7 +56,6 @@ export function Browse({ kind, challenge }: Props) {
     <>
       {challenge === undefined && (
         <>
-          {!captures && <CodeForm />}
           <div className="toolbar">
             <label className="grow with-icon">
               <span className="visually-hidden">{t.net.search}</span>
@@ -96,6 +98,20 @@ export function Browse({ kind, challenge }: Props) {
                 {isPack && <option value="used">{t.net.mostUsed}</option>}
               </select>
             </label>
+            <LayoutToggle asList={asList} onChange={setAsList} />
+            {!captures && (
+              <button
+                type="button"
+                className="icon-button plain"
+                aria-label={t.net.haveCode}
+                title={t.net.haveCode}
+                onClick={() => {
+                  show({ kind: "code" });
+                }}
+              >
+                <Ticket aria-hidden="true" />
+              </button>
+            )}
             {kind === "mod" && signedIn && (
               <button
                 type="button"
@@ -150,6 +166,7 @@ export function Browse({ kind, challenge }: Props) {
             key={`${JSON.stringify(question)} ${String(community.turn)}`}
             first={value.items}
             more={value.more}
+            asList={asList}
             load={(page) => askCommunity("page", { ...question, page })}
           />
         </>
@@ -162,10 +179,11 @@ export function Browse({ kind, challenge }: Props) {
 interface ResultsProps {
   first: Item[];
   more: boolean;
+  asList: boolean;
   load: (page: number) => Promise<{ items: Item[]; more: boolean }>;
 }
 
-function Results({ first, more, load }: ResultsProps) {
+function Results({ first, more, asList, load }: ResultsProps) {
   const { t } = useText();
   const { network } = useHub();
   const [rest, setRest] = useState<{ items: Item[]; more: boolean; page: number } | null>(null);
@@ -175,7 +193,7 @@ function Results({ first, more, load }: ResultsProps) {
   const shown = items.filter(({ code }) => !known.has(code) && known.add(code));
   return (
     <>
-      <ul className="cards">
+      <ul className={asList ? "cards list" : "cards"}>
         {shown.map((item) => (
           <ItemCard key={item.code} item={item} />
         ))}
@@ -198,35 +216,5 @@ function Results({ first, more, load }: ResultsProps) {
         </div>
       )}
     </>
-  );
-}
-
-function CodeForm() {
-  const { t } = useText();
-  const { show } = useHub();
-  const [code, setCode] = useState("");
-  return (
-    <form
-      className="fields code-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        show({ kind: "publication", code });
-      }}
-    >
-      <label>
-        <span>{t.net.haveCode}</span>
-        <input
-          required
-          spellCheck={false}
-          maxLength={20}
-          placeholder="ABCD-2345"
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value);
-          }}
-        />
-      </label>
-      <button type="submit">{t.net.openCode}</button>
-    </form>
   );
 }

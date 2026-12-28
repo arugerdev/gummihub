@@ -25,6 +25,8 @@ gummi-saves.workspace = true
 gummi-storage.workspace = true
 # Keeps the session of the community in the credentials of Windows.
 keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+# Cuts the logos and covers out of the pictures of the installed games.
+png = "0.18"
 # Draws what an authenticator reads to add an account.
 qrcode = { version = "0.14", default-features = false }
 serde = { version = "1.0", features = ["derive"] }

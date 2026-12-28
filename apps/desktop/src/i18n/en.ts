@@ -15,7 +15,7 @@ const inCollection = (game: string, collection = REMIX) => ({
   loaderNote: `GummiHub has not been tested yet with the current version of ${game} on Steam. If the game closes when it opens, turn it off.`,
   needsLoader: (name: string) =>
     `${name} needs a program that loads the mods in the game, and it is not turned on.`,
-  launchNote: `Steam sells this game inside "${collection}". With mods it opens directly; without them the menu of the collection appears, where you choose ${game}. The games of the collection share a folder, so playing one takes out the mods of the others. Your libraries do not change.`,
+  launchNote: `Steam sells this game inside "${collection}". GummiHub opens ${game} directly, without going through the menu of the collection. The games of the collection share a folder, so playing one takes out the mods of the others. Your libraries do not change.`,
 });
 
 export const en: typeof es = {
@@ -69,7 +69,7 @@ export const en: typeof es = {
       bringLoaderNote: "",
       loaderNote: "",
       needsLoader: (name) => `${name} has code, and this game does not support it.`,
-      launchNote: `Steam sells this game inside "${PROLOGUE}" and opens the menu of the collection, where you choose 0.2, also with mods. It shares a folder with Dream Drop Distance, so playing one takes out the mods of the other. Your libraries do not change.`,
+      launchNote: `Steam sells this game inside "${PROLOGUE}". GummiHub opens it directly, without going through the menu of the collection. It shares a folder with Dream Drop Distance, so playing one takes out the mods of the other. Your libraries do not change.`,
     },
   },
   mods: "Mods",
@@ -126,6 +126,12 @@ export const en: typeof es = {
   launchNotSeenTitle: "The game has not appeared yet",
 
   modCount: (count) => (count === 0 ? "No mods" : count === 1 ? "1 mod" : `${String(count)} mods`),
+  modsOf: (total, on) => {
+    const all = total === 0 ? "No mods" : total === 1 ? "1 mod" : `${String(total)} mods`;
+    if (on === total) return all;
+    if (on === 0) return `${all}, ${total === 1 ? "off" : "none on"}`;
+    return `${all}, ${String(on)} on`;
+  },
   modsOnCount: (count) =>
     count === 0 ? "No mods on" : count === 1 ? "1 mod on" : `${String(count)} mods on`,
   searchProfile: "Search profile",
@@ -142,16 +148,25 @@ export const en: typeof es = {
   changeCover: "Change cover",
   choosePicture: "Use a picture of mine…",
   choosePictureTitle: "Choose a picture",
-  scenes: {
-    night: "Night",
-    crimson: "Red sunset",
-    island: "Island",
-    falls: "Waterfalls",
-    aurora: "Aurora",
-    dusk: "Dusk",
-    crystal: "Crystals",
-    clouds: "Clouds",
+  arts: {
+    kh3: "Kingdom Hearts III",
+    khfm: "Kingdom Hearts",
+    recom: "Re:Chain of Memories",
+    days: "358/2 Days",
+    kh2: "Kingdom Hearts II",
+    bbs: "Birth by Sleep",
+    recoded: "Re:coded",
+    remix: "HD 1.5+2.5 ReMIX",
+    prologue: "HD 2.8 Final Chapter Prologue",
+    "khfm-pattern": "Kingdom Hearts pattern",
+    "recom-pattern": "Re:Chain of Memories pattern",
+    "days-pattern": "358/2 Days pattern",
+    "kh2-pattern": "Kingdom Hearts II pattern",
+    "bbs-pattern": "Birth by Sleep pattern",
+    "recoded-pattern": "Re:coded pattern",
   },
+  coversNote:
+    "These are the official illustrations on this computer: the ones from Steam and the ones in the menu of the games that you have installed.",
   whereYouAre: "Where you are",
   compare: "Compare",
   noRestorePoints: "There are none yet. The first one is saved when you play with this profile.",
@@ -227,7 +242,7 @@ export const en: typeof es = {
   backdrop: "Background of Home",
   backdrops: {
     steam: "The artwork from Steam",
-    scene: "A GummiHub drawing",
+    plain: "Plain",
     picture: "A picture of mine",
   },
   otherPicture: "Choose another picture…",
@@ -390,7 +405,10 @@ export const en: typeof es = {
     'Everything is kept on this computer, except what you publish or sync on the GummiHub network. In the game folder it creates ".gummihub", to be able to undo its changes, and "~GummiHub", with the PAK mods. If you use UE4SS, also "ue4ss" and "dwmapi.dll", next to the executable. In the games of 1.5+2.5 and in Dream Drop Distance it creates "GummiHub" and, next to the executable, the programs that load the mods. Saved games only change when you restore a copy.',
 
   activeProfile: "Profile",
-  noModsYet: "Your library has no mods yet.",
+  noModsYet: "This profile has no mods yet.",
+  addingTo: "Adding mods to",
+  backToProfile: "Back to the profile",
+  stopAdding: "Stop adding to this profile",
   pendingAdded: (names, size) => `Going into the game: ${names} (${size}).`,
   pendingOtherGames: (games) =>
     `The mods of ${games}, which uses the same folder, will leave the game. They stay in their library.`,
@@ -583,14 +601,13 @@ export const en: typeof es = {
   rename: "Rename",
   modName: "Mod name",
   uninstall: "Uninstall",
-  uninstallBody: "It will be deleted from your library with all its versions.",
-  uninstallUsedBody: (profiles) =>
-    `It will be deleted from your library with all its versions and will no longer be in ${profiles}. It will leave the game the next time you play.`,
+  uninstallBody:
+    "It will only be taken out of this profile, with the versions that it has here. The other profiles keep theirs. It will leave the game the next time you play.",
   save: "Save",
   actionOn: (action, name) => `${action}: ${name}`,
 
   profilesBody:
-    'Each profile remembers which mods you use, their order and their exact version. Switching profile does not touch the game until you press "Play".',
+    'Each profile has its own mods, with their order and their exact version. What you install in one does not appear in the others. Switching profile does not touch the game until you press "Play".',
   profileName: "Profile name",
   create: "Create",
   active: "In use",
@@ -599,7 +616,7 @@ export const en: typeof es = {
   copyName: (name) => `${name.slice(0, 50)} (copy)`,
   remove: "Delete",
   removeProfile: "Delete profile",
-  removeProfileBody: "The mods stay in your library and in the other profiles.",
+  removeProfileBody: "Its mods will be deleted too. The other profiles keep theirs.",
 
   profileIncomplete: (count) =>
     count === 1
@@ -665,8 +682,8 @@ export const en: typeof es = {
   close: "Close",
   readingFiles: "Opening and checking files…",
   restorePointsTitle: "Previous states",
-  uninstallSaved: (profiles) =>
-    `There are previous states of ${profiles} that use it: to go back to them you will have to get its file again.`,
+  uninstallSaved:
+    "A restore point of this profile uses it. If you go back to it, you will have to download it again.",
 
   exploreBody:
     "Kingdom Hearts III mods in the sources you add. GummiHub only connects when you ask it to here, and it does not review whether what others publish is safe.",
@@ -743,8 +760,7 @@ export const en: typeof es = {
   addTo: (profile) => `Add to "${profile}"`,
   complete: "Add",
   discard: "Discard",
-  askedForProfile: (profile) =>
-    `You asked for it while using the profile "${profile}", so it was not added by itself.`,
+  profileGone: "The profile that you asked for it for no longer exists.",
   hashMatched:
     "It is exactly the published file: its SHA-256 matches. That does not say if it is safe.",
   hashWillBeChecked: "At the end it will be checked with the published SHA-256.",
@@ -856,6 +872,8 @@ export const en: typeof es = {
   },
 
   recalled: {
+    removeBody:
+      "It will be taken out of all your profiles and its file will be deleted. It will leave the game the next time you play.",
     title: "A mod in your library was withdrawn for being harmful",
     severalTitle: "Several mods in your library were withdrawn for being harmful",
     body: "The community recommends not using it any more. GummiHub does not remove anything by itself.",
@@ -914,7 +932,12 @@ export const en: typeof es = {
     noCaptures: "There are no captures yet.",
     packsNote:
       "A shared profile only says which mods it has and in which order. Being approved does not guarantee that its mods are safe or that they work.",
-    haveCode: "Do you have a code?",
+    haveCode: "Open with a code",
+    codeNote: "Write the code that you were given",
+    inProfiles: (count) => (count === 1 ? "In 1 profile" : `In ${String(count)} profiles`),
+    installed: "Installed",
+    installNote: "It will only be installed in the profile that you choose.",
+    createAndInstall: "Create and install",
     openCode: "Open",
 
     publication: "Publication",
@@ -1102,8 +1125,8 @@ export const en: typeof es = {
     },
     differs:
       "This computer does not see the same inside as the server. Do not approve it without knowing why.",
-    addToTry: "Add to my library to try it",
-    addedToTry: "Added to your library. Try it in a separate profile.",
+    addToTry: "Add to this profile to try it",
+    addedToTry: "Added to the profile in use.",
     refusedBefore: "This same file was already rejected or withdrawn before.",
     ownWarning:
       "It is yours. You can approve it because you run the community, and it will be recorded.",

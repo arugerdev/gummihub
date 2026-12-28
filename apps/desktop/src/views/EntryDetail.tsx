@@ -29,19 +29,20 @@ export function mainRelease(entry: Entry) {
 }
 
 function useFile(entry: Entry, release: Release | undefined) {
-  const { network, library } = useHub();
-  const profile = library.content?.activeProfile;
+  const { network, library, into } = useHub();
+  const profile = into?.id ?? library.content?.activeProfile;
   return {
     canDownload: profile !== undefined,
     /** One that failed can be asked for again. */
     queued: (file: File): Queued | undefined =>
       network.downloads?.find(
-        ({ stage, origin, file: name }) =>
+        ({ stage, origin, file: name, profile: other }) =>
           stage !== "failed" &&
           origin.provider === entry.provider &&
           origin.project === entry.project &&
           origin.release === release?.tag &&
-          name === file.name,
+          name === file.name &&
+          other === profile,
       ),
     download: (file: File) => {
       if (profile === undefined || !release) return;

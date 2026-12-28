@@ -201,15 +201,21 @@ impl Library {
     /// Brings in what there is in a PAK, a ZIP or a folder, and turns it on in the active
     /// profile. What has code waits for the user to accept it, and variants for them to choose.
     pub fn import(&mut self, source: &Path) -> Result<Vec<Imported>> {
-        self.import_over(source, &[])
+        let active = self.catalog.active_profile()?;
+        self.import_over(active, source, &[])
     }
 
-    /// The same, but what is called like one of the mods of `known` is another version of it.
-    /// It stays on or off as it was.
-    pub fn import_over(&mut self, source: &Path, known: &[ModId]) -> Result<Vec<Imported>> {
+    /// The same in a given profile, but what is called like one of the mods of `known` is
+    /// another version of it. In a profile that had it, it stays on or off as it was.
+    pub fn import_over(
+        &mut self,
+        profile: ProfileId,
+        source: &Path,
+        known: &[ModId],
+    ) -> Result<Vec<Imported>> {
         let _lock = self.lock()?;
+        let before = self.profile(profile)?;
         let arrivals = self.receive(source)?;
-        let active = self.catalog.active_profile()?;
         let mut namesakes = self.catalog.mods()?;
         namesakes.retain(|other| known.contains(&other.id));
         let only_loader = arrivals.iter().all(|a| !a.has(Role::Script));
@@ -234,26 +240,29 @@ impl Library {
             let namesake = namesake.map(|other| other.id);
             let relative = relative.or(namesake);
             let loader = arrival.is_loader();
-            let spare = loader && !only_loader && self.is_on(active, relative)?;
+            let spare = loader && !only_loader && self.is_on(profile, relative)?;
             let (mod_id, version) = match (known, relative) {
-                (Some((mod_id, version)), _) => (mod_id, Some(version)),
+                (Some(known), _) => known,
                 (None, Some(mod_id)) => {
                     let version = arrival.as_version(self.game);
-                    (mod_id, Some(self.catalog.add_version(mod_id, version)?))
+                    (mod_id, self.catalog.add_version(mod_id, version)?)
                 }
                 (None, None) => {
                     let version = arrival.as_version(self.game);
-                    (self.catalog.add_mod(&arrival.name, version)?, None)
+                    self.catalog.add_mod(&arrival.name, version)?;
+                    let added = self.catalog.version_with(arrival.content)?;
+                    added.ok_or(CatalogError::NotFound)?
                 }
             };
-            if let Some(version) = version
-                && !spare
-            {
-                self.catalog.use_version(active, mod_id, version)?;
+            if spare {
+                self.catalog.offer_version(profile, version)?;
+            } else {
+                self.catalog.use_version(profile, mod_id, version)?;
             }
+            let was_here = before.entries.iter().any(|entry| entry.mod_id == mod_id);
             let (name, allowed) = self.describe(mod_id, arrival.content)?;
-            if allowed && !is_variant && !spare && namesake.is_none() {
-                self.catalog.set_enabled(active, mod_id, true)?;
+            if allowed && !is_variant && !spare && (namesake.is_none() || !was_here) {
+                self.catalog.set_enabled(profile, mod_id, true)?;
             }
             imported.push(Imported {
                 mod_id,
@@ -261,11 +270,12 @@ impl Library {
                 content: arrival.content,
                 arrival: match (known, relative) {
                     _ if spare => ArrivalKind::SpareLoader,
+                    // Another profile may have it.
+                    _ if !was_here => ArrivalKind::New,
                     (Some(_), _) => ArrivalKind::Known,
-                    (None, Some(_)) => ArrivalKind::Update,
-                    (None, None) => ArrivalKind::New,
+                    (None, _) => ArrivalKind::Update,
                 },
-                enabled: self.is_on(active, Some(mod_id))?,
+                enabled: self.is_on(profile, Some(mod_id))?,
                 waits_for_consent: !allowed,
             });
         }
@@ -305,9 +315,13 @@ impl Library {
         Ok((owner.name, allowed))
     }
 
-    /// Adds a version to a mod and uses it in the active profile. The other profiles keep
-    /// the version they had.
-    pub fn update(&mut self, mod_id: ModId, source: &Path) -> Result<VersionId> {
+    /// Adds a version to a mod and uses it in a profile. The others keep the version they had.
+    pub fn update(
+        &mut self,
+        profile: ProfileId,
+        mod_id: ModId,
+        source: &Path,
+    ) -> Result<VersionId> {
         let _lock = self.lock()?;
         let mut arrivals = self.receive(source)?;
         let mods = self.catalog.mods()?;
@@ -344,20 +358,36 @@ impl Library {
                 .catalog
                 .add_version(mod_id, arrival.as_version(self.game))?,
         };
-        let active = self.catalog.active_profile()?;
-        self.catalog.use_version(active, mod_id, version)?;
+        self.catalog.use_version(profile, mod_id, version)?;
         Ok(version)
     }
 
+    /// Takes a mod out of a profile, and deletes its files if no other one needs them.
+    pub fn take_out(&mut self, profile: ProfileId, mod_id: ModId) -> Result<()> {
+        let _lock = self.lock()?;
+        self.catalog.take_out(profile, mod_id)?;
+        self.sweep()
+    }
+
+    /// With the mods that only it had.
+    pub fn remove_profile(&mut self, profile: ProfileId) -> Result<()> {
+        let _lock = self.lock()?;
+        self.catalog.remove_profile(profile)?;
+        self.catalog.forget_unused()?;
+        self.sweep()
+    }
+
+    /// From every profile.
     pub fn remove_mod(&mut self, mod_id: ModId) -> Result<()> {
         let _lock = self.lock()?;
         self.catalog.remove_mod(mod_id)?;
         self.sweep()
     }
 
-    pub fn remove_version(&mut self, version: VersionId) -> Result<()> {
+    pub fn remove_version(&mut self, profile: ProfileId, version: VersionId) -> Result<()> {
         let _lock = self.lock()?;
-        self.catalog.remove_version(version)?;
+        self.catalog.remove_version(profile, version)?;
+        self.catalog.forget_unused()?;
         self.sweep()
     }
 

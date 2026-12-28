@@ -15,7 +15,7 @@ const inCollection = (game: string, collection = REMIX) => ({
   loaderNote: `GummiHub todavía no se ha probado con la versión actual de ${game} en Steam. Si el juego se cierra al abrirse, desactívalo.`,
   needsLoader: (name: string) =>
     `${name} necesita un programa que carga los mods en el juego, y no está activado.`,
-  launchNote: `Steam vende este juego dentro de «${collection}». Con mods se abre directamente; sin ellos aparece el menú de la colección, donde eliges ${game}. Los juegos de la colección comparten carpeta, así que al jugar a uno salen los mods de los demás. Tus bibliotecas no cambian.`,
+  launchNote: `Steam vende este juego dentro de «${collection}». GummiHub abre ${game} directamente, sin pasar por el menú de la colección. Los juegos de la colección comparten carpeta, así que al jugar a uno salen los mods de los demás. Tus bibliotecas no cambian.`,
 });
 
 export const es = {
@@ -71,7 +71,7 @@ export const es = {
       bringLoaderNote: "",
       loaderNote: "",
       needsLoader: (name: string) => `${name} lleva código, y este juego no lo admite.`,
-      launchNote: `Steam vende este juego dentro de «${PROLOGUE}» y abre el menú de la colección, donde eliges 0.2, también con mods. Comparte carpeta con Dream Drop Distance, así que al jugar a uno salen los mods del otro. Tus bibliotecas no cambian.`,
+      launchNote: `Steam vende este juego dentro de «${PROLOGUE}». GummiHub lo abre directamente, sin pasar por el menú de la colección. Comparte carpeta con Dream Drop Distance, así que al jugar a uno salen los mods del otro. Tus bibliotecas no cambian.`,
     },
   },
   mods: "Mods",
@@ -132,6 +132,12 @@ export const es = {
 
   modCount: (count: number) =>
     count === 0 ? "Sin mods" : count === 1 ? "1 mod" : `${String(count)} mods`,
+  modsOf: (total: number, on: number) => {
+    const all = total === 0 ? "Sin mods" : total === 1 ? "1 mod" : `${String(total)} mods`;
+    if (on === total) return all;
+    if (on === 0) return `${all}, ${total === 1 ? "desactivado" : "ninguno activado"}`;
+    return `${all}, ${String(on)} ${on === 1 ? "activado" : "activados"}`;
+  },
   modsOnCount: (count: number) =>
     count === 0
       ? "Ningún mod activado"
@@ -152,16 +158,25 @@ export const es = {
   changeCover: "Cambiar portada",
   choosePicture: "Usar una imagen mía…",
   choosePictureTitle: "Elige una imagen",
-  scenes: {
-    night: "Noche",
-    crimson: "Atardecer rojo",
-    island: "Isla",
-    falls: "Cascadas",
-    aurora: "Aurora",
-    dusk: "Crepúsculo",
-    crystal: "Cristales",
-    clouds: "Nubes",
+  arts: {
+    kh3: "Kingdom Hearts III",
+    khfm: "Kingdom Hearts",
+    recom: "Re:Chain of Memories",
+    days: "358/2 Days",
+    kh2: "Kingdom Hearts II",
+    bbs: "Birth by Sleep",
+    recoded: "Re:coded",
+    remix: "HD 1.5+2.5 ReMIX",
+    prologue: "HD 2.8 Final Chapter Prologue",
+    "khfm-pattern": "Estampado de Kingdom Hearts",
+    "recom-pattern": "Estampado de Re:Chain of Memories",
+    "days-pattern": "Estampado de 358/2 Days",
+    "kh2-pattern": "Estampado de Kingdom Hearts II",
+    "bbs-pattern": "Estampado de Birth by Sleep",
+    "recoded-pattern": "Estampado de Re:coded",
   },
+  coversNote:
+    "Son las ilustraciones oficiales que hay en este ordenador: las de Steam y las del menú de los juegos que tienes instalados.",
   whereYouAre: "Dónde estás",
   compare: "Comparar",
   noRestorePoints: "Todavía no hay ninguno. El primero se guarda al jugar con este perfil.",
@@ -238,7 +253,7 @@ export const es = {
   backdrop: "Fondo de Inicio",
   backdrops: {
     steam: "La ilustración de Steam",
-    scene: "Un dibujo de GummiHub",
+    plain: "Liso",
     picture: "Una imagen mía",
   },
   otherPicture: "Elegir otra imagen…",
@@ -402,7 +417,10 @@ export const es = {
     "Todo se guarda en este equipo, salvo lo que tú publicas o sincronizas en la red de GummiHub. En la carpeta del juego crea «.gummihub», para poder deshacer sus cambios, y «~GummiHub», con los mods PAK. Si usas UE4SS, también «ue4ss» y «dwmapi.dll», junto al ejecutable. En los juegos de 1.5+2.5 y en Dream Drop Distance crea «GummiHub» y, junto al ejecutable, los programas que cargan los mods. Las partidas solo se cambian cuando tú restauras una copia.",
 
   activeProfile: "Perfil",
-  noModsYet: "Todavía no tienes mods en la biblioteca.",
+  noModsYet: "Este perfil todavía no tiene mods.",
+  addingTo: "Añadiendo mods a",
+  backToProfile: "Volver al perfil",
+  stopAdding: "Dejar de añadir a este perfil",
   pendingAdded: (names: string, size: string) => `Entrará en el juego: ${names} (${size}).`,
   pendingOtherGames: (games: string) =>
     `Saldrán del juego los mods de ${games}, que usa la misma carpeta. Siguen en su biblioteca.`,
@@ -600,14 +618,13 @@ export const es = {
   rename: "Cambiar nombre",
   modName: "Nombre del mod",
   uninstall: "Desinstalar",
-  uninstallBody: "Se borrará de tu biblioteca con todas sus versiones.",
-  uninstallUsedBody: (profiles: string) =>
-    `Se borrará de tu biblioteca con todas sus versiones y dejará de estar en ${profiles}. Saldrá del juego la próxima vez que juegues.`,
+  uninstallBody:
+    "Se quitará solo de este perfil, con las versiones que tiene aquí. Los demás perfiles conservan el suyo. Saldrá del juego la próxima vez que juegues.",
   save: "Guardar",
   actionOn: (action: string, name: string) => `${action}: ${name}`,
 
   profilesBody:
-    "Cada perfil recuerda qué mods usas, su orden y su versión exacta. Cambiar de perfil no toca el juego hasta que pulses «Jugar».",
+    "Cada perfil tiene sus propios mods, con su orden y su versión exacta. Lo que instales en uno no aparece en los demás. Cambiar de perfil no toca el juego hasta que pulses «Jugar».",
   profileName: "Nombre del perfil",
   create: "Crear",
   active: "En uso",
@@ -616,7 +633,7 @@ export const es = {
   copyName: (name: string) => `${name.slice(0, 50)} (copia)`,
   remove: "Eliminar",
   removeProfile: "Eliminar perfil",
-  removeProfileBody: "Los mods seguirán en tu biblioteca y en los demás perfiles.",
+  removeProfileBody: "Se borrarán también sus mods. Los demás perfiles conservan los suyos.",
 
   profileIncomplete: (count: number) =>
     count === 1
@@ -681,8 +698,8 @@ export const es = {
   close: "Cerrar",
   readingFiles: "Abriendo y comprobando archivos…",
   restorePointsTitle: "Estados anteriores",
-  uninstallSaved: (profiles: string) =>
-    `Hay estados anteriores de ${profiles} que lo usan: para volver a ellos tendrás que conseguir otra vez su archivo.`,
+  uninstallSaved:
+    "Un punto de restauración de este perfil lo usa. Si vuelves a él, tendrás que descargarlo otra vez.",
 
   exploreBody:
     "Mods de Kingdom Hearts III en los orígenes que tú añadas. GummiHub solo se conecta cuando se lo pides aquí, y no revisa si lo que publican otros es seguro.",
@@ -760,8 +777,7 @@ export const es = {
   addTo: (profile: string) => `Añadir a «${profile}»`,
   complete: "Añadir",
   discard: "Descartar",
-  askedForProfile: (profile: string) =>
-    `Lo pediste con el perfil «${profile}» en uso, así que no se ha añadido solo.`,
+  profileGone: "El perfil para el que lo pediste ya no existe.",
   hashMatched:
     "Es exactamente el archivo publicado: su SHA-256 coincide. Eso no dice si es seguro.",
   hashWillBeChecked: "Al terminar se comprobará con el SHA-256 publicado.",
@@ -876,6 +892,8 @@ export const es = {
   },
 
   recalled: {
+    removeBody:
+      "Se quitará de todos tus perfiles y se borrará su archivo. Saldrá del juego la próxima vez que juegues.",
     title: "Un mod de tu biblioteca se ha retirado por ser dañino",
     severalTitle: "Varios mods de tu biblioteca se han retirado por ser dañinos",
     body: "La comunidad recomienda dejar de usarlo. GummiHub no quita nada por su cuenta.",
@@ -934,7 +952,12 @@ export const es = {
     noCaptures: "Todavía no hay capturas.",
     packsNote:
       "Un perfil compartido solo dice qué mods lleva y en qué orden. Que esté aprobado no garantiza que sus mods sean seguros ni que funcionen.",
-    haveCode: "¿Tienes un código?",
+    haveCode: "Abrir con un código",
+    codeNote: "Escribe el código que te han pasado",
+    inProfiles: (count: number) => (count === 1 ? "En 1 perfil" : `En ${String(count)} perfiles`),
+    installed: "Instalado",
+    installNote: "Se instalará solo en el perfil que elijas.",
+    createAndInstall: "Crear e instalar",
     openCode: "Abrir",
 
     publication: "Publicación",
@@ -1125,8 +1148,8 @@ export const es = {
         "El antivirus de Windows no ha podido analizarlo: puede que uses otro. Abre la carpeta y analízalo con el tuyo.",
     },
     differs: "Este equipo no ve dentro lo mismo que el servidor. No lo apruebes sin saber por qué.",
-    addToTry: "Añadir a mi biblioteca para probarlo",
-    addedToTry: "Añadido a tu biblioteca. Pruébalo en un perfil aparte.",
+    addToTry: "Añadir a este perfil para probarlo",
+    addedToTry: "Añadido al perfil en uso.",
     refusedBefore: "Este mismo archivo ya se rechazó o se retiró antes.",
     ownWarning: "Es tuyo. Puedes aprobarlo porque administras la comunidad, y quedará anotado.",
     checks: {

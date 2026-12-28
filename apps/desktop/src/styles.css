@@ -402,10 +402,25 @@ details[open] > summary {
   font-weight: 400;
 }
 
-.game-icon {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.4rem;
+.game-logo {
+  display: grid;
+  flex: none;
+  width: 3.6rem;
+  height: 2.5rem;
+  place-items: center;
+}
+
+.game-button > .game-logo {
+  flex: none;
+}
+
+.game-logo img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+:root[data-theme="light"] .game-logo img {
+  filter: drop-shadow(0 0 2px rgb(20 30 60 / 0.7));
 }
 
 .sidebar nav {
@@ -898,7 +913,7 @@ label.field > span {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(16.5rem, 100%), 1fr));
   gap: 1.1rem;
 }
 
@@ -978,7 +993,7 @@ button.card-open:focus-visible::after {
   padding: 0.85rem 0.95rem 0.95rem;
 }
 
-.card-actions > button {
+.card-actions > * {
   z-index: 1;
 }
 
@@ -993,6 +1008,186 @@ button.card-open:focus-visible::after {
   overflow: hidden;
 }
 
+.one-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blank {
+  display: grid;
+  background:
+    radial-gradient(circle at 50% 35%, rgb(90 150 255 / 0.22), transparent 65%),
+    linear-gradient(160deg, #18264d, #0a0f22);
+  color: rgb(190 212 255 / 0.55);
+  place-items: center;
+}
+
+.blank svg {
+  width: 26%;
+  height: auto;
+  max-width: 3.5rem;
+  stroke-width: 1.4;
+}
+
+/* The name and the summary never change the size of a card. */
+.card.item h2,
+.card.profile h2 {
+  font-size: 1.0625rem;
+}
+
+.card.item .card-open,
+.card.profile .card-open {
+  display: block;
+  max-width: 100%;
+  padding-block: 0.1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card.item .summary {
+  height: 3em;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.facts-line {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  min-height: 1.5rem;
+  margin-top: 0.6rem;
+  padding-inline: 0.95rem;
+  font-size: 0.8125rem;
+}
+
+.facts-line > span:not(.one-line) {
+  flex: none;
+}
+
+.state-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  color: var(--good);
+  font-weight: 600;
+}
+
+/* The picture is the whole card, with what matters over it. */
+.card.profile {
+  aspect-ratio: 4 / 3;
+  border: 0;
+  background: #0a0f22;
+  color: #fff;
+  color-scheme: dark;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.card.profile > .cover {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  height: 100%;
+  border-radius: inherit;
+  aspect-ratio: auto;
+  transition: scale 250ms;
+}
+
+.card.profile:hover > .cover {
+  scale: 1.04;
+}
+
+.card.profile::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    0deg,
+    rgb(4 7 20 / 0.96) 12%,
+    rgb(4 7 20 / 0.78) 38%,
+    transparent 72%
+  );
+  content: "";
+}
+
+.card.profile.chosen {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 1.6rem rgb(0 225 255 / 0.25);
+}
+
+.card.profile .card-text {
+  flex: none;
+  gap: 0.1rem;
+  margin-top: auto;
+}
+
+.card.profile h2 {
+  font-size: 1.25rem;
+}
+
+.card.profile .aside {
+  color: #c9d3ee;
+}
+
+.card.profile .card-actions {
+  padding-top: 0.7rem;
+}
+
+.card.profile .card-actions .icon-button {
+  border-color: rgb(255 255 255 / 0.35);
+  background: rgb(9 12 26 / 0.7);
+}
+
+.tags {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.65rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.tag.warn {
+  background: #ffc65c;
+  color: #241500;
+}
+
+.new-card {
+  border-style: dashed;
+  border-color: var(--edge);
+  background: none;
+}
+
+.new-card button {
+  flex: 1;
+  flex-direction: column;
+  min-height: 11rem;
+  color: var(--muted);
+}
+
+.new-card svg {
+  width: 2rem;
+  height: 2rem;
+}
+
 .cards.list {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
@@ -1001,19 +1196,105 @@ button.card-open:focus-visible::after {
 .cards.list .card {
   flex-direction: row;
   align-items: center;
+  aspect-ratio: auto;
 }
 
-.cards.list .cover {
-  width: 8rem;
+.cards.list .card > .cover {
+  position: static;
+  flex: none;
+  width: 8.5rem;
+  height: auto;
   border-radius: 0.8rem 0 0 0.8rem;
+  aspect-ratio: 16 / 9;
+  scale: none;
+}
+
+.cards.list .card.profile {
+  background: var(--raised);
+  color: inherit;
+  color-scheme: inherit;
+}
+
+.cards.list .card.profile::before {
+  content: none;
+}
+
+.cards.list .card.profile .aside {
+  color: var(--muted);
+}
+
+.cards.list .card.profile .card-text {
+  margin: 0;
+}
+
+.cards.list .card.profile .card-actions .icon-button {
+  border-color: var(--edge);
+  background: none;
 }
 
 .cards.list .card-text {
+  flex: 1;
   padding-block: 0.5rem;
 }
 
+.cards.list .card.item .summary {
+  height: auto;
+  margin: 0;
+  -webkit-line-clamp: 1;
+}
+
+.cards.list .tags {
+  position: static;
+  flex: none;
+}
+
+.cards.list .facts-line {
+  flex: none;
+  max-width: 40%;
+  justify-content: end;
+  margin: 0;
+}
+
 .cards.list .card-actions {
+  flex: none;
   padding-block: 0.5rem;
+}
+
+.cards.list .card.item .card-actions {
+  min-width: 11.5rem;
+}
+
+.cards.list .new-card button {
+  flex-direction: row;
+  min-height: 3.5rem;
+}
+
+.cards.list .new-card svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.filling {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--accent-text);
+  border-radius: 0.875rem;
+  background: var(--raised);
+}
+
+.filling .cover,
+.choices .cover {
+  flex: none;
+  width: 5rem;
+  border-radius: 0.5rem;
+}
+
+.filling p {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Lists of rows */
@@ -1136,6 +1417,7 @@ main.home {
 .backdrop {
   position: absolute;
   inset: 0;
+  background: radial-gradient(circle at 78% 30%, #1b3a86, #0b1433 45%, transparent 75%);
   overflow: hidden;
 }
 
@@ -1517,6 +1799,10 @@ legend {
     clip-path: inset(50%);
   }
 
+  .game-logo {
+    width: 2.9rem;
+  }
+
   .sidebar .count {
     position: absolute;
     top: 0;
@@ -1539,7 +1825,8 @@ legend {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .download > .cover {
+  .download > .cover,
+  .cards.list .facts-line {
     display: none;
   }
 
@@ -1587,10 +1874,6 @@ legend {
 .written {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.card-text.last {
-  padding-bottom: 0.95rem;
 }
 
 .rating {
@@ -1645,10 +1928,6 @@ legend {
 
 .narrow {
   max-width: 26rem;
-}
-
-.code-form {
-  max-width: 24rem;
 }
 
 .qr {

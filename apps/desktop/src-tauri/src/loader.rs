@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::{fs, io};
 
 use gummi_core::{
-    Family, Game, ModId, ModVersion, Origin, Problem, ProfileId, Provider, Release, Role,
-    WebAddress,
+    Family, Game, Mod, ModId, ModVersion, Origin, Problem, ProfileId, Provider, Release, Role,
+    VersionId, WebAddress,
 };
 use gummi_library::{Imported, Library};
 use gummi_providers::File;
@@ -143,13 +143,13 @@ impl Program {
 
 /// Adds the settings of GummiHub for this game, unless the library already has some.
 fn add_settings(library: &mut Library, profile: ProfileId, scratch: &Path) -> Outcome<()> {
-    if find(library, Role::LoaderSettings)?.is_some() {
+    if find(library, profile, Role::LoaderSettings)?.is_some() {
         return Ok(());
     }
     let _ = fs::remove_dir_all(scratch);
     let found = write_settings(scratch)
         .map_err(|error| Failure::new("disk", error.to_string()))
-        .and_then(|()| Ok(library.import(scratch)?));
+        .and_then(|()| Ok(library.import_over(profile, scratch, &[])?));
     let _ = fs::remove_dir_all(scratch);
     accept(library, profile, &mut found?)
 }
@@ -163,7 +163,7 @@ fn write_settings(scratch: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// A mod that the user lets run is on, and what it needs is not in the library.
+/// A mod that the user lets run is on, and the profile does not have what it needs.
 pub fn is_lacking(library: &Library, profile: ProfileId) -> Outcome<bool> {
     Ok(!lacking(library, profile)?.is_empty())
 }
@@ -180,10 +180,16 @@ fn lacking(library: &Library, profile: ProfileId) -> Outcome<Vec<&'static Progra
             version.allowed && used.enabled().any(|entry| entry.version == version.id)
         })
         .collect();
+    let has = |role: Role| {
+        let mut mine = mods
+            .iter()
+            .filter(|item| used.entries.iter().any(|e| e.mod_id == item.id));
+        mine.any(|item| item.versions.iter().any(|version| version.has(role)))
+    };
     let mut found = Vec::new();
     for program in programs(library.game()) {
         let is_wanted = accepted.iter().any(|version| program.is_needed_by(version));
-        if is_wanted && find(library, program.role)?.is_none() {
+        if is_wanted && !has(program.role) {
             found.push(program);
         }
     }
@@ -196,11 +202,31 @@ fn is_needed(library: &Library, profile: ProfileId) -> Outcome<bool> {
     Ok(problems.iter().any(needs))
 }
 
-fn find(library: &Library, role: Role) -> Outcome<Option<ModId>> {
+/// The one of the profile or, if it has none, one that another profile has and may run.
+fn find(library: &Library, profile: ProfileId, role: Role) -> Outcome<Option<(ModId, VersionId)>> {
     let mods = library.catalog.mods()?;
-    let mut mods = mods.iter();
-    let found = mods.find(|item| item.versions.iter().any(|version| version.has(role)));
-    Ok(found.map(|item| item.id))
+    let used = library.profile(profile)?;
+    let has_role = |item: &&Mod| item.versions.iter().any(|version| version.has(role));
+    for item in mods.iter().filter(has_role) {
+        if let Some(entry) = used.entries.iter().find(|entry| entry.mod_id == item.id) {
+            return Ok(Some((item.id, entry.version)));
+        }
+    }
+    let mut others = mods.iter().filter(has_role).flat_map(|item| {
+        let versions = item.versions.iter();
+        versions.map(move |version| (item.id, version))
+    });
+    let found = others
+        .find(|(_, version)| version.has(role) && version.allowed && library.is_available(version));
+    Ok(found.map(|(id, version)| (id, version.id)))
+}
+
+/// `turn_on` for what was just imported.
+pub fn turn_on_for(library: &mut Library, profile: ProfileId, found: &[Imported]) -> Outcome<()> {
+    for item in found.iter().filter(|item| item.enabled) {
+        turn_on(library, profile, item.mod_id)?;
+    }
+    Ok(())
 }
 
 /// Turns on what the library has of what the mod that was just turned on needs. Only what the
@@ -217,22 +243,13 @@ pub fn turn_on(library: &mut Library, profile: ProfileId, needed_by: ModId) -> O
     }
     roles.push(Role::LoaderSettings);
     for role in roles {
-        let Some(id) = find(library, role)? else {
+        let Some((id, version)) = find(library, profile, role)? else {
             continue;
         };
-        let used = library.profile(profile)?;
-        let entry = used.entries.iter().find(|entry| entry.mod_id == id);
         let mods = library.catalog.mods()?;
-        let mut versions = mods
-            .iter()
-            .filter(|item| item.id == id)
-            .flat_map(|item| &item.versions);
-        // The same one that the list of mods shows.
-        let version = match entry {
-            Some(entry) => versions.find(|version| version.id == entry.version),
-            None => versions.next(),
-        };
-        if version.is_some_and(|version| version.allowed) {
+        let mut versions = mods.iter().flat_map(|item| &item.versions);
+        if versions.any(|known| known.id == version && known.allowed) {
+            library.catalog.use_version(profile, id, version)?;
             library.catalog.set_enabled(profile, id, true)?;
         }
     }
@@ -278,6 +295,10 @@ pub async fn bring_loader(
         let mut library = open_library(&path)?;
         let downloads = network.downloads()?;
         let profile = ProfileId(profile);
+        // Another profile may have it already.
+        for entry in library.profile(profile)?.enabled() {
+            turn_on(&mut library, profile, entry.mod_id)?;
+        }
         for program in lacking(&library, profile)? {
             if program.name == UE4SS.name {
                 add_settings(&mut library, profile, &path.with_file_name("ue4ss-kh3"))?;
@@ -410,5 +431,13 @@ mod tests {
         accept(&mut library, profile, &mut backend).unwrap();
         let used = library.profile(profile).unwrap();
         assert!(names(&library).is_empty() && library.problems(&used).unwrap().is_empty());
+
+        // Another profile takes what there is, without downloading it again.
+        let other = library.catalog.create_profile("Otro", None).unwrap();
+        let model = library.import_over(other, &folder("model"), &[]).unwrap();
+        assert_eq!(lacking(&library, other).unwrap().len(), 1);
+        turn_on_for(&mut library, other, &model).unwrap();
+        let used = library.profile(other).unwrap();
+        assert!(lacking(&library, other).unwrap().is_empty() && used.enabled().count() == 2);
     }
 }

@@ -59,7 +59,7 @@ export function ProfilePage() {
         <span aria-current="page">{profile.name}</span>
       </nav>
       <header className="profile-head">
-        <Cover cover={profile.cover} seed={profile.id} />
+        <Cover cover={profile.cover} />
         <div>
           <h1>{profile.name}</h1>
           <p className="aside">

@@ -47,9 +47,8 @@ function Recalled() {
   const { t } = useText();
   const { community, library, show } = useHub();
   // One that was removed a moment ago is no longer a problem.
-  const found = community.notices.recalled.filter(({ id }) =>
-    library.content?.mods.some((mod) => mod.id === id),
-  );
+  const found = community.notices.recalled.filter(({ id }) => library.content?.known.includes(id));
+  const here = (id: number) => library.content?.mods.some((mod) => mod.id === id);
   if (found.length === 0) return null;
   return (
     <section className="notice" role="alert">
@@ -60,28 +59,29 @@ function Recalled() {
           <li key={id} className="row">
             <p className="row-main">{t.recalled.reason(name, reason)}</p>
             <div className="actions">
-              {" "}
-              <button
-                type="button"
-                className="small"
-                aria-label={t.actionOn(t.recalled.see, name)}
-                onClick={() => {
-                  show({ kind: "mod", id });
-                }}
-              >
-                {t.recalled.see}
-              </button>
+              {here(id) && (
+                <button
+                  type="button"
+                  className="small"
+                  aria-label={t.actionOn(t.recalled.see, name)}
+                  onClick={() => {
+                    show({ kind: "mod", id });
+                  }}
+                >
+                  {t.recalled.see}
+                </button>
+              )}
               <button
                 type="button"
                 className="small danger"
                 aria-label={t.actionOn(t.recalled.remove, name)}
                 onClick={() => {
-                  show({ kind: "removeMod", id });
+                  show({ kind: "removeRecalled", id, name });
                 }}
               >
                 {t.recalled.remove}
               </button>
-            </div>{" "}
+            </div>
           </li>
         ))}
       </ul>

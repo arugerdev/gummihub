@@ -1,27 +1,22 @@
-import { FileInput, LayoutGrid, List, Play, Plus, Search } from "lucide-react";
+import { FileInput, Play, Plus, Search, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { canPlay, useHub } from "../hub";
 import { useText } from "../i18n";
 import { loadLibrary, openPack, type Profile } from "../ipc";
 import { Cover } from "../ui/Cover";
+import { LayoutToggle, useAsList } from "../ui/LayoutToggle";
 import { PackImport } from "./PackImport";
 import { ProfileMenu } from "./ProfileMenu";
 import { dayAndTime } from "./format";
 import { playRequest } from "./playRequest";
-
-const LAYOUT_KEY = "profiles-as-list";
 
 export function Profiles() {
   const { t, language } = useText();
   const hub = useHub();
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState<"recent" | "name">("recent");
-  const [asList, setAsList] = useState(() => localStorage.getItem(LAYOUT_KEY) === "true");
+  const [asList, setAsList] = useAsList("profiles-as-list");
   const library = hub.library.content;
-  const arrange = (list: boolean) => {
-    setAsList(list);
-    localStorage.setItem(LAYOUT_KEY, String(list));
-  };
   if (!library) return <h1>{t.views.profiles}</h1>;
 
   const wanted = search.trim().toLocaleLowerCase(language);
@@ -90,32 +85,7 @@ export function Profiles() {
             <option value="name">{t.byName}</option>
           </select>
         </label>
-        <div className="segmented" role="group" aria-label={t.layout}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.asGrid}
-            title={t.asGrid}
-            aria-pressed={!asList}
-            onClick={() => {
-              arrange(false);
-            }}
-          >
-            <LayoutGrid aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.asList}
-            title={t.asList}
-            aria-pressed={asList}
-            onClick={() => {
-              arrange(true);
-            }}
-          >
-            <List aria-hidden="true" />
-          </button>
-        </div>
+        <LayoutToggle asList={asList} onChange={setAsList} />
       </div>
       {shown.length === 0 && <p className="empty">{t.noProfileFound}</p>}
       <ul className={asList ? "cards list" : "cards"}>
@@ -126,6 +96,20 @@ export function Profiles() {
             active={profile.id === library.activeProfile}
           />
         ))}
+        {wanted === "" && (
+          <li className="card new-card">
+            <button
+              type="button"
+              className="plain"
+              onClick={() => {
+                hub.show({ kind: "newProfile" });
+              }}
+            >
+              <Plus aria-hidden="true" />
+              {t.createProfile}
+            </button>
+          </li>
+        )}
       </ul>
       {hub.pack && <PackImport pack={hub.pack} profiles={library.profiles} />}
     </>
@@ -137,10 +121,10 @@ function ProfileCard({ profile, active }: { profile: Profile; active: boolean })
   const hub = useHub();
   const ready = canPlay(hub.overview);
   return (
-    <li className={active ? "card chosen" : "card"}>
-      <Cover cover={profile.cover} seed={profile.id} />
+    <li className={active ? "card profile chosen" : "card profile"}>
+      <Cover cover={profile.cover} />
       <div className="card-text">
-        <h2>
+        <h2 title={profile.name}>
           <button
             type="button"
             className="card-open"
@@ -151,23 +135,26 @@ function ProfileCard({ profile, active }: { profile: Profile; active: boolean })
             {profile.name}
           </button>
         </h2>
-        <p className="aside">
-          {t.modCount(profile.mods.length)}
-          {profile.playedAt !== null && `. ${t.lastPlayed(dayAndTime(profile.playedAt, language))}`}
+        <p className="aside one-line">
+          {t.modsOf(profile.total, profile.mods.length)}
+          {profile.playedAt !== null && ` · ${dayAndTime(profile.playedAt, language)}`}
         </p>
-        {active && (
-          <p>
-            <span className="badge good">{t.active}</span>
-          </p>
-        )}
-        {profile.missing.length > 0 && (
-          <p className="warning">{t.missingCount(profile.missing.length)}</p>
-        )}
       </div>
+      {(active || profile.missing.length > 0) && (
+        <p className="tags">
+          {active && <span className="tag">{t.active}</span>}
+          {profile.missing.length > 0 && (
+            <span className="tag warn">
+              <TriangleAlert aria-hidden="true" />
+              {t.missingCount(profile.missing.length)}
+            </span>
+          )}
+        </p>
+      )}
       <div className="card-actions">
         <button
           type="button"
-          className={active ? "primary" : "accent"}
+          className="primary"
           aria-label={t.actionOn(t.play, profile.name)}
           aria-disabled={hub.busy}
           onClick={() => {
@@ -176,7 +163,7 @@ function ProfileCard({ profile, active }: { profile: Profile; active: boolean })
             else if (!hub.busy) hub.go("home");
           }}
         >
-          <Play aria-hidden="true" />
+          <Play aria-hidden="true" fill="currentcolor" />
           {t.play}
         </button>
         <ProfileMenu profile={profile} />

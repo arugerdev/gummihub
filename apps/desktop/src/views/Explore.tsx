@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Rss,
   Search,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 import { useHub } from "../hub";
@@ -19,7 +20,8 @@ import {
   type FoundProject,
   type Origin,
 } from "../ipc";
-import { Cover } from "../ui/Cover";
+import { Blank, Cover } from "../ui/Cover";
+import { LayoutToggle, useAsList } from "../ui/LayoutToggle";
 import { Tabs } from "../ui/Tabs";
 import { InstallButton, PageActions, isTested, mainRelease } from "./EntryDetail";
 import { projectName } from "./Origin";
@@ -36,7 +38,7 @@ type Tab = "network" | "mods" | "github" | "sources";
 
 export function Explore() {
   const { t } = useText();
-  const { network, community, route, go, say } = useHub();
+  const { network, community, route, go, say, into, openProfile } = useHub();
   const { explore } = network;
   const { server } = community;
   const tab = TABS.find((id) => id === route.tab) ?? "network";
@@ -60,6 +62,34 @@ export function Explore() {
           </button>
         )}
       </header>
+      {into && (
+        <section className="filling">
+          <Cover cover={into.cover} />
+          <p>
+            {t.addingTo} <strong>{into.name}</strong>
+          </p>
+          <button
+            type="button"
+            className="small"
+            onClick={() => {
+              openProfile(into.id);
+            }}
+          >
+            {t.backToProfile}
+          </button>
+          <button
+            type="button"
+            className="icon-button plain"
+            aria-label={t.stopAdding}
+            title={t.stopAdding}
+            onClick={() => {
+              go("explore", route.tab);
+            }}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </section>
+      )}
       {server?.team ? (
         <Tabs<Tab>
           label={t.views.explore}
@@ -76,7 +106,7 @@ export function Explore() {
           ]}
           value={tab}
           onChange={(next) => {
-            go("explore", next);
+            go("explore", next, route.into);
           }}
         >
           {tab !== "network" && <p className="aside">{t.onlyTheTeam}</p>}
@@ -102,6 +132,7 @@ function Offer() {
   const [tested, setTested] = useState(false);
   const [order, setOrder] = useState<Order>("popular");
   const [limit, setLimit] = useState(PAGE);
+  const [asList, setAsList] = useAsList("sources-as-list");
 
   const { explore } = network;
   if (!explore) return null;
@@ -232,6 +263,7 @@ function Offer() {
             <option value="name">{t.byName}</option>
           </select>
         </label>
+        <LayoutToggle asList={asList} onChange={setAsList} />
       </div>
       {knowsVersions && (
         <label className="choice">
@@ -248,7 +280,7 @@ function Offer() {
       <p role="status" className={shown.length > 0 ? "visually-hidden" : "empty"}>
         {shown.length > 0 ? t.resultCount(shown.length) : t.nothingFound}
       </p>
-      <ul className="cards">
+      <ul className={asList ? "cards list" : "cards"}>
         {shown.slice(0, limit).map((entry) => (
           <EntryCard key={`${String(entry.source)} ${entry.project}`} entry={entry} />
         ))}
@@ -270,19 +302,15 @@ function Offer() {
   );
 }
 
-/** Always the same drawing for the same project. */
-const seedOf = (text: string) =>
-  Array.from(text).reduce((sum, letter) => (sum * 31 + (letter.codePointAt(0) ?? 0)) % 9973, 7);
-
 function EntryCard({ entry }: { entry: Entry }) {
   const { t, language } = useText();
   const { show } = useHub();
   const release = mainRelease(entry);
   return (
-    <li className="card">
-      <Cover seed={seedOf(entry.project)} />
+    <li className="card item">
+      <Blank />
       <div className="card-text">
-        <h2>
+        <h2 title={entry.name}>
           <button
             type="button"
             className="card-open"
@@ -293,22 +321,20 @@ function EntryCard({ entry }: { entry: Entry }) {
             {entry.name}
           </button>
         </h2>
-        <p className="aside">
-          {t.by(entry.author)}
-          {release && `. ${release.tag}`}
-        </p>
-        {entry.summary !== "" && <p className="aside summary">{entry.summary}</p>}
-        <p className="actions">
-          {entry.category !== null && <span className="badge">{entry.category}</span>}
-          {entry.downloads !== null && (
-            <span className="aside row" title={t.downloadsOf(entry.downloads)}>
-              <Download aria-hidden="true" />
-              <span className="visually-hidden">{t.downloadsOf(entry.downloads)}</span>
-              <span aria-hidden="true">{shortNumber(entry.downloads, language)}</span>
-            </span>
-          )}
-        </p>
+        <p className="aside one-line">{t.by(entry.author)}</p>
+        <p className="aside summary">{entry.summary}</p>
       </div>
+      <p className="aside facts-line">
+        {release && <span className="one-line">{release.tag}</span>}
+        {entry.category !== null && <span className="one-line">{entry.category}</span>}
+        {entry.downloads !== null && (
+          <span className="rating" title={t.downloadsOf(entry.downloads)}>
+            <Download aria-hidden="true" />
+            <span className="visually-hidden">{t.downloadsOf(entry.downloads)}</span>
+            <span aria-hidden="true">{shortNumber(entry.downloads, language)}</span>
+          </span>
+        )}
+      </p>
       <div className="card-actions">
         <InstallButton entry={entry} />
       </div>

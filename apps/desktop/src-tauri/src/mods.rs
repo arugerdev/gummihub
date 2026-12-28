@@ -120,7 +120,10 @@ pub struct LibraryView {
     folder: String,
     profiles: Vec<ProfileView>,
     active_profile: i64,
+    /// The ones of the active profile.
     mods: Vec<ModView>,
+    /// The ones that any profile has.
+    known: Vec<i64>,
     installed: Installed,
     /// Settings in the game that someone edited, so the ones of the mods are not used.
     kept_settings: Vec<String>,
@@ -194,6 +197,8 @@ struct ProfileView {
     pack_id: String,
     name: String,
     mods: Vec<String>,
+    /// How many it has, with those that are off.
+    total: usize,
     /// Mods it should have on but that cannot be installed.
     missing: Vec<MissingView>,
     /// Newest first.
@@ -264,18 +269,16 @@ struct RestorePointView {
 struct ModView {
     id: i64,
     name: String,
-    /// Newest first.
+    /// The ones that were brought for the active profile, newest first.
     versions: Vec<VersionView>,
-    /// Version the active profile uses, or would use.
+    /// The one that it uses.
     version: i64,
     enabled: bool,
     /// Place among the enabled mods, from 1. Lower wins.
     priority: Option<usize>,
     overlaps: Vec<OverlapView>,
-    /// Profiles where it is on.
-    profiles: Vec<String>,
-    /// Profiles with restore points that use it.
-    saved_in: Vec<String>,
+    /// The profile has restore points that use it.
+    saved: bool,
 }
 
 #[derive(Serialize)]
@@ -301,7 +304,7 @@ struct VersionView {
     /// It came with a UE4SS that is not the one in use.
     other_loader: bool,
     available: bool,
-    /// No profile or restore point refers to it and the mod has others.
+    /// Neither the profile nor its restore points use it.
     removable: bool,
 }
 
@@ -567,47 +570,30 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
         let found = mods.iter().find(|other| other.id == id);
         found.map(|other| other.name.clone()).unwrap_or_default()
     };
-    let mut used: Vec<VersionId> = profiles
-        .iter()
-        .flat_map(|profile| profile.entries.iter().map(|entry| entry.version))
-        .collect();
-    let mut saved_in: Vec<(ModId, String)> = Vec::new();
+    let brought = library.catalog.versions_in(active_id)?;
+    let mut saved: BTreeSet<[u8; 32]> = BTreeSet::new();
     let mut profile_views = Vec::with_capacity(profiles.len());
     for profile in &profiles {
         let points = library.catalog.restore_points(profile.id)?;
-        let saved: Vec<Content> = points
-            .iter()
-            .flat_map(|point| point.mods.iter().map(|m| m.content))
-            .collect();
-        let needed = |saved: &[Content], item: &ModVersion| {
-            saved
-                .iter()
-                .any(|content| content.sha256 == item.content.sha256)
-        };
-        let missing: Vec<Content> = profile.missing.iter().map(|m| m.content).collect();
-        for item in &mods {
-            if item.versions.iter().any(|version| needed(&saved, version)) {
-                saved_in.push((item.id, profile.name.clone()));
-            }
-            used.extend(
-                item.versions
-                    .iter()
-                    .filter(|version| needed(&saved, version) || needed(&missing, version))
-                    .map(|version| version.id),
-            );
+        if profile.id == active_id {
+            let used = points.iter().flat_map(|point| &point.mods);
+            saved = used.map(|used| used.content.sha256).collect();
         }
+        let names: Vec<String> = library
+            .catalog
+            .references(profile.id)?
+            .into_iter()
+            .map(|reference| reference.name)
+            .collect();
+        let off = profile.entries.iter().filter(|entry| !entry.enabled);
         profile_views.push(ProfileView {
             id: profile.id.0,
             pack_id: profile.pack_id.clone(),
             name: profile.name.clone(),
             cover: profile.cover.clone(),
             played_at: profile.played_at,
-            mods: library
-                .catalog
-                .references(profile.id)?
-                .into_iter()
-                .map(|reference| reference.name)
-                .collect(),
+            total: names.len() + off.count(),
+            mods: names,
             missing: library
                 .lacking(profile.id)?
                 .into_iter()
@@ -659,23 +645,25 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
         folder: library.root().display().to_string(),
         active_profile: active_id.0,
         profiles: profile_views,
+        known: mods.iter().map(|item| item.id.0).collect(),
         mods: mods
             .iter()
-            .map(|item| {
-                let entry = active.entries.iter().find(|entry| entry.mod_id == item.id);
+            .filter_map(|item| {
+                let entry = active
+                    .entries
+                    .iter()
+                    .find(|entry| entry.mod_id == item.id)?;
                 let place = active.enabled().position(|entry| entry.mod_id == item.id);
-                ModView {
+                Some(ModView {
                     id: item.id.0,
                     name: item.name.clone(),
-                    version: entry
-                        .map(|entry| entry.version)
-                        .or(item.versions.first().map(|version| version.id))
-                        .map_or(0, |version| version.0),
+                    version: entry.version.0,
                     enabled: place.is_some(),
                     priority: place.map(|place| place + 1),
                     versions: item
                         .versions
                         .iter()
+                        .filter(|version| brought.contains(&version.id))
                         .map(|version| VersionView {
                             origin: origin(version.content),
                             id: version.id.0,
@@ -699,7 +687,8 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
                                 && version.came_with.is_some()
                                 && version.came_with != loader,
                             available: library.is_available(version),
-                            removable: item.versions.len() > 1 && !used.contains(&version.id),
+                            removable: version.id != entry.version
+                                && !saved.contains(&version.content.sha256),
                         })
                         .collect(),
                     overlaps: overlaps
@@ -726,17 +715,11 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
                             })
                         })
                         .collect(),
-                    profiles: profiles
+                    saved: item
+                        .versions
                         .iter()
-                        .filter(|p| p.enabled().any(|entry| entry.mod_id == item.id))
-                        .map(|profile| profile.name.clone())
-                        .collect(),
-                    saved_in: saved_in
-                        .iter()
-                        .filter(|(id, _)| *id == item.id)
-                        .map(|(_, profile)| profile.clone())
-                        .collect(),
-                }
+                        .any(|version| saved.contains(&version.content.sha256)),
+                })
             })
             .collect(),
         installed,
@@ -941,6 +924,8 @@ pub async fn import(
         for source in sources {
             match library.import(&source) {
                 Ok(found) => {
+                    let active = library.catalog.active_profile()?;
+                    loader::turn_on_for(library, active, &found)?;
                     if let Some(origin) = &origin {
                         note_origin(library, &found, origin)?;
                     }
@@ -1055,6 +1040,7 @@ pub async fn update_mod(
     app: AppHandle,
     window: WebviewWindow,
     file: State<'_, SettingsFile>,
+    profile: i64,
     mod_id: i64,
     title: String,
 ) -> Outcome<Option<LibraryView>> {
@@ -1074,7 +1060,7 @@ pub async fn update_mod(
         return Ok(None);
     };
     let (_, library) = change(file, move |library, _| {
-        Ok(library.update(ModId(mod_id), &source)?)
+        Ok(library.update(ProfileId(profile), ModId(mod_id), &source)?)
     })
     .await?;
     Ok(Some(library))
@@ -1111,6 +1097,20 @@ pub async fn rename_mod(
     Ok(change(file, work).await?.1)
 }
 
+/// Out of one profile. The others keep theirs.
+#[tauri::command]
+pub async fn uninstall_mod(
+    file: State<'_, SettingsFile>,
+    profile: i64,
+    mod_id: i64,
+) -> Outcome<LibraryView> {
+    let work = move |library: &mut Library, _: &Settings| {
+        Ok(library.take_out(ProfileId(profile), ModId(mod_id))?)
+    };
+    Ok(change(file, work).await?.1)
+}
+
+/// Out of every profile, because it is harmful.
 #[tauri::command]
 pub async fn remove_mod(file: State<'_, SettingsFile>, mod_id: i64) -> Outcome<LibraryView> {
     let work = move |library: &mut Library, _: &Settings| Ok(library.remove_mod(ModId(mod_id))?);
@@ -1118,9 +1118,14 @@ pub async fn remove_mod(file: State<'_, SettingsFile>, mod_id: i64) -> Outcome<L
 }
 
 #[tauri::command]
-pub async fn remove_version(file: State<'_, SettingsFile>, version: i64) -> Outcome<LibraryView> {
-    let work =
-        move |library: &mut Library, _: &Settings| Ok(library.remove_version(VersionId(version))?);
+pub async fn remove_version(
+    file: State<'_, SettingsFile>,
+    profile: i64,
+    version: i64,
+) -> Outcome<LibraryView> {
+    let work = move |library: &mut Library, _: &Settings| {
+        Ok(library.remove_version(ProfileId(profile), VersionId(version))?)
+    };
     Ok(change(file, work).await?.1)
 }
 
@@ -1213,9 +1218,8 @@ pub async fn rename_profile(
 
 #[tauri::command]
 pub async fn remove_profile(file: State<'_, SettingsFile>, profile: i64) -> Outcome<LibraryView> {
-    let work = move |library: &mut Library, _: &Settings| {
-        Ok(library.catalog.remove_profile(ProfileId(profile))?)
-    };
+    let work =
+        move |library: &mut Library, _: &Settings| Ok(library.remove_profile(ProfileId(profile))?);
     Ok(change(file, work).await?.1)
 }
 

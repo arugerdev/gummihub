@@ -96,7 +96,7 @@ export function ModsTable({ library }: { library: Library }) {
                 label: t.searchInExplore,
                 icon: Compass,
                 onSelect: () => {
-                  hub.go("explore");
+                  hub.go("explore", undefined, profile);
                 },
               },
             ]
@@ -294,7 +294,7 @@ function ModRow({ mod, profile, on, update }: RowProps) {
               icon: FileUp,
               disabled: busy,
               onSelect: () => {
-                void hub.change(() => updateMod(mod.id, t.updateTitle(mod.name)));
+                void hub.change(() => updateMod(profile, mod.id, t.updateTitle(mod.name)));
               },
             },
             null,
