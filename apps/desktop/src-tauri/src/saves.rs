@@ -52,9 +52,14 @@ impl GameSaves {
         let Some(documents) = &self.documents else {
             return Ok(Vec::new());
         };
-        let found = adapter(self.game).save_folders(documents)?.into_iter();
+        let game = adapter(self.game);
+        let found = game.save_folders(documents)?.into_iter();
         Ok(found
-            .map(|(account, path)| SaveFolder { account, path })
+            .map(|(account, path)| SaveFolder {
+                account,
+                path,
+                prefix: game.save_prefix(),
+            })
             .collect())
     }
 

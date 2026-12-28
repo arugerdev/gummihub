@@ -3,6 +3,7 @@
 
 mod inspection;
 mod manifest;
+mod openkh;
 mod package;
 pub mod pak;
 mod source;
@@ -12,7 +13,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use gummi_core::{Content, Role, StoredFile};
+use gummi_core::{Content, Game, GameNames, Role, StoredFile};
 pub use inspection::{Inspection, Limits, Report, Sign, inspect};
 pub use manifest::{
     MAX_BYTES as MAX_MANIFEST_BYTES, Manifest, ManifestError, ManifestField,
@@ -48,7 +49,36 @@ pub enum InsideError {
     Io { path: PathBuf, error: io::Error },
 }
 
-type Result<T> = std::result::Result<T, InsideError>;
+type Result<T, E = InsideError> = std::result::Result<T, E>;
+
+/// The mods inside, as each game organises them. `stem` names what has no name of its own.
+pub fn packages(
+    source: &mut Source,
+    entries: &Entries,
+    stem: &str,
+    game: Game,
+    manifest: Option<Manifest>,
+) -> Result<Vec<Package>> {
+    match game {
+        Game::KingdomHearts3 => {
+            let settings = GameNames::KH3.loader_settings;
+            Ok(classify(entries, stem, settings, manifest)?)
+        }
+        Game::KingdomHearts2 => openkh::packages(source, entries, stem, game.code(), manifest),
+    }
+}
+
+/// Whether a mod that changes these files changes something of the game. Code does not say it.
+pub fn is_for(game: Game, paths: &[String]) -> bool {
+    match game {
+        Game::KingdomHearts3 => {
+            let folder = format!("{}/", GameNames::KH3.project.to_lowercase());
+            paths.is_empty() || paths.iter().any(|path| path.starts_with(&folder))
+        }
+        // Another one would not have been recognised.
+        Game::KingdomHearts2 => true,
+    }
+}
 
 /// The files inside a PAK that GummiHub would accept.
 pub fn read_mod(path: &Path) -> Result<Vec<String>> {

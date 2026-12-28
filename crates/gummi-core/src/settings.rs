@@ -1,20 +1,22 @@
 use std::path::PathBuf;
 
-use crate::{BuildId, GameNames};
+use crate::BuildId;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Game {
     #[default]
     KingdomHearts3,
+    KingdomHearts2,
 }
 
 impl Game {
-    pub const ALL: [Self; 1] = [Self::KingdomHearts3];
+    pub const ALL: [Self; 2] = [Self::KingdomHearts3, Self::KingdomHearts2];
 
     /// Stable identifier used in persisted data. Never change an existing value.
     pub fn id(self) -> &'static str {
         match self {
             Self::KingdomHearts3 => "kh3-steam",
+            Self::KingdomHearts2 => "kh2-steam",
         }
     }
 
@@ -26,6 +28,7 @@ impl Game {
     pub fn code(self) -> &'static str {
         match self {
             Self::KingdomHearts3 => "kh3",
+            Self::KingdomHearts2 => "kh2",
         }
     }
 
@@ -33,17 +36,12 @@ impl Game {
         Self::ALL.into_iter().find(|game| game.code() == code)
     }
 
-    pub fn names(self) -> GameNames {
-        match self {
-            Self::KingdomHearts3 => GameNames::KH3,
-        }
-    }
-
     /// Its own folder for something that each game keeps apart, such as its library. The first
     /// game has the names from when it was the only one.
     pub fn folder(self, name: &str) -> String {
         match self {
             Self::KingdomHearts3 => name.to_owned(),
+            Self::KingdomHearts2 => format!("{name}-{}", self.code()),
         }
     }
 }

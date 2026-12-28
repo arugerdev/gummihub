@@ -12,7 +12,7 @@ const canPause = ({ stage }: Download) => stage === "waiting" || stage === "down
 
 export function Downloads() {
   const { t, language } = useText();
-  const { network, added, go } = useHub();
+  const { network, added, go, hasNetwork } = useHub();
   const heading = useRef<HTMLHeadingElement>(null);
   const all = network.downloads ?? [];
   const going = all.filter((item) => item.stage !== "ready");
@@ -52,15 +52,17 @@ export function Downloads() {
       {network.downloads && all.length + added.length === 0 && (
         <div className="empty">
           <p>{t.downloadsEmpty}</p>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              go("explore");
-            }}
-          >
-            {t.goToExplore}
-          </button>
+          {hasNetwork && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                go("explore");
+              }}
+            >
+              {t.goToExplore}
+            </button>
+          )}
         </div>
       )}
       {going.length > 0 && (

@@ -9,6 +9,7 @@ import {
   chooseGameFolder,
   completeProfile,
   gameSession,
+  type Game,
   loadLibrary,
   loadOverview,
   play as requestPlay,
@@ -17,6 +18,7 @@ import {
   returnToAutomaticDetection,
   saveLanguage,
   savePreferences,
+  selectGame,
   type Failure,
   type ImportReport,
   type LanguageCode,
@@ -114,7 +116,11 @@ export interface Hub {
   addReady: (id: number, profile: number) => void;
   /** Downloads what a profile lacks and the network has, and shows how it goes. */
   completeFromNetwork: (profile: number) => void;
-  /** Downloads UE4SS for the active profile. It enters by itself. */
+  game: Game;
+  /** What the network and the tools do not have yet for the other games. */
+  hasNetwork: boolean;
+  selectGame: (game: Game) => void;
+  /** Downloads what the mods of the active profile need to work. It enters by itself. */
   bringLoader: () => void;
   /** Oldest first. */
   added: Added[];
@@ -170,6 +176,9 @@ const LIBRARY_GONE: Failure["reason"][] = [
   "catalogMissing",
 ];
 
+/** They only know Kingdom Hearts III. */
+export const NETWORK_VIEWS: View[] = ["explore", "community", "create"];
+
 const SESSION_POLL_MS = 3000;
 const TOAST_MS = 7000;
 
@@ -219,7 +228,14 @@ export function useHubState(): Hub {
   const [recoveryObstacle, setRecoveryObstacle] = useState<RecoveryObstacle | null>(null);
   const occupied = busy || launching || recovering || changing;
   const community = useCommunityState(library.content);
-  const network = useNetwork(library.content, community.server);
+  const queue = useNetwork(library.content, community.server);
+  const game = overview?.game ?? "kh3-steam";
+  const hasNetwork = game === "kh3-steam";
+  // Those of another game wait until it is chosen again.
+  const network = {
+    ...queue,
+    downloads: queue.downloads?.filter((item) => item.game === game) ?? null,
+  };
 
   const [toast, setToast] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Preferences | null>(null);
@@ -375,7 +391,7 @@ export function useHubState(): Hub {
     void network
       .queue(() => bringLoader(profile))
       .then((done) => {
-        if (done) setToast(t.loaderComing);
+        if (done) setToast(t.ofGame[game].loaderComing);
       });
   };
 
@@ -395,7 +411,8 @@ export function useHubState(): Hub {
       if (content) {
         setLibrary((last) => ({ content, failure: keepsReport ? last.failure : null }));
         // Only after something that the user did: GummiHub does not connect by itself.
-        if (content.lacksLoader && !library.content?.lacksLoader) {
+        // In the other games, nobody has been told yet what would be downloaded.
+        if (hasNetwork && content.lacksLoader && !library.content?.lacksLoader) {
           askForLoader(content.activeProfile);
         }
         // Home lists the files that GummiHub does not manage.
@@ -448,7 +465,9 @@ export function useHubState(): Hub {
     now: null,
     next: [],
   });
-  const route = trail.now ?? { view: preferences.startView };
+  const chosenRoute = trail.now ?? { view: preferences.startView };
+  const route: Route =
+    hasNetwork || !NETWORK_VIEWS.includes(chosenRoute.view) ? chosenRoute : { view: "home" };
   const go = (view: View, tab?: string) => {
     network.forgetFailure();
     setDetail(null);
@@ -637,6 +656,21 @@ export function useHubState(): Hub {
       if (!occupied) addReady(id, profile);
     },
     completeFromNetwork: (profile) => void completeFromNetwork(profile),
+    game,
+    hasNetwork,
+    selectGame: (next) => {
+      if (occupied || next === game) return;
+      setPlayResult(null);
+      setRecoveryObstacle(null);
+      setImportReport(null);
+      setSavesResult(null);
+      setPack(null);
+      setDetail(null);
+      setAdded([]);
+      setTrail({ past: [], now: { view: "home" }, next: [] });
+      network.forgetFailure();
+      void run(() => selectGame(next));
+    },
     bringLoader: () => {
       if (active !== undefined) askForLoader(active);
     },
@@ -652,9 +686,7 @@ export function useHubState(): Hub {
       if (!occupied) void play(request, profile);
     },
     check: start(loadOverview),
-    chooseFolder: start(() =>
-      chooseGameFolder(t.chooseFolderTitle(t.games[overview?.game ?? "kh3-steam"])),
-    ),
+    chooseFolder: start(() => chooseGameFolder(t.chooseFolderTitle(t.games[game]))),
     useAutomatic: start(returnToAutomaticDetection),
     replaceSettings: start(async () => {
       const result = await replaceSettingsFile();

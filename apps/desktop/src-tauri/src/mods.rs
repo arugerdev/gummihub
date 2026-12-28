@@ -24,6 +24,7 @@ use crate::commands::{detect, load_settings};
 use crate::friends;
 use crate::loader;
 use crate::play::{LAUNCH_PENDING, is_launch_pending};
+use crate::straight;
 
 /// Created inside a folder that already has other things.
 const FOLDER_NAME: &str = "GummiHub";
@@ -68,6 +69,11 @@ impl From<LibraryError> for Failure {
             LibraryError::Package(PackageError::Nothing) => ("nothingInside", None),
             LibraryError::Package(PackageError::OldLoader) => ("oldLoader", None),
             LibraryError::Package(PackageError::Ambiguous) => ("ambiguous", None),
+            LibraryError::Package(PackageError::NoGameFiles) => ("noGameFiles", None),
+            LibraryError::Package(PackageError::NeedsMixing) => ("needsMixing", None),
+            LibraryError::Package(PackageError::AnotherGame) => ("anotherGame", None),
+            LibraryError::Package(PackageError::Library) => ("hasLibrary", None),
+            LibraryError::Package(PackageError::BadSheet) => ("badSheet", None),
             LibraryError::Manifest(ManifestError::NewerSchema(_)) => ("newerManifest", None),
             LibraryError::Manifest(_) => ("badManifest", None),
             LibraryError::SeveralInside => ("severalInside", None),
@@ -119,7 +125,7 @@ pub struct LibraryView {
     external: Vec<String>,
     /// Why the active profile cannot be installed as it is.
     problems: Vec<ProblemView>,
-    /// A mod needs UE4SS, and it is not in the library.
+    /// A mod needs a program to work in the game, and it is not in the library.
     lacks_loader: bool,
 }
 
@@ -419,17 +425,24 @@ fn default_folder(settings_file: &Path, game: Game) -> PathBuf {
 /// True when the record matches and the files are still there. Only the small ones are read,
 /// such as scripts: with a large PAK it would delay every launch, so its size is enough. Changing
 /// the installation does read them all.
-pub fn is_installed(folder: &Path, record: &[ManagedFile], desired: &[DesiredFile]) -> bool {
+pub fn is_installed(
+    game: &dyn Adapter,
+    folder: &Path,
+    record: &[ManagedFile],
+    desired: &[DesiredFile],
+) -> bool {
     let wanted: BTreeMap<_, _> = desired.iter().map(|f| (&f.path, f.content)).collect();
     record.len() == wanted.len()
         && record.iter().all(|file| {
             wanted.get(&file.path) == Some(&file.content) && {
                 let path = file.path.under(folder);
                 let size = file.content.size;
-                path.symlink_metadata()
+                let is_same = path
+                    .symlink_metadata()
                     .is_ok_and(|metadata| metadata.is_file() && metadata.len() == size)
                     && (size > MAX_READ_AT_ONCE
-                        || fingerprint(&path).is_ok_and(|content| content == file.content))
+                        || fingerprint(&path).is_ok_and(|content| content == file.content));
+                is_same || straight::is_only_asked(game, folder, file)
             }
         })
 }
@@ -726,6 +739,8 @@ fn kind_name(version: &ModVersion) -> &'static str {
         "loader"
     } else if version.has(Role::LoaderSettings) {
         "loaderSettings"
+    } else if version.has(Role::ScriptLoader) {
+        "scriptLoader"
     } else if version.has(Role::Script) {
         "code"
     } else {
@@ -750,7 +765,7 @@ fn compare(
     };
     let (desired, record) = (settled.desired, settled.record);
     let kept = settled.kept.iter().map(ToString::to_string).collect();
-    if is_installed(folder, &record, &desired) {
+    if is_installed(game, folder, &record, &desired) {
         return (Installed::Same, kept);
     }
     // Each mod once, however many files it has.
@@ -818,15 +833,28 @@ pub async fn load_library(file: State<'_, SettingsFile>) -> Outcome<LibraryView>
     Ok(change(file, |_, _| Ok(())).await?.1)
 }
 
+/// How the mods of each game are downloaded.
+fn file_types(settings_file: &Path) -> (&'static str, &'static [&'static str]) {
+    match load_settings(settings_file).unwrap_or_default().game {
+        Game::KingdomHearts3 => ("PAK, ZIP", &["pak", "zip"]),
+        Game::KingdomHearts2 => ("ZIP, Lua", &["zip", "lua"]),
+    }
+}
+
 /// Files with mods or a folder with an unpacked one. Empty if the user closes the picker.
-pub fn pick(app: &AppHandle, window: &WebviewWindow, title: String, folder: bool) -> Vec<PathBuf> {
+pub fn pick(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    title: String,
+    folder: bool,
+    settings_file: &Path,
+) -> Vec<PathBuf> {
+    let (name, extensions) = file_types(settings_file);
     let dialog = app.dialog().file().set_title(title).set_parent(window);
     let picked = if folder {
         dialog.blocking_pick_folder().map(|folder| vec![folder])
     } else {
-        dialog
-            .add_filter("PAK, ZIP", &["pak", "zip"])
-            .blocking_pick_files()
+        dialog.add_filter(name, extensions).blocking_pick_files()
     };
     let picked = picked.unwrap_or_default().into_iter();
     picked.filter_map(|path| path.into_path().ok()).collect()
@@ -841,7 +869,8 @@ pub async fn import_mods(
     title: String,
     folder: bool,
 ) -> Outcome<Option<ImportReport>> {
-    let picked = in_background(move || Ok(pick(&app, &window, title, folder))).await?;
+    let path = file.0.clone();
+    let picked = in_background(move || Ok(pick(&app, &window, title, folder, &path))).await?;
     if picked.is_empty() {
         return Ok(None);
     }
@@ -977,13 +1006,15 @@ pub async fn update_mod(
     mod_id: i64,
     title: String,
 ) -> Outcome<Option<LibraryView>> {
+    let path = file.0.clone();
     let picked = in_background(move || {
+        let (name, extensions) = file_types(&path);
         Ok(app
             .dialog()
             .file()
             .set_title(title)
             .set_parent(&window)
-            .add_filter("PAK, ZIP", &["pak", "zip"])
+            .add_filter(name, extensions)
             .blocking_pick_file())
     })
     .await?;

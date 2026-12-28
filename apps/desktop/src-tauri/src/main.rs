@@ -17,6 +17,7 @@ mod play;
 mod review;
 mod saves;
 mod sharing;
+mod straight;
 mod view;
 
 use std::env;
@@ -69,6 +70,7 @@ fn main() -> tauri::Result<()> {
             commands::choose_game_folder,
             commands::use_automatic_detection,
             commands::set_language,
+            commands::select_game,
             commands::replace_settings_file,
             appearance::save_preferences,
             appearance::load_artwork,

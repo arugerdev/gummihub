@@ -266,7 +266,13 @@ export function PageActions({ entry }: { entry: Pick<Origin, "provider" | "proje
         onClick={() => {
           // What happens with it is told in the page, not over it.
           show(null);
-          bringIn(() => importFromPage(entry.provider, entry.project, t.importTitle));
+          bringIn(() =>
+            importFromPage(
+              entry.provider,
+              entry.project,
+              t.importTitle(t.ofGame["kh3-steam"].files),
+            ),
+          );
         }}
       >
         <FileInput aria-hidden="true" />

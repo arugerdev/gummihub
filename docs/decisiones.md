@@ -379,6 +379,10 @@ Para jugar juntos con GummiMulti hay que encontrarse. GummiNet solo da a cada pe
 
 GummiHub se prepara para más juegos, aunque de momento solo conoce Kingdom Hearts III. Cada juego tendrá su propia biblioteca, con sus mods y sus perfiles, en lugar de compartir una sola: así nada de lo que ya hay se mueve ni se convierte, y un mod no puede acabar en un juego que no es el suyo. La biblioteca, las descargas, los perfiles de la nube y las publicaciones de la red llevan apuntado su juego; lo anterior queda como de Kingdom Hearts III. Lo propio de cada juego está en un adaptador de `gummi-games`. Consecuencias: una versión anterior de GummiHub no abre los datos que ya ha usado esta, y las versiones ya publicadas solo ven en la red lo de Kingdom Hearts III.
 
+## 082 · Kingdom Hearts II con archivos completos y scripts (2026-12-28)
+
+El segundo juego usa [Panacea y LuaBackend](kh2-steam.md), los cargadores que ya usa su comunidad, en lugar de uno propio: leen los mods desde una carpeta y no tocan los archivos del juego. GummiHub fija una versión de cada uno y la descarga solo cuando se pulsa un botón, porque son programas de otras personas. Se admiten los mods que sustituyen archivos enteros y los scripts; los que cambian partes de un archivo se rechazan con una explicación en vez de instalarse a medias. Se añade `serde-saphyr`, sin sus funciones de escritura, para leer los `mod.yml`: es la forma en que se publican estos mods, y limita lo que puede gastar un archivo malintencionado. Consecuencia: cada juego recuerda su biblioteca, y la red, los amigos y GummiForge no aparecen con este hasta que los conozcan.
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.

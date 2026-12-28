@@ -55,6 +55,7 @@ const MIGRATIONS: [&str; 4] = [
 ",
 ];
 const LANGUAGE: &str = "language";
+const GAME: &str = "game";
 const INTERFACE: &str = "interface";
 const BACKDROP: &str = "backdrop";
 const COMMUNITY: &str = "community";
@@ -106,12 +107,17 @@ impl SettingsStore {
         Ok(Self { connection })
     }
 
+    /// With what there is of the game that is being used.
     pub fn load(&self) -> Result<Settings, StorageError> {
+        let game = self.preference(GAME)?;
+        self.load_for(game.and_then(|id| Game::from_id(&id)).unwrap_or_default())
+    }
+
+    pub fn load_for(&self, game: Game) -> Result<Settings, StorageError> {
         let language = self
             .preference(LANGUAGE)?
             .and_then(|code| Language::from_code(&code))
             .unwrap_or_default();
-        let game = Game::default();
         let accepted_build = self
             .preference(&accepted_build(game))?
             .and_then(|build| build.parse().ok())
@@ -154,6 +160,10 @@ impl SettingsStore {
             [key, value],
         )?;
         Ok(())
+    }
+
+    pub fn set_game(&self, game: Game) -> Result<(), StorageError> {
+        self.set_preference(GAME, game.id())
     }
 
     pub fn accept_build(&self, game: Game, build: BuildId) -> Result<(), StorageError> {
@@ -292,6 +302,13 @@ mod tests {
             accepted_build: BuildId::new(7),
         };
         assert_eq!(store.load().unwrap(), expected);
+
+        store.set_game(Game::KingdomHearts2).unwrap();
+        let other = store.load().unwrap();
+        assert_eq!(other.game, Game::KingdomHearts2);
+        assert_eq!((other.game_folder, other.accepted_build), (None, None));
+        assert_eq!(store.load_for(Game::KingdomHearts3).unwrap(), expected);
+        store.set_game(Game::KingdomHearts3).unwrap();
 
         store.set_game_folder(Game::KingdomHearts3, None).unwrap();
         assert_eq!(store.load().unwrap().game_folder, None);

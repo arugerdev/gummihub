@@ -1,0 +1,202 @@
+//! The path of a mod of Kingdom Hearts II, from its download to the folder of the game and back.
+#![allow(clippy::unwrap_used)]
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use gummi_core::{Game, ModId, Problem, Profile};
+use gummi_deployment::{Deployment, Request};
+use gummi_games::adapter;
+use gummi_library::{Library, LibraryError};
+use tempfile::TempDir;
+
+struct World {
+    dir: TempDir,
+    library: Library,
+}
+
+impl World {
+    fn new() -> Self {
+        let dir = TempDir::new().unwrap();
+        let library = Library::open(&dir.path().join("library"), Game::KingdomHearts2).unwrap();
+        let world = Self { dir, library };
+        for file in ["KINGDOM HEARTS II FINAL MIX.exe", "steam_api64.dll"] {
+            write(&world.game().join(file), "original");
+        }
+        world
+    }
+
+    fn game(&self) -> PathBuf {
+        self.dir.path().join("game")
+    }
+
+    fn bring(&mut self, name: &str, files: &[(&str, &str)]) -> ModId {
+        let folder = self.dir.path().join(name);
+        for (path, text) in files {
+            write(&folder.join(path), text);
+        }
+        let found = self.library.import(&folder).unwrap().remove(0);
+        if found.waits_for_consent {
+            let (id, version) = {
+                let catalog = &self.library.catalog;
+                catalog.version_with(found.content).unwrap().unwrap()
+            };
+            let profile = self.library.catalog.active_profile().unwrap();
+            self.library.catalog.allow(version).unwrap();
+            self.library.catalog.set_enabled(profile, id, true).unwrap();
+        }
+        found.mod_id
+    }
+
+    fn profile(&self) -> Profile {
+        let id = self.library.catalog.active_profile().unwrap();
+        self.library.profile(id).unwrap()
+    }
+
+    /// Puts the profile in the game and answers with all that there is in it.
+    fn apply(&self) -> BTreeMap<String, String> {
+        let rules = adapter(Game::KingdomHearts2);
+        let files = self
+            .library
+            .desired_files(&self.profile(), |slot| rules.destination(slot))
+            .unwrap();
+        let request = Request {
+            files: &files,
+            allowed: &rules.allowed_places().unwrap(),
+            resolutions: &BTreeMap::new(),
+        };
+        let mut deployment = Deployment::open(&self.game()).unwrap();
+        let plan = deployment.plan(&request).unwrap();
+        deployment.apply(&request, &plan, &|| Ok(())).unwrap();
+        let own: Vec<_> = files.iter().map(|file| file.path.clone()).collect();
+        assert!(
+            rules
+                .unrecognised_files(&self.game(), &own)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(rules.unlisted_code(&self.game(), &own).unwrap().is_empty());
+        read(&self.game())
+    }
+}
+
+fn write(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn read(root: &Path) -> BTreeMap<String, String> {
+    let mut found = BTreeMap::new();
+    let mut pending = vec![root.to_owned()];
+    while let Some(folder) = pending.pop() {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                if path.file_name().unwrap() != ".gummihub" {
+                    pending.push(path);
+                }
+            } else {
+                let name = path.strip_prefix(root).unwrap().to_str().unwrap();
+                let text = fs::read_to_string(&path).unwrap();
+                found.insert(name.replace('\\', "/"), text);
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn whole_files_and_scripts_go_in_and_come_out() {
+    let mut world = World::new();
+    let before = read(&world.game());
+    let red = world.bring(
+        "Red",
+        &[("kh2/obj/P_EX100.mdlx", "red"), ("kh2/msg/a.bar", "a")],
+    );
+    let blue = world.bring("Blue", &[("KH2/obj/p_ex100.mdlx", "blue")]);
+    let script = world.bring("Fast", &[("fast.lua", "script")]);
+    let missing = |world: &World| {
+        let refused = world.library.problems(&world.profile()).unwrap();
+        refused
+            .into_iter()
+            .map(|problem| match problem {
+                Problem::NeedsLoader { name } => name,
+                other => panic!("{other:?}"),
+            })
+            .collect::<BTreeSet<_>>()
+    };
+    assert_eq!(missing(&world).len(), 3);
+    world.bring(
+        "openkh",
+        &[
+            ("Apps/OpenKH.Panacea.dll", "panacea"),
+            ("Apps/bass.dll", "sound"),
+        ],
+    );
+    assert_eq!(missing(&world), BTreeSet::from(["Fast".to_owned()]));
+    let refused = world.library.desired_files(&world.profile(), |slot| {
+        adapter(Game::KingdomHearts2).destination(slot)
+    });
+    assert!(matches!(refused, Err(LibraryError::Problems(_))));
+    world.bring(
+        "backend",
+        &[("DBGHELP.dll", "lua"), ("LuaBackend.toml", "")],
+    );
+
+    let overlaps = world.library.catalog.overlaps(&world.profile()).unwrap();
+    assert_eq!(overlaps.len(), 1);
+    let winner = overlaps[0].winner;
+    assert!([red, blue].contains(&winner));
+    let installed = world.apply();
+    let mut names: Vec<_> = installed.keys().map(|name| name.to_lowercase()).collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "dbghelp.dll",
+            "dependencies/bass.dll",
+            "gummihub/kh2/msg/a.bar",
+            "gummihub/kh2/obj/p_ex100.mdlx",
+            "gummihub/kh2/scripts/fast.lua",
+            "kingdom hearts ii final mix.exe",
+            "luabackend.dll",
+            "luabackend.toml",
+            "panacea_settings.txt",
+            "steam_api64.dll",
+        ]
+    );
+    assert_eq!(installed["DBGHELP.dll"], "panacea");
+    assert_eq!(installed["LuaBackend.dll"], "lua");
+    assert_eq!(installed["panacea_settings.txt"], "mod_path=./GummiHub\r\n");
+    let model = installed.iter().find(|(name, _)| name.ends_with(".mdlx"));
+    let expected = if winner == red { "red" } else { "blue" };
+    assert_eq!(model.unwrap().1, expected);
+
+    let profile = world.profile().id;
+    let catalog = &mut world.library.catalog;
+    catalog.set_enabled(profile, winner, false).unwrap();
+    catalog.set_enabled(profile, script, false).unwrap();
+    let changed = world.apply();
+    let model = changed.iter().find(|(name, _)| name.ends_with(".mdlx"));
+    assert_ne!(model.unwrap().1, expected);
+    assert!(!changed.contains_key("GummiHub/kh2/scripts/fast.lua"));
+
+    for entry in world.profile().entries {
+        let catalog = &mut world.library.catalog;
+        catalog.set_enabled(profile, entry.mod_id, false).unwrap();
+    }
+    assert_eq!(world.apply(), before);
+}
+
+#[test]
+fn what_someone_else_left_is_noticed() {
+    let world = World::new();
+    let rules = adapter(Game::KingdomHearts2);
+    write(&world.game().join("version.dll"), "");
+    write(&world.game().join("GummiHub/kh2/dll/a.dll"), "");
+    let loaders = rules.unrecognised_files(&world.game(), &[]).unwrap();
+    assert_eq!(loaders, [PathBuf::from("version.dll")]);
+    let asleep = rules.unlisted_code(&world.game(), &[]).unwrap();
+    assert_eq!(asleep, [PathBuf::from(r"GummiHub\kh2\dll\a.dll")]);
+}

@@ -60,7 +60,7 @@ export function ModDetail({ mod, profile, onClose }: Props) {
       )}
       {version && !version.available && <p className="warning">{t.versionMissing}</p>}
       {version && !version.forThisGame && <p className="warning">{t.otherGame}</p>}
-      {version?.kind === "loader" && <p className="warning">{t.loaderNote}</p>}
+      {version?.kind === "loader" && <p className="warning">{t.ofGame[hub.game].loaderNote}</p>}
       {version?.hasLibraries && (
         <p className={version.otherLoader ? "warning" : "aside"}>
           {version.otherLoader ? t.otherLoader : t.librariesNote}

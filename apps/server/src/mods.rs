@@ -272,8 +272,8 @@ pub fn look_inside(store: &Store, arriving: &Arriving) -> Outcome<Inspection> {
         content.size == arriving.size && content.sha256.as_slice() == arriving.sha256
     };
     require(found.is_some_and(same), Refusal::FileDiffers)?;
-    let names = game_of(Some(&arriving.game))?.names();
-    let inspection = inspect(&path, &arriving.name, names, LIMITS, folder.path());
+    let game = game_of(Some(&arriving.game))?;
+    let inspection = inspect(&path, &arriving.name, game, LIMITS, folder.path());
     let inspection = inspection.map_err(why)?;
     store.put_file(&kept(arriving.file), &open(&path)?)?;
     Ok(inspection)

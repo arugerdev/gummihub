@@ -3,6 +3,7 @@ import {
   Compass,
   Download,
   FolderOpen,
+  Gamepad2,
   Hammer,
   House,
   Library,
@@ -11,9 +12,9 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useHub, type View } from "../hub";
+import { NETWORK_VIEWS, useHub, type View } from "../hub";
 import { useText } from "../i18n";
-import { openFolder, type Overview } from "../ipc";
+import { openFolder, type Game, type Overview } from "../ipc";
 import { Menu } from "../ui/Menu";
 import { useArtwork } from "../ui/picture";
 import { stateText } from "../views/stateText";
@@ -31,8 +32,12 @@ const VIEWS: [View, LucideIcon][] = [
 
 export function Sidebar() {
   const { t } = useText();
-  const { overview, route, go, network, preferences } = useHub();
-  const views = VIEWS.filter(([view]) => view !== "create" || preferences.createMods);
+  const { overview, route, go, network, preferences, hasNetwork } = useHub();
+  const views = VIEWS.filter(
+    ([view]) =>
+      (hasNetwork || !NETWORK_VIEWS.includes(view)) &&
+      (view !== "create" || preferences.createMods),
+  );
   const pending = network.downloads?.length ?? 0;
   return (
     <header className="sidebar">
@@ -65,7 +70,9 @@ export function Sidebar() {
 
 function GameMenu({ overview }: { overview: Overview }) {
   const { t } = useText();
-  const { busy, check, go, network } = useHub();
+  const { busy, check, go, network, selectGame } = useHub();
+  const opening = overview.session === "starting" || overview.session === "running";
+  const others = (Object.keys(t.games) as Game[]).filter((game) => game !== overview.game);
   const icon = useArtwork("icon");
   const { title } = stateText(overview, t);
   return (
@@ -73,6 +80,15 @@ function GameMenu({ overview }: { overview: Overview }) {
       label={`${t.games[overview.game]}. ${title}`}
       className="game-button"
       items={[
+        ...others.map((game) => ({
+          label: t.changeGame(t.games[game]),
+          icon: Gamepad2,
+          disabled: busy || opening,
+          onSelect: () => {
+            selectGame(game);
+          },
+        })),
+        null,
         { label: t.checkAgain, icon: RefreshCw, disabled: busy, onSelect: check },
         {
           label: t.openGameFolder,

@@ -15,11 +15,13 @@ pub use gummi_contents::{
     ManifestError, ManifestField, PackageError, PakError, SourceError, classify, folder_name,
     has_extension, is_from_macos, pak,
 };
-use gummi_contents::{InsideError, Package, Source, content_of, pak_name, read_manifest};
+use gummi_contents::{
+    InsideError, Package, Source, content_of, is_for, packages, pak_name, read_manifest,
+};
 use gummi_core::{
-    Comparison, Content, DesiredFile, Game, GameNames, Mod, ModId, ModManifest, ModReference,
-    ModVersion, PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile,
-    StoredPath, VersionId,
+    Comparison, Content, DesiredFile, Game, Mod, ModId, ModManifest, ModReference, ModVersion,
+    PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile, StoredPath,
+    VersionId,
 };
 pub use gummi_storage::CatalogError;
 use gummi_storage::{Catalog, NewVersion, StorageError, copy_new, fingerprint, holds, write_new};
@@ -31,6 +33,16 @@ const PARTIAL_CATALOG: &str = "library.db.partial";
 const FILES: &str = "files";
 const INCOMING: &str = "incoming";
 const LOCK: &str = "lock";
+/// Exactly as Panacea writes it again after opening the game.
+const PANACEA_SETTINGS: (&str, &str) = ("panacea_settings.txt", "mod_path=./GummiHub\r\n");
+/// It is read from the folder of the game, and so is the path of the scripts.
+const LUA_BACKEND_SETTINGS: (&str, &str) = (
+    "LuaBackend.toml",
+    "[kh2]\r\n\
+     scripts = [{ path = \"GummiHub/kh2/scripts\", relative = false }]\r\n\
+     exe = \"KINGDOM HEARTS II FINAL MIX.exe\"\r\n\
+     game_docs = \"My Games/KINGDOM HEARTS HD 1.5+2.5 ReMIX\"\r\n",
+);
 /// Added to the name of a file that is not what its name says.
 const DAMAGED: &str = ".damaged";
 /// Left free after an import, because the library is often on the system volume.
@@ -222,16 +234,16 @@ impl Library {
             });
             let namesake = namesake.map(|other| other.id);
             let relative = relative.or(namesake);
-            let loader = arrival.has(Role::Loader) || arrival.has(Role::LoaderSettings);
+            let loader = arrival.is_loader();
             let spare = loader && !only_loader && self.is_on(active, relative)?;
             let (mod_id, version) = match (known, relative) {
                 (Some((mod_id, version)), _) => (mod_id, Some(version)),
                 (None, Some(mod_id)) => {
-                    let version = arrival.as_version(self.game.names());
+                    let version = arrival.as_version(self.game);
                     (mod_id, Some(self.catalog.add_version(mod_id, version)?))
                 }
                 (None, None) => {
-                    let version = arrival.as_version(self.game.names());
+                    let version = arrival.as_version(self.game);
                     (self.catalog.add_mod(&arrival.name, version)?, None)
                 }
             };
@@ -268,7 +280,7 @@ impl Library {
             return Ok(self.catalog.mod_with_manifest(&manifest.id)?);
         }
         let mods = self.catalog.mods()?;
-        let role = [Role::Loader, Role::LoaderSettings]
+        let role = [Role::Loader, Role::LoaderSettings, Role::ScriptLoader]
             .into_iter()
             .find(|role| arrival.has(*role));
         Ok(role.and_then(|role| {
@@ -331,7 +343,7 @@ impl Library {
             Some((_, version)) => version,
             None => self
                 .catalog
-                .add_version(mod_id, arrival.as_version(self.game.names()))?,
+                .add_version(mod_id, arrival.as_version(self.game))?,
         };
         let active = self.catalog.active_profile()?;
         self.catalog.use_version(active, mod_id, version)?;
@@ -378,7 +390,7 @@ impl Library {
         if !waiting.is_empty() {
             return Err(LibraryError::NotAllowed(waiting));
         }
-        let problems = relations::problems(&enabled);
+        let problems = relations::problems(&enabled, self.game);
         if !problems.is_empty() {
             return Err(LibraryError::Problems(problems));
         }
@@ -396,7 +408,7 @@ impl Library {
         let mods = self.catalog.mods()?;
         let enabled = enabled(&mods, profile)?;
         let files = self.place(&enabled, target)?;
-        Ok((files, relations::problems(&enabled)))
+        Ok((files, relations::problems(&enabled, self.game)))
     }
 
     fn place(
@@ -428,17 +440,16 @@ impl Library {
                 }
             }
         }
-        if let Some((owner, loader)) = enabled.iter().find(|(_, v)| v.has(Role::Loader)) {
-            let list = self.start_list(loader, &relations::start_order(enabled))?;
+        for (owner, file) in self.loader_files(enabled)? {
             let path = target(&Slot {
                 rank: 0,
                 mod_id: owner.id,
                 name: &owner.name,
-                file: &list,
+                file: &file,
                 part: 0,
             })?;
-            let source = self.file(list.content);
-            let content = list.content;
+            let source = self.file(file.content);
+            let content = file.content;
             let wanted = DesiredFile {
                 path: path.clone(),
                 content,
@@ -454,7 +465,7 @@ impl Library {
     /// Why the mods that a profile has on cannot work together.
     pub fn problems(&self, profile: &Profile) -> Result<Vec<Problem>> {
         let mods = self.catalog.mods()?;
-        Ok(relations::problems(&enabled(&mods, profile)?))
+        Ok(relations::problems(&enabled(&mods, profile)?, self.game))
     }
 
     /// What would happen if the mods in a file joined the ones that a profile has on. Nothing
@@ -491,11 +502,40 @@ impl Library {
             .flat_map(|owner| owner.versions.iter().map(move |version| (owner, version)))
             .collect();
         together.extend(&others);
-        let before = relations::problems(&others);
-        let mut problems = relations::problems(&together);
+        let before = relations::problems(&others, self.game);
+        let mut problems = relations::problems(&together, self.game);
         problems.retain(|problem| !before.contains(problem));
         self.sweep()?;
         Ok(Clashes { overlaps, problems })
+    }
+
+    /// What GummiHub writes for the loaders that are on, so that they find the mods.
+    fn loader_files<'a>(
+        &self,
+        enabled: &[(&'a Mod, &ModVersion)],
+    ) -> Result<Vec<(&'a Mod, StoredFile)>> {
+        let with = |role| enabled.iter().find(|(_, version)| version.has(role));
+        let mut files = Vec::new();
+        match self.game {
+            Game::KingdomHearts3 => {
+                if let Some((owner, loader)) = with(Role::Loader) {
+                    let list = self.start_list(loader, &relations::start_order(enabled))?;
+                    files.push((*owner, list));
+                }
+            }
+            Game::KingdomHearts2 => {
+                let settings = [
+                    (Role::Loader, PANACEA_SETTINGS),
+                    (Role::ScriptLoader, LUA_BACKEND_SETTINGS),
+                ];
+                for (role, (name, text)) in settings {
+                    if let Some((owner, _)) = with(role) {
+                        files.push((*owner, self.loader_file(name, text)?));
+                    }
+                }
+            }
+        }
+        Ok(files)
     }
 
     /// Writes the list of mods that UE4SS starts, from the one it brings.
@@ -512,7 +552,17 @@ impl Library {
             }
             None => String::new(),
         };
-        let text = relations::start_list(&original, folders);
+        self.loader_file(
+            relations::START_LIST,
+            &relations::start_list(&original, folders),
+        )
+    }
+
+    fn loader_file(&self, path: &str, text: &str) -> Result<StoredFile> {
+        let place = StoredPath {
+            role: Role::Loader,
+            path: RelativePath::parse(path)?,
+        };
         let content = at(
             &self.root,
             gummi_storage::read_content(&mut text.as_bytes()),
@@ -520,7 +570,7 @@ impl Library {
         let file = self.file(content);
         if !at(&file, holds(&file, content))? {
             // Like any file that no version has, the next import deletes it.
-            at(&file, fs::write(&file, &text))?;
+            at(&file, fs::write(&file, text))?;
         }
         Ok(StoredFile { place, content })
     }
@@ -554,12 +604,12 @@ impl Library {
             let (owner, version) = match (known, self.earlier(&arrival)?) {
                 (Some(known), _) => known,
                 (None, Some(owner)) => {
-                    let version = arrival.as_version(self.game.names());
+                    let version = arrival.as_version(self.game);
                     (owner, self.catalog.add_version(owner, version)?)
                 }
                 (None, None) => {
                     self.catalog
-                        .add_mod(&wanted.name, arrival.as_version(self.game.names()))?;
+                        .add_mod(&wanted.name, arrival.as_version(self.game))?;
                     continue;
                 }
             };
@@ -721,18 +771,18 @@ impl Library {
         self.sweep()?;
         let picked = source.file_name().unwrap_or("mod".as_ref());
         let picked = picked.to_string_lossy().into_owned();
-        if has_pak_name(source) && at(source, fs::metadata(source))?.is_file() {
-            // Read before copying, so a wrong file is refused at once.
-            let size = at(source, fs::metadata(source))?.len();
-            read_mod(source)?;
+        let metadata = at(source, fs::metadata(source))?;
+        if let Some(role) = self.loose_role(source).filter(|_| metadata.is_file()) {
+            let size = metadata.len();
+            if role == Role::Pak {
+                // Before copying, so a wrong file is refused at once.
+                read_mod(source)?;
+            }
             require_space(&self.root, size)?;
             let incoming = self.root.join(INCOMING).join("0");
             let content = at(source, copy_new(source, &incoming, size.saturating_add(1)))?;
             let path = RelativePath::parse(&picked).or_else(|_| RelativePath::parse("mod.pak"))?;
-            let place = StoredPath {
-                role: Role::Pak,
-                path,
-            };
+            let place = StoredPath { role, path };
             let name = pak_name(&picked);
             let staged = vec![(incoming, StoredFile { place, content })];
             return Ok(vec![Arrival::new(name, staged, &picked, None, None)?]);
@@ -746,7 +796,7 @@ impl Library {
             source.file_stem()
         };
         let stem = stem.unwrap_or_default().to_string_lossy();
-        let packages = classify(&entries, &stem, self.game.names().loader_settings, manifest)?;
+        let packages = packages(&mut opened, &entries, &stem, self.game, manifest)?;
         let size_of = |path: &RelativePath| entries.get(path).copied().unwrap_or_default();
         let files = packages.iter().flat_map(|package| &package.files);
         let total = files.fold(0u64, |sum, (_, from)| sum.saturating_add(size_of(from)));
@@ -787,6 +837,17 @@ impl Library {
             .into_iter()
             .map(|(name, staged, manifest)| Arrival::new(name, staged, &picked, manifest, loader))
             .collect()
+    }
+
+    /// What a file is by itself, without being in an archive.
+    fn loose_role(&self, source: &Path) -> Option<Role> {
+        match self.game {
+            Game::KingdomHearts3 => has_pak_name(source).then_some(Role::Pak),
+            Game::KingdomHearts2 => source
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("lua"))
+                .then_some(Role::Script),
+        }
     }
 
     /// Moves the files to the library, each one under its hash.
@@ -889,8 +950,13 @@ impl Arrival {
     ) -> Result<Self> {
         let mut paths = BTreeSet::new();
         for (incoming, file) in &staged {
-            if file.place.role == Role::Pak {
-                paths.extend(read_mod(incoming)?);
+            match file.place.role {
+                Role::Pak => paths.extend(read_mod(incoming)?),
+                Role::Asset => {
+                    let path = file.place.path.as_str();
+                    paths.insert(path.replace('\\', "/").to_lowercase());
+                }
+                _ => {}
             }
         }
         let mut files: Vec<_> = staged.iter().map(|(_, file)| file.clone()).collect();
@@ -925,6 +991,10 @@ impl Arrival {
         self.files.iter().any(|file| file.place.role == role)
     }
 
+    fn is_loader(&self) -> bool {
+        self.files.iter().any(|file| file.place.role.is_loader())
+    }
+
     /// As if it was already in the library, to compare it with the others.
     fn as_mod(&self) -> Mod {
         Mod {
@@ -945,15 +1015,12 @@ impl Arrival {
         }
     }
 
-    fn as_version(&self, game: GameNames) -> NewVersion<'_> {
-        let folder = format!("{}/", game.project.to_lowercase());
+    fn as_version(&self, game: Game) -> NewVersion<'_> {
         NewVersion {
             content: self.content,
             file_name: &self.file_name,
             imported_at: self.imported_at,
-            // Code does not say which game it is for.
-            for_this_game: self.paths.is_empty()
-                || self.paths.iter().any(|path| path.starts_with(&folder)),
+            for_this_game: is_for(game, &self.paths),
             paths: &self.paths,
             files: &self.files,
             came_with: self.came_with,

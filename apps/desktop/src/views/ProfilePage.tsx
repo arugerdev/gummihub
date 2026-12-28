@@ -25,6 +25,7 @@ import { playRequest } from "./playRequest";
 export function ProfilePage() {
   const { t, language } = useText();
   const hub = useHub();
+  const ofGame = t.ofGame[hub.game];
   const library = hub.library.content;
   const profile = library?.profiles.find(({ id }) => id === library.activeProfile);
   const ready = canPlay(hub.overview);
@@ -89,12 +90,19 @@ export function ProfilePage() {
       {profile.missing.length > 0 && <MissingFiles profile={profile} />}
       {library.problems.length > 0 && (
         <section className="notice">
-          <h2>{t.problemsTitle}</h2>
+          <h2>
+            {library.problems.every(({ kind }) => kind === "needsLoader")
+              ? t.loaderMissingTitle
+              : t.problemsTitle}
+          </h2>
           <ProblemList problems={library.problems} />
           {library.lacksLoader && (
-            <button type="button" onClick={hub.bringLoader}>
-              {t.bringLoader}
-            </button>
+            <>
+              {ofGame.bringLoaderNote && <p>{ofGame.bringLoaderNote}</p>}
+              <button type="button" onClick={hub.bringLoader}>
+                {ofGame.bringLoader}
+              </button>
+            </>
           )}
         </section>
       )}

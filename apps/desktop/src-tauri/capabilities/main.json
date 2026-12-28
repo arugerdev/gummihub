@@ -8,6 +8,7 @@
     "allow-choose-game-folder",
     "allow-use-automatic-detection",
     "allow-set-language",
+    "allow-select-game",
     "allow-replace-settings-file",
     "allow-game-session",
     "allow-save-preferences",

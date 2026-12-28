@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use gummi_core::{ModId, PathError, RelativePath, Role, Slot};
 
-use crate::Adapter;
 use crate::installation::{SteamGame, is_absent};
+use crate::{Adapter, accounts_in};
 
 pub struct KingdomHearts3;
 
@@ -232,7 +232,10 @@ pub fn destination(slot: &Slot<'_>) -> Result<RelativePath, PathError> {
     match slot.file.place.role {
         Role::Pak => mod_path(slot.rank, slot.mod_id, slot.name, slot.part),
         Role::Script => RelativePath::parse(&format!(r"{LOADER}\Mods\{path}")),
-        Role::Loader => RelativePath::parse(&format!(r"{BINARIES}\{path}")),
+        // The library never gives this game one of the other two.
+        Role::Loader | Role::ScriptLoader | Role::Asset => {
+            RelativePath::parse(&format!(r"{BINARIES}\{path}"))
+        }
         Role::LoaderSettings => RelativePath::parse(&format!(r"{LOADER}\{path}")),
     }
 }
@@ -261,24 +264,9 @@ pub fn is_settings(path: &RelativePath) -> bool {
 /// Where the game keeps the saved games of each Steam account of this computer, by account.
 /// Everything in the folder of an account is copied to the Steam cloud.
 pub fn save_folders(documents: &Path) -> io::Result<Vec<(String, PathBuf)>> {
-    let root = documents.join(r"My Games\KINGDOM HEARTS III\Steam");
-    let entries = match fs::read_dir(&root) {
-        Err(error) if is_absent(&error) => return Ok(Vec::new()),
-        entries => entries?,
-    };
-    let mut found = Vec::new();
-    for entry in entries {
-        let entry = entry?;
-        let name = entry.file_name();
-        if let Some(account) = name.to_str()
-            && account.bytes().all(|byte| byte.is_ascii_digit())
-            && entry.file_type()?.is_dir()
-        {
-            found.push((account.to_owned(), entry.path().join("SaveGames")));
-        }
-    }
-    found.sort();
-    Ok(found)
+    let accounts = accounts_in(&documents.join(r"My Games\KINGDOM HEARTS III\Steam"))?;
+    let saves = |(account, folder): (String, PathBuf)| (account, folder.join("SaveGames"));
+    Ok(accounts.into_iter().map(saves).collect())
 }
 
 /// Where a PAK goes. When two PAKs contain the same file the game uses the one whose name

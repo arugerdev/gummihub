@@ -469,7 +469,7 @@ impl Texts {
                 "dentro no hay ningún PAK ni mod de Lua o C++.",
                 "there is no PAK and no Lua or C++ mod inside.",
             ),
-            LibraryError::Package(PackageError::OldLoader | PackageError::Ambiguous) => (
+            LibraryError::Package(_) => (
                 "trae su propio UE4SS de una forma que GummiHub no admite. Quítalo.",
                 "it brings its own UE4SS in a way that GummiHub does not support. Remove it.",
             ),

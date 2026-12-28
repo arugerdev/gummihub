@@ -1,12 +1,13 @@
 //! Game adapters. They read Steam and the game and ask Steam to launch it, but never write.
 
 mod installation;
+pub mod kh2;
 pub mod kh3;
 pub mod steam;
 mod vdf;
 
-use std::io;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use gummi_core::{Game, ModId, PathError, RelativePath, Slot};
 
@@ -47,12 +48,45 @@ pub trait Adapter: Sync {
     /// Settings that people edit by hand, so their changes are kept.
     fn is_settings(&self, path: &RelativePath) -> bool;
 
+    /// The settings of the loader that make Steam open the game itself, and the line that says so.
+    /// `None` if Steam already does.
+    fn straight_to_game(&self) -> Option<(&'static str, &'static str)> {
+        None
+    }
+
     /// Where the saved games of each account of this computer are, by account.
     fn save_folders(&self, documents: &Path) -> io::Result<Vec<(String, PathBuf)>>;
+
+    /// How the names of its saved games begin, if other games keep theirs in the same folder.
+    fn save_prefix(&self) -> &'static str {
+        ""
+    }
 }
 
 pub fn adapter(game: Game) -> &'static dyn Adapter {
     match game {
         Game::KingdomHearts3 => &kh3::KingdomHearts3,
+        Game::KingdomHearts2 => &kh2::KingdomHearts2,
     }
+}
+
+/// The folder of each Steam account, which is called like it.
+fn accounts_in(root: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let entries = match fs::read_dir(root) {
+        Err(error) if installation::is_absent(&error) => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        if let Some(account) = name.to_str()
+            && account.bytes().all(|byte| byte.is_ascii_digit())
+            && entry.file_type()?.is_dir()
+        {
+            found.push((account.to_owned(), entry.path()));
+        }
+    }
+    found.sort();
+    Ok(found)
 }

@@ -21,6 +21,7 @@ use crate::commands::{CommandResult, detect, in_background, load_settings, overv
 use crate::friends;
 use crate::mods::{ProblemView, is_installed, name_of, open_library, respect_settings};
 use crate::saves::{SavePlaces, copy_before_playing};
+use crate::straight;
 use crate::view::{ConflictView, PlayOutcome, RecoveryOutcome, blocker_name, session_name};
 
 /// How long the interface waits before explaining that Steam may need attention.
@@ -144,6 +145,9 @@ fn prepare_and_launch(
         mods = opened.catalog.mods().map_err(|error| error.to_string())?;
         library = Some(opened);
     }
+    if !is_launch_pending() && game.steam().session() == GameSession::Idle {
+        straight::withdraw(game, folder).map_err(|error| error.to_string())?;
+    }
     let record = match gummi_deployment::managed(folder) {
         Ok(record) => record,
         Err(error) => return Err(error.to_string()),
@@ -152,7 +156,7 @@ fn prepare_and_launch(
         .map_err(|error| error.to_string())?;
     let desired = settled.desired;
     answers.extend(settled.resolutions);
-    let installed = is_installed(folder, &settled.record, &desired);
+    let installed = is_installed(game, folder, &settled.record, &desired);
 
     if !request.with_mods && request.launch && !request.accept_external {
         let own: Vec<_> = record.iter().map(|file| file.path.clone()).collect();
@@ -258,6 +262,8 @@ fn prepare_and_launch(
     let Some(client) = client.filter(|_| request.launch) else {
         return Ok(PlayOutcome::Applied);
     };
+    // The menu of the collection would also do.
+    let _ = straight::ask(game, folder);
     launch(game, client, &mut pending, lock)?;
     if wants_friends {
         friends::hand_over(settings_file, folder);
@@ -328,7 +334,7 @@ fn owners_of(
     };
     let mut owners: Vec<_> = enabled.iter().filter(|item| is_owner(item)).collect();
     if owners.iter().any(|(.., version)| version.has(Role::Loader)) {
-        owners = enabled.iter().filter(|(.., v)| v.has_code()).collect();
+        owners = enabled.iter().filter(|(.., v)| v.needs_loader()).collect();
     }
     owners.into_iter().map(|(id, ..)| *id).collect()
 }

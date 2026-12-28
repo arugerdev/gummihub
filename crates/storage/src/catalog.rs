@@ -345,7 +345,7 @@ impl Catalog {
     pub fn ask_again(&mut self) -> Result<()> {
         self.connection.execute(
             "UPDATE version SET allowed = 0
-             WHERE id IN (SELECT version FROM stored_file WHERE role <> 'pak')",
+             WHERE id IN (SELECT version FROM stored_file WHERE role NOT IN ('pak', 'asset'))",
             [],
         )?;
         Ok(())
@@ -820,10 +820,7 @@ fn insert_version(
             version.file_name,
             version.imported_at,
             version.for_this_game,
-            version
-                .files
-                .iter()
-                .all(|file| file.place.role == Role::Pak),
+            version.files.iter().all(|file| !file.place.role.is_code()),
             version.came_with,
         ],
     )?;

@@ -8,8 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use gummi_core::{
-    DesiredFile, Game, GameNames, ModId, Origin, Problem, Profile, ProfileId, Provider,
-    RestoreReason,
+    DesiredFile, Game, ModId, Origin, Problem, Profile, ProfileId, Provider, RestoreReason,
 };
 use gummi_deployment::{Deployment, Request, managed};
 use gummi_games::kh3;
@@ -749,7 +748,7 @@ fn code_waits_for_consent_and_shares_one_loader() {
     let looked = gummi_contents::inspect(
         &script,
         "script.zip",
-        GameNames::KH3,
+        Game::KingdomHearts3,
         limits,
         world.dir.path(),
     );

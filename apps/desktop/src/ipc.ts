@@ -76,7 +76,7 @@ export type RecoveryOutcome =
   | { kind: "conflicts"; files: string[] }
   | { kind: "blocked"; reason: Blocker };
 
-export type Game = "kh3-steam";
+export type Game = "kh3-steam" | "kh2-steam";
 
 export interface Overview {
   language: LanguageCode;
@@ -209,7 +209,7 @@ export interface Library {
   keptSettings: string[];
   external: string[];
   problems: Problem[];
-  /** A mod needs UE4SS, and it is not in the library. */
+  /** A mod needs a program to work in the game, and it is not in the library. */
   lacksLoader: boolean;
 }
 
@@ -303,7 +303,7 @@ export interface ModVersion {
   size: number;
   fileCount: number;
   forThisGame: boolean;
-  kind: "content" | "code" | "loader" | "loaderSettings";
+  kind: "content" | "code" | "loader" | "loaderSettings" | "scriptLoader";
   /** The number its author gives it. */
   number: string | null;
   /** Scripts and libraries that would run. */
@@ -495,6 +495,8 @@ export interface Wanted {
 
 export interface Download {
   id: number;
+  /** The one whose library it is for. */
+  game: Game;
   name: string;
   file: string;
   origin: Origin;
@@ -509,6 +511,7 @@ export interface Download {
 }
 
 export const loadOverview = () => invoke<Overview>("load_overview");
+export const selectGame = (id: Game) => invoke<Overview>("select_game", { id });
 export const chooseGameFolder = (title: string) =>
   invoke<Overview | null>("choose_game_folder", { title });
 export const returnToAutomaticDetection = () => invoke<Overview>("use_automatic_detection");
@@ -621,7 +624,7 @@ export const installMod = (profile: number, code: string) =>
     /** What it needs that is in the library but not on. */
     off: string[];
   }>("install_mod", { profile, code });
-/** Downloads UE4SS, if a mod of the profile needs it and it is not in the library. */
+/** Downloads the programs that the mods of the profile need and the library does not have. */
 export const bringLoader = (profile: number) => invoke<Download[]>("bring_loader", { profile });
 /** Downloads all that a profile lacks and the network has. */
 export const completeProfile = (profile: number) =>

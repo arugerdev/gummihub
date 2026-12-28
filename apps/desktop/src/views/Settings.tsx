@@ -54,7 +54,7 @@ export function Settings({ overview }: { overview: Overview }) {
 
 function General({ overview }: { overview: Overview }) {
   const { t, language } = useText();
-  const { changeLanguage, preferences, prefer, network, community } = useHub();
+  const { changeLanguage, preferences, prefer, network, community, hasNetwork } = useHub();
   return (
     <div className="columns">
       <section className="panel">
@@ -100,14 +100,16 @@ function General({ overview }: { overview: Overview }) {
             prefer({ checkOnStart });
           }}
         />
-        <Switch
-          label={t.createMods}
-          note={t.createModsNote}
-          on={preferences.createMods}
-          onChange={(createMods) => {
-            prefer({ createMods });
-          }}
-        />
+        {hasNetwork && (
+          <Switch
+            label={t.createMods}
+            note={t.createModsNote}
+            on={preferences.createMods}
+            onChange={(createMods) => {
+              prefer({ createMods });
+            }}
+          />
+        )}
       </section>
       <section className="panel">
         <h2>{t.networkHeading}</h2>

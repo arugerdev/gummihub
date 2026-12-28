@@ -45,6 +45,16 @@ pub enum PackageError {
     TooMany,
     #[error("there is more than one UE4SS inside, or it has a manifest")]
     Ambiguous,
+    #[error("there are no files or scripts of the game inside")]
+    NoGameFiles,
+    #[error("it changes parts of files of the game, which would have to be mixed")]
+    NeedsMixing,
+    #[error("it is for another game")]
+    AnotherGame,
+    #[error("it has a library that the game would run")]
+    Library,
+    #[error("its mod.yml cannot be understood")]
+    BadSheet,
 }
 
 /// A mod found inside, with the place of each file in the library and in the source.
@@ -348,7 +358,11 @@ fn merge(found: Vec<Package>, manifest: Manifest) -> Result<Package, PackageErro
     })
 }
 
-fn store(role: Role, rest: &[&str], source: &RelativePath) -> Option<(StoredPath, RelativePath)> {
+pub(crate) fn store(
+    role: Role,
+    rest: &[&str],
+    source: &RelativePath,
+) -> Option<(StoredPath, RelativePath)> {
     // Every part comes from a path that was already valid.
     let path = RelativePath::parse(&rest.join("\\")).ok()?;
     Some((StoredPath { role, path }, source.clone()))
@@ -361,7 +375,7 @@ pub fn has_extension(path: &RelativePath, extension: &str) -> bool {
 }
 
 /// What is left of a path after a folder, if it is inside.
-fn inside<'a>(path: &'a RelativePath, folder: &[&str]) -> Option<Vec<&'a str>> {
+pub(crate) fn inside<'a>(path: &'a RelativePath, folder: &[&str]) -> Option<Vec<&'a str>> {
     let parts: Vec<_> = path.components().collect();
     let (start, rest) = parts.split_at_checked(folder.len())?;
     let equal = start
@@ -386,7 +400,7 @@ fn borrowed(parts: &[String]) -> Vec<&str> {
     parts.iter().map(String::as_str).collect()
 }
 
-fn is_one_of(name: &str, known: &[&str]) -> bool {
+pub(crate) fn is_one_of(name: &str, known: &[&str]) -> bool {
     known.iter().any(|known| known.eq_ignore_ascii_case(name))
 }
 
@@ -413,7 +427,7 @@ pub fn folder_name(name: &str) -> String {
 }
 
 /// `Arena (1)` is what browsers call a second download of `Arena`.
-fn without_copy_number(stem: &str) -> &str {
+pub(crate) fn without_copy_number(stem: &str) -> &str {
     let number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     let found = stem
         .strip_suffix(')')
@@ -431,7 +445,7 @@ pub fn pak_name(file_name: &str) -> String {
     display_name(stem.strip_suffix("_P").unwrap_or(&stem))
 }
 
-fn display_name(name: &str) -> String {
+pub(crate) fn display_name(name: &str) -> String {
     let name: String = name
         .replace('_', " ")
         .chars()

@@ -11,7 +11,42 @@ export const en: typeof es = {
     create: "Make mods",
     settings: "Settings",
   },
-  games: { "kh3-steam": "Kingdom Hearts III" },
+  games: { "kh3-steam": "Kingdom Hearts III", "kh2-steam": "Kingdom Hearts II" },
+  changeGame: (game) => `Switch to ${game}`,
+  importMods: (files) => `From ${files} files…`,
+  importTitle: (files) => `Choose one or more mods in ${files}`,
+  modsEmpty: (files) =>
+    `Import a mod in ${files}, or the folder of one already extracted. GummiHub keeps its own copy and does not touch the game until you press "Play".`,
+  ofGame: {
+    "kh3-steam": {
+      files: "PAK or ZIP",
+      consentLoader:
+        "UE4SS, the program that starts these mods in the game, will be downloaded too. It comes from its official GitHub page and GummiHub checks that it is the exact file.",
+      loaderComing: "UE4SS is being downloaded. It will turn on by itself.",
+      bringLoader: "Download UE4SS",
+      bringLoaderNote: "",
+      loaderNote:
+        "Nobody has confirmed that UE4SS works with the current version of Kingdom Hearts III on Steam. If the game closes when it opens or when loading a saved game, turn it off.",
+      needsLoader: (name) =>
+        `${name} needs UE4SS, the program that starts the mods with code, and it is not turned on.`,
+      launchNote: "",
+    },
+    "kh2-steam": {
+      files: "ZIP or Lua",
+      consentLoader:
+        "To work in the game it needs two programs: Panacea, from OpenKH, and LuaBackend. If you do not have them, you can download them from the page of the profile.",
+      loaderComing: "What is missing is being downloaded. It will turn on by itself.",
+      bringLoader: "Download what is missing",
+      bringLoaderNote:
+        "They are programs by other people that run inside the game: Panacea, from OpenKH (81 MB), which loads the mods, and LuaBackend (0.4 MB), only if you use scripts. GummiHub downloads them from their official GitHub pages and checks that they are the exact files.",
+      loaderNote:
+        "GummiHub has not been tested yet with the current version of Kingdom Hearts II on Steam. If the game closes when it opens, turn it off.",
+      needsLoader: (name) =>
+        `${name} needs a program that loads the mods in the game, and it is not turned on.`,
+      launchNote:
+        'Steam sells this game inside "Kingdom Hearts HD 1.5+2.5 ReMIX". With mods it opens directly; without them the menu of the collection appears, where you choose Kingdom Hearts II.',
+    },
+  },
   mods: "Mods",
   gameSettings: "Game settings",
   openGameFolder: "Open the game folder",
@@ -97,7 +132,6 @@ export const en: typeof es = {
   noRestorePoints: "There are none yet. The first one is saved when you play with this profile.",
   restoreTitle: (date) => `Go back to ${date}`,
 
-  importMods: "From PAK or ZIP files…",
   importFolder: "From a folder…",
   searchInExplore: "Look in Explore",
   searchHere: "Search in this profile",
@@ -328,7 +362,7 @@ export const en: typeof es = {
   languageHeading: "Language",
   dataHeading: "Your data",
   dataBody:
-    'Everything is kept on this computer, except what you publish or sync on the GummiHub network. In the game folder it creates ".gummihub", to be able to undo its changes, and "~GummiHub", with the PAK mods. If you use UE4SS, also "ue4ss" and "dwmapi.dll", next to the executable. Saved games only change when you restore a copy.',
+    'Everything is kept on this computer, except what you publish or sync on the GummiHub network. In the game folder it creates ".gummihub", to be able to undo its changes, and "~GummiHub", with the PAK mods. If you use UE4SS, also "ue4ss" and "dwmapi.dll", next to the executable. In Kingdom Hearts II it creates "GummiHub" and, next to the executable, the programs that load the mods. Saved games only change when you restore a copy.',
 
   activeProfile: "Profile",
   noModsYet: "Your library has no mods yet.",
@@ -373,7 +407,7 @@ export const en: typeof es = {
   externalBody:
     "They do not come with the game and will still work even if you play without mods. GummiHub does not touch them. If they are PAK mods, you can bring them into your library from the page of the profile.",
   externalCodeBody:
-    "They are scripts or DLLs that are not in your profile, and UE4SS may start them when you play. GummiHub does not touch them. If you do not recognise them, delete them from that folder before playing.",
+    "They are files that are not in your profile, and the program that loads the mods may use them when you play. GummiHub does not touch them. If you do not recognise them, delete them from that folder before playing.",
   keptSettings: (count) =>
     count === 1
       ? "A settings file you changed is kept"
@@ -398,7 +432,6 @@ export const en: typeof es = {
     unknown: "not put there by GummiHub",
   },
 
-  importTitle: "Choose one or more mods in PAK or ZIP",
   importFolderTitle: "Choose the folder of the extracted mod",
   importResult: {
     new: "added",
@@ -418,16 +451,17 @@ export const en: typeof es = {
   modUnreviewed: "Nobody from the network has reviewed this version.",
   importSpareLoader:
     "One of the mods brought its own UE4SS. The one you had is still in use. If the mod does not work, you can choose the other in the versions of UE4SS.",
-  modKind: { code: "Has code", loader: "Loader", loaderSettings: "Loader settings" },
+  modKind: {
+    code: "Has code",
+    loader: "Loader",
+    loaderSettings: "Loader settings",
+    scriptLoader: "Script loader",
+  },
   consentTitle: "This mod runs code on your PC",
   consentBody:
     "It can do the same as any program you open: read or delete your files and connect to the internet. GummiHub cannot know whether it is safe. Turn it on only if you trust who made it and the page you downloaded it from.",
-  consentLoader:
-    "UE4SS, the program that starts these mods in the game, will be downloaded too. It comes from its official GitHub page and GummiHub checks that it is the exact file.",
   consentFriends:
     "When you play with it, GummiHub tells your GummiNet friends which Steam account is yours, so that you can invite each other, and gives the mod their names and accounts. It does not give it your session.",
-  loaderComing: "UE4SS is being downloaded. It will turn on by itself.",
-  bringLoader: "Download UE4SS",
   consentOrigin: (file, date) => `From ${file}, imported on ${date}`,
   consentFiles: (count) =>
     `See the ${count === 1 ? "file that runs" : `${String(count)} files that run`}`,
@@ -435,16 +469,13 @@ export const en: typeof es = {
   consentRefuse: "Leave it off",
   consentRequired: (mods) =>
     `Before playing you have to review the code of ${mods} in your profile. Nothing was changed.`,
-  loaderNote:
-    "Nobody has confirmed that UE4SS works with the current version of Kingdom Hearts III on Steam. If the game closes when it opens or when loading a saved game, turn it off.",
   librariesNote:
     "It has a DLL made for a specific version of UE4SS. GummiHub cannot check whether it is the one you use.",
   otherLoader:
     "It has a DLL and came with a UE4SS that is not the one you use. If it fails, choose that version in UE4SS.",
   problemsTitle: "These mods cannot work together",
+  loaderMissingTitle: "Something is missing for these mods to work",
   problem: {
-    needsLoader: (name) =>
-      `${name} needs UE4SS, the program that starts the mods with code, and it is not turned on.`,
     requires: (name, other, range) =>
       `${name} needs ${other} (version ${range}), which is not turned on.`,
     requiresOther: (name, other, range, found) =>
@@ -494,8 +525,6 @@ export const en: typeof es = {
   removeCopyBody: "This cannot be undone. Your current saved games do not change.",
   removeCopyConfirm: "Delete the copy",
   importFailed: (file) => `${file} was not imported`,
-  modsEmpty:
-    'Import a mod in PAK or ZIP, or the folder of one already extracted. GummiHub keeps its own copy and does not touch the game until you press "Play".',
   adoptTitle: "Mods installed by hand",
   adoptBody:
     "These files are in the game, but GummiHub did not put them there. You can copy them to your library to turn them on and off from here. From then on they will depend on the profile you use.",
@@ -1382,6 +1411,14 @@ export const en: typeof es = {
       "It has a UE4SS with the old layout, which can replace an original file of the game. Get UE4SS 4 or later.",
     ambiguous: () =>
       "It is not clear what to install: it has more than one UE4SS, or files that overwrite each other.",
+    noGameFiles: () =>
+      "There are no files or scripts of Kingdom Hearts II inside that GummiHub recognises. If it has an installer or more archives, GummiHub does not open them.",
+    needsMixing: () =>
+      "It changes parts of files of the game, which have to be combined with the original ones. GummiHub cannot do that yet: it only supports mods that replace whole files and scripts.",
+    anotherGame: () => "Its description says that it is for another game.",
+    hasLibrary: () =>
+      "It has a DLL or a program that would run inside the game. GummiHub does not support them in this game.",
+    badSheet: () => 'Its "mod.yml" file has an error or a path that is not safe. Tell its author.',
     newerManifest: () =>
       "Its description was made for a newer version of GummiHub. Update it to import this.",
     badManifest: () => 'Its "gummihub.json" file has a mistake. Tell its author.',
