@@ -5,8 +5,7 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
-use gummi_core::RelativePath;
-use gummi_games::kh3;
+use gummi_core::{GameNames, RelativePath};
 use gummi_library::{
     Entries, LibraryError, MANIFEST, MAX_MANIFEST_BYTES, Manifest, ManifestError, PackageError,
     PakError, classify, folder_name, has_extension, read_mod,
@@ -222,7 +221,7 @@ pub fn check(root: &Path) -> Result<Report> {
     }
 
     // The same question that the launcher asks when it imports the package.
-    let names = kh3::NAMES;
+    let names = GameNames::KH3;
     match classify(&entries, id, names.loader_settings, manifest.clone()) {
         Ok(packages) => {
             let used: Vec<_> = packages
@@ -315,7 +314,7 @@ fn check_content(content: &Files, findings: &mut Findings) -> Result<()> {
         let shown = format!("{PAK_FOLDER}\\{path}");
         let mut parts = path.components();
         let top = parts.next().unwrap_or_default();
-        let known = [kh3::NAMES.project, ENGINE]
+        let known = [GameNames::KH3.project, ENGINE]
             .iter()
             .any(|known| known.eq_ignore_ascii_case(top));
         if !known || parts.next().is_none() {
@@ -437,7 +436,7 @@ fn ends_with_tag(file: &ProjectFile) -> io::Result<bool> {
 fn check_pak(shown: &str, source: &Path, findings: &mut Findings) -> Result<()> {
     let finding = match read_mod(source) {
         Ok(paths) => {
-            let folder = format!("{}/", kh3::NAMES.project.to_lowercase());
+            let folder = format!("{}/", GameNames::KH3.project.to_lowercase());
             if paths.iter().any(|path| path.starts_with(&folder)) {
                 return Ok(());
             }

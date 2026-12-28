@@ -11,7 +11,7 @@ export const en: typeof es = {
     create: "Make mods",
     settings: "Settings",
   },
-  game: "Kingdom Hearts III",
+  games: { "kh3-steam": "Kingdom Hearts III" },
   mods: "Mods",
   gameSettings: "Game settings",
   openGameFolder: "Open the game folder",
@@ -198,7 +198,7 @@ export const en: typeof es = {
   checkAgain: "Check again",
   checkedAt: (time) => `Last checked: ${time}`,
   chooseFolder: "Choose folder…",
-  chooseFolderTitle: "Choose the Kingdom Hearts III folder",
+  chooseFolderTitle: (game) => `Choose the ${game} folder`,
   useAutomatic: "Use automatic detection",
   retry: "Try again",
 
@@ -279,7 +279,7 @@ export const en: typeof es = {
       body: "It may have been moved, or its drive may be disconnected. Connect it and check again, or choose another folder.",
     },
     notTheGame: {
-      title: "That folder does not contain Kingdom Hearts III",
+      title: "That folder does not contain the game",
       body: "Choose the game's main folder. In Steam: right-click the game, Manage, Browse local files.",
     },
     unknownToPlatform: {
@@ -515,7 +515,7 @@ export const en: typeof es = {
     `${other} has priority in ${String(count)} ${count === 1 ? "file" : "files"}`,
   versionMissing:
     "Its file is missing from the library. Import it again, choose another version or turn it off to be able to play.",
-  otherGame: "It has nothing in the Kingdom Hearts III folder. It may be for a different game.",
+  otherGame: "It has nothing in the folder of this game. It may be for a different one.",
   importedOn: (date) => `imported on ${date}`,
   removeVersion: "Delete version",
   updateMod: "Update…",

@@ -188,6 +188,9 @@ pub struct Submission {
     #[serde(default)]
     pub code: Option<String>,
     pub challenge: Option<i64>,
+    /// By its code. Without one, that of the pack or Kingdom Hearts III.
+    #[serde(default)]
+    pub game: Option<String>,
     /// WebP in base64.
     pub images: Vec<String>,
 }
@@ -421,6 +424,8 @@ pub struct CloudItem {
 #[serde(rename_all = "camelCase", default)]
 pub struct Browse {
     pub kind: Kind,
+    /// By its code. Without one, Kingdom Hearts III.
+    pub game: Option<String>,
     pub words: String,
     pub order: Order,
     /// Made with this version of the game.

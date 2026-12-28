@@ -5,13 +5,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use gummi_core::{Origin, WebAddress};
+use gummi_core::{Game, Origin, WebAddress};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::catalog::{origin_from, origin_parts};
 use crate::{StorageError, migrate, windows_path};
 
-const MIGRATIONS: [&str; 2] = [
+const MIGRATIONS: [&str; 3] = [
     "
     CREATE TABLE source (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,6 +44,7 @@ const MIGRATIONS: [&str; 2] = [
     ) STRICT;
 ",
     "ALTER TABLE download ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;",
+    "ALTER TABLE download ADD COLUMN game TEXT NOT NULL DEFAULT 'kh3-steam';",
 ];
 
 type Result<T> = std::result::Result<T, StorageError>;
@@ -87,6 +88,8 @@ pub struct Request {
     /// Where all downloads are. Each one has its own folder inside.
     pub folder: PathBuf,
     pub purpose: Purpose,
+    pub game: Game,
+    /// In the library of that game.
     pub profile: i64,
     pub origin: Origin,
 }
@@ -215,8 +218,8 @@ impl DownloadStore {
         let (provider, project, release, file, page) = origin_parts(&request.origin);
         self.connection.execute(
             "INSERT INTO download (name, address, size, sha256, folder_utf16le, purpose, profile,
-                 mod, state, provider, project, release, file, page)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?9, ?10, ?11, ?12, ?13)",
+                 mod, state, provider, project, release, file, page, game)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 request.name,
                 request.address.as_str(),
@@ -231,6 +234,7 @@ impl DownloadStore {
                 release,
                 file,
                 page,
+                request.game.id(),
             ],
         )?;
         Ok(DownloadId(self.connection.last_insert_rowid()))
@@ -282,12 +286,13 @@ impl DownloadStore {
 }
 
 const SELECT_DOWNLOAD: &str = "SELECT provider, project, release, file, page, id, name, address,
-    size, sha256, folder_utf16le, purpose, profile, mod, state, reason, detail, validator
+    size, sha256, folder_utf16le, purpose, profile, mod, state, reason, detail, validator, game
     FROM download";
 
 fn download(row: &Row<'_>) -> Result<Download> {
     let address: String = row.get("address")?;
     let folder: Vec<u8> = row.get("folder_utf16le")?;
+    let game: String = row.get("game")?;
     let purpose = match (row.get::<_, String>("purpose")?.as_str(), row.get("mod")?) {
         ("import", None) => Purpose::Import,
         ("update", Some(id)) => Purpose::Update(id),
@@ -313,6 +318,7 @@ fn download(row: &Row<'_>) -> Result<Download> {
             sha256: row.get("sha256")?,
             folder: windows_path::decode(&folder).ok_or(StorageError::InvalidPath)?,
             purpose,
+            game: Game::from_id(&game).ok_or(StorageError::Inconsistent)?,
             profile: row.get("profile")?,
             origin: origin_from(row, 0)?.ok_or(StorageError::Inconsistent)?,
         },

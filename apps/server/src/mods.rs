@@ -10,11 +10,11 @@ use gummi_community::{
     Recall, Refusal, Release, Report, Sheet, State, read_code,
 };
 use gummi_contents::{InsideError, Inspection, SourceError, hex, inspect};
-use gummi_core::{GameNames, Origin, Provider, RelativePath, WebAddress};
+use gummi_core::{Origin, Provider, RelativePath, WebAddress};
 use gummi_packages::Pack;
 
 use crate::check::{fold, text};
-use crate::community::{Account, Outcome, Trouble, Viewer, now, other, refuse, require};
+use crate::community::{Account, Outcome, Trouble, Viewer, game_of, now, other, refuse, require};
 use crate::db::{Db, Row, Word, values};
 use crate::store::{MODS, Store};
 
@@ -234,12 +234,13 @@ pub struct Arriving {
     name: String,
     pub size: u64,
     sha256: Vec<u8>,
+    game: String,
 }
 
 /// `None` if it had already been taken, because whoever sent it did not get to know.
 pub fn arriving(db: &Db, me: &Account, version: i64) -> Outcome<Option<Arriving>> {
     let found = db.first(
-        "SELECT v.state, s.file, s.file_name, s.size, s.sha256
+        "SELECT v.state, s.file, s.file_name, s.size, s.sha256, p.game
          FROM sheet s JOIN version v ON v.id = s.version
          JOIN publication p ON p.id = v.publication
          WHERE v.id = $1 AND p.author = $2 AND s.file IS NOT NULL",
@@ -250,6 +251,7 @@ pub fn arriving(db: &Db, me: &Account, version: i64) -> Outcome<Option<Arriving>
                 name: row.get(2)?,
                 size: row.get::<i64>(3)?.unsigned_abs(),
                 sha256: row.get(4)?,
+                game: row.get(5)?,
             };
             Ok((row.get::<Word<State>>(0)?.0, arriving))
         },
@@ -270,7 +272,7 @@ pub fn look_inside(store: &Store, arriving: &Arriving) -> Outcome<Inspection> {
         content.size == arriving.size && content.sha256.as_slice() == arriving.sha256
     };
     require(found.is_some_and(same), Refusal::FileDiffers)?;
-    let names = GameNames::KH3;
+    let names = game_of(Some(&arriving.game))?.names();
     let inspection = inspect(&path, &arriving.name, names, LIMITS, folder.path());
     let inspection = inspection.map_err(why)?;
     store.put_file(&kept(arriving.file), &open(&path)?)?;

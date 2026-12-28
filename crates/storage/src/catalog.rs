@@ -14,7 +14,7 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehav
 
 use crate::{StorageError, migrate};
 
-const MIGRATIONS: [&str; 5] = [
+const MIGRATIONS: [&str; 6] = [
     "
     CREATE TABLE mod (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL) STRICT;
     CREATE TABLE version (
@@ -117,6 +117,11 @@ const MIGRATIONS: [&str; 5] = [
     ALTER TABLE profile ADD COLUMN cover TEXT;
     ALTER TABLE profile ADD COLUMN played_at INTEGER;
 ",
+    // Until now there was only one game. One without mods is of the first game that opens it.
+    "
+    CREATE TABLE owner (id INTEGER PRIMARY KEY CHECK (id = 1), game TEXT NOT NULL) STRICT;
+    INSERT INTO owner SELECT 1, 'kh3-steam' WHERE EXISTS (SELECT 1 FROM mod);
+",
 ];
 /// Each one keeps the versions it uses from being deleted.
 const MAX_RESTORE_POINTS: i64 = 10;
@@ -174,11 +179,17 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    pub fn open(path: &Path) -> std::result::Result<Self, StorageError> {
+    /// `game` is the identifier of the one that its mods are for.
+    pub fn open(path: &Path, game: &str) -> std::result::Result<Self, StorageError> {
         let mut connection = Connection::open(path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
         migrate(&mut connection, &MIGRATIONS)?;
+        connection.execute("INSERT OR IGNORE INTO owner VALUES (1, ?1)", [game])?;
+        let owner: String = connection.query_row("SELECT game FROM owner", [], |row| row.get(0))?;
+        if owner != game {
+            return Err(StorageError::AnotherGame(owner));
+        }
         Ok(Self { connection })
     }
 

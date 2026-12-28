@@ -4,11 +4,11 @@
 use std::path::{Path, PathBuf};
 
 use gummi_core::{
-    Blocker, BuildId, Conflict, ConflictKind, Detection, DownloadProgress, GameSession,
+    Blocker, BuildId, Conflict, ConflictKind, Detection, DownloadProgress, Game, GameSession,
     InstallState, Language, LocationSource, RelativePath, SteamStatus,
 };
 use gummi_deployment::Status;
-use gummi_games::kh3;
+use gummi_games::adapter;
 use gummi_storage::StorageError;
 use serde::Serialize;
 
@@ -20,6 +20,8 @@ use crate::play::is_launch_pending;
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
     language: &'static str,
+    /// Which game all of it is about.
+    game: &'static str,
     preferences: Preferences,
     settings_path: String,
     settings_problem: Option<SettingsProblem>,
@@ -217,6 +219,7 @@ struct Progress {
 impl Overview {
     pub fn new(
         language: Language,
+        game: Game,
         preferences: Preferences,
         settings_path: &Path,
         settings_problem: Option<SettingsProblem>,
@@ -239,14 +242,15 @@ impl Overview {
             .folder
             .as_deref()
             .filter(|_| complete)
-            .and_then(|folder| kh3::unrecognised_files(folder, &own).ok())
+            .and_then(|folder| adapter(game).unrecognised_files(folder, &own).ok())
             .map(|files| files.iter().map(|file| text(file)).collect());
         Self {
             play,
-            session: session_name(kh3::session()),
+            session: session_name(adapter(game).steam().session()),
             installed_mods: own.len(),
             unrecognised_files,
             language: language.code(),
+            game: game.id(),
             preferences,
             settings_path: text(settings_path),
             settings_problem,
@@ -261,7 +265,7 @@ impl Overview {
 }
 
 impl Play {
-    pub fn assess(detection: &Detection) -> Self {
+    pub fn assess(game: Game, detection: &Detection) -> Self {
         // An interruption can leave the game incomplete, so it is looked for first.
         if let Some(folder) = &detection.folder
             && folder.is_dir()
@@ -278,7 +282,7 @@ impl Play {
                 }
             }
         }
-        match (kh3::launcher(detection), &detection.state) {
+        match (adapter(game).steam().launcher(detection), &detection.state) {
             (Some(_), _) => Self::Available,
             (None, InstallState::Ready { .. } | InstallState::UnverifiedVersion { .. }) => {
                 Self::OutsideSteam

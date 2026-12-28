@@ -11,7 +11,7 @@ export const es = {
     create: "Crear mods",
     settings: "Ajustes",
   },
-  game: "Kingdom Hearts III",
+  games: { "kh3-steam": "Kingdom Hearts III" },
   mods: "Mods",
   gameSettings: "Ajustes del juego",
   openGameFolder: "Abrir la carpeta del juego",
@@ -207,7 +207,7 @@ export const es = {
   checkAgain: "Volver a comprobar",
   checkedAt: (time: string) => `Última comprobación: ${time}`,
   chooseFolder: "Elegir carpeta…",
-  chooseFolderTitle: "Elige la carpeta de Kingdom Hearts III",
+  chooseFolderTitle: (game: string) => `Elige la carpeta de ${game}`,
   useAutomatic: "Usar detección automática",
   retry: "Reintentar",
 
@@ -289,7 +289,7 @@ export const es = {
       body: "Puede que se haya movido o que su disco esté desconectado. Conéctalo y vuelve a comprobar, o elige otra carpeta.",
     },
     notTheGame: {
-      title: "Esa carpeta no contiene Kingdom Hearts III",
+      title: "Esa carpeta no contiene el juego",
       body: "Elige la carpeta principal del juego. En Steam: clic derecho en el juego, Administrar, Ver archivos locales.",
     },
     unknownToPlatform: {
@@ -530,7 +530,7 @@ export const es = {
     `${other} tiene prioridad en ${String(count)} ${count === 1 ? "archivo" : "archivos"}`,
   versionMissing:
     "Falta su archivo en la biblioteca. Vuelve a importarlo, elige otra versión o desactívalo para poder jugar.",
-  otherGame: "No contiene nada en la carpeta de Kingdom Hearts III. Puede que sea de otro juego.",
+  otherGame: "No contiene nada en la carpeta de este juego. Puede que sea de otro.",
   importedOn: (date: string) => `importado el ${date}`,
   removeVersion: "Borrar versión",
   updateMod: "Actualizar…",

@@ -76,8 +76,12 @@ export type RecoveryOutcome =
   | { kind: "conflicts"; files: string[] }
   | { kind: "blocked"; reason: Blocker };
 
+export type Game = "kh3-steam";
+
 export interface Overview {
   language: LanguageCode;
+  /** Which game all of it is about. */
+  game: Game;
   preferences: Preferences;
   settingsPath: string;
   settingsProblem: { detail: string; needsNewFile: boolean } | null;

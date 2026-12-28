@@ -42,7 +42,7 @@ export function Home({ overview }: { overview: Overview }) {
       <div className="home-body">
         <Alerts />
         {play.kind === "interrupted" && <Recovery />}
-        <h1>{logo ? <img src={logo} alt={t.game} /> : t.game}</h1>
+        <h1>{logo ? <img src={logo} alt={t.games[overview.game]} /> : t.games[overview.game]}</h1>
         {played > 0 && <p>{t.lastPlayed(dayAndTime(played, language))}</p>}
         {tone === "good" ? (
           <details>

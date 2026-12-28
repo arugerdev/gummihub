@@ -7,8 +7,7 @@ use std::sync::{Mutex, PoisonError};
 
 use gummi_community::{LIMITS, MAX_MOD_BYTES, ModFile, Permission, Submission};
 use gummi_contents::{InsideError, Inspection, Report, inspect};
-use gummi_core::WebAddress;
-use gummi_games::kh3;
+use gummi_core::{Game, WebAddress};
 use gummi_library::LibraryError;
 use gummi_storage::fingerprint;
 use serde::Serialize;
@@ -62,7 +61,13 @@ pub fn look_inside(path: &Path, scratch: &Path) -> Outcome<Inspection> {
     // An interrupted one may have left something.
     let _ = fs::remove_dir_all(scratch);
     fs::create_dir_all(scratch).map_err(failed)?;
-    let found = inspect(path, &file_name(path), kh3::NAMES, LIMITS, scratch);
+    let found = inspect(
+        path,
+        &file_name(path),
+        Game::default().names(),
+        LIMITS,
+        scratch,
+    );
     let _ = fs::remove_dir_all(scratch);
     Ok(found?)
 }

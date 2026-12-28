@@ -54,7 +54,7 @@ fn main() -> tauri::Result<()> {
             };
             app.manage(SavePlaces {
                 documents,
-                backups: data_dir.join("saves"),
+                data: data_dir.clone(),
             });
             // Created here, not by the configuration, so the web view follows the data folder.
             for window in &app.config().app.windows {

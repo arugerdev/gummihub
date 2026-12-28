@@ -1,23 +1,69 @@
-use std::fs::{self, File};
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use gummi_core::{
-    BuildId, Detection, FileCheck, GameNames, GameSession, InstallState, LocationSource, ModId,
-    PathError, PlatformRecord, RelativePath, Role, Slot, SteamStatus,
-};
+use gummi_core::{ModId, PathError, RelativePath, Role, Slot};
 
-use crate::steam::{self, AppManifest, SteamFileError};
+use crate::Adapter;
+use crate::installation::{SteamGame, is_absent};
 
-/// "KINGDOM HEARTS III + Re Mind (DLC)" on Steam.
-const APP_ID: u32 = 2_552_450;
-const FOLDER_NAME: &str = "KINGDOM HEARTS III";
+pub struct KingdomHearts3;
+
+impl Adapter for KingdomHearts3 {
+    fn steam(&self) -> &'static SteamGame {
+        &STEAM
+    }
+
+    fn unrecognised_files(
+        &self,
+        folder: &Path,
+        managed: &[RelativePath],
+    ) -> io::Result<Vec<PathBuf>> {
+        unrecognised_files(folder, managed)
+    }
+
+    fn unlisted_code(&self, folder: &Path, managed: &[RelativePath]) -> io::Result<Vec<PathBuf>> {
+        unlisted_code(folder, managed)
+    }
+
+    fn external_mods(&self, folder: &Path, unrecognised: &[PathBuf]) -> Vec<RelativePath> {
+        external_paks(folder, unrecognised)
+    }
+
+    fn allowed_places(&self) -> Result<Vec<RelativePath>, PathError> {
+        allowed_places()
+    }
+
+    fn destination(&self, slot: &Slot<'_>) -> Result<RelativePath, PathError> {
+        destination(slot)
+    }
+
+    fn mod_at(&self, path: &RelativePath) -> Option<ModId> {
+        mod_at(path)
+    }
+
+    fn is_loader(&self, path: &RelativePath) -> bool {
+        is_loader(path)
+    }
+
+    fn is_start_list(&self, path: &RelativePath) -> bool {
+        is_start_list(path)
+    }
+
+    fn is_settings(&self, path: &RelativePath) -> bool {
+        is_settings(path)
+    }
+
+    fn save_folders(&self, documents: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+        save_folders(documents)
+    }
+}
+
 const EXECUTABLE: &str = "KINGDOM HEARTS III.exe";
 const PAKS: &str = r"KINGDOM HEARTS III\Content\Paks";
 const BINARIES: &str = r"KINGDOM HEARTS III\Binaries\Win64";
 const MODS: &str = r"KINGDOM HEARTS III\Content\Paks\~GummiHub";
 const MAX_SLUG: usize = 40;
-pub const NAMES: GameNames = GameNames::KH3;
 /// Windows looks for this library next to the executable first, and UE4SS starts from it.
 const LOADER_ENTRY: &str = r"KINGDOM HEARTS III\Binaries\Win64\dwmapi.dll";
 const LOADER: &str = r"KINGDOM HEARTS III\Binaries\Win64\ue4ss";
@@ -39,73 +85,17 @@ const ORIGINAL_BINARIES: [&str; 13] = [
     "XAudio2_7.dll",
     "xinput1_3.dll",
 ];
-const REQUIRED_FILES: [&str; 2] = [
-    r"KINGDOM HEARTS III\Binaries\Win64\KINGDOM HEARTS III.exe",
-    r"KINGDOM HEARTS III\Content\Paks\pakchunk0-WindowsNoEditor.pak",
-];
-/// Builds checked by hand inside the game. Empty until the first one is validated.
-const VERIFIED_BUILDS: &[BuildId] = &[];
-
-const ERROR_SHARING_VIOLATION: i32 = 32;
-
-/// Locates Kingdom Hearts III. A folder chosen by the user takes precedence over Steam.
-pub fn detect(steam_root: Option<&Path>, chosen: Option<&Path>) -> Detection {
-    let steam = steam::inspect_client(steam_root);
-    let (source, folder, state) = match chosen {
-        Some(folder) => (
-            LocationSource::Manual,
-            Some(folder.to_owned()),
-            assess_chosen(folder),
-        ),
-        None => {
-            let (folder, state) = search_libraries(&steam);
-            (LocationSource::Automatic, folder, state)
-        }
-    };
-    Detection {
-        steam,
-        source,
-        folder,
-        state,
-    }
-}
-
-pub fn session() -> GameSession {
-    steam::session(APP_ID, EXECUTABLE)
-}
-
-/// The client that would run exactly this installation. Steam launches its own registered
-/// copy, so a folder outside its libraries cannot be launched.
-pub fn launcher(detection: &Detection) -> Option<&Path> {
-    let playable = matches!(
-        detection.state,
-        InstallState::Ready { .. } | InstallState::UnverifiedVersion { .. }
-    );
-    let (
-        SteamStatus::Found {
-            root, libraries, ..
-        },
-        Some(folder),
-        true,
-    ) = (&detection.steam, &detection.folder, playable)
-    else {
-        return None;
-    };
-    let library = folder.ancestors().nth(3)?;
-    libraries
-        .iter()
-        .any(|known| steam::same_location(&known.path, library))
-        .then_some(root)
-}
-
-pub fn launch(client_root: &Path) -> io::Result<()> {
-    steam::launch(client_root, APP_ID)
-}
-
-/// What Steam shows for the game: `name` is one of its files, or `None` for the icon.
-pub fn artwork(client_root: &Path, name: Option<&str>) -> Option<PathBuf> {
-    steam::artwork(client_root, APP_ID, name)
-}
+/// "KINGDOM HEARTS III + Re Mind (DLC)" on Steam.
+pub const STEAM: SteamGame = SteamGame {
+    app_id: 2_552_450,
+    folder: "KINGDOM HEARTS III",
+    executable: EXECUTABLE,
+    required_files: &[
+        r"KINGDOM HEARTS III\Binaries\Win64\KINGDOM HEARTS III.exe",
+        r"KINGDOM HEARTS III\Content\Paks\pakchunk0-WindowsNoEditor.pak",
+    ],
+    verified_builds: &[],
+};
 
 /// Names of files and folders the game does not ship, in the places mods and loaders use.
 /// They may be mods, leftovers or files of a game version GummiHub does not know.
@@ -359,134 +349,4 @@ fn is_original_binary(name: &str) -> bool {
         || ORIGINAL_BINARIES
             .iter()
             .any(|original| original.eq_ignore_ascii_case(name))
-}
-
-fn search_libraries(steam: &SteamStatus) -> (Option<PathBuf>, InstallState) {
-    let SteamStatus::Found { libraries, .. } = steam else {
-        return (None, InstallState::NotFound);
-    };
-    libraries
-        .iter()
-        .filter(|library| library.available)
-        .filter_map(|library| assess_library(&library.path.join("steamapps")))
-        .max_by_key(|(_, state)| state.usability())
-        .map_or((None, InstallState::NotFound), |(folder, state)| {
-            (Some(folder), state)
-        })
-}
-
-fn assess_library(steamapps: &Path) -> Option<(PathBuf, InstallState)> {
-    let default_folder = steamapps.join("common").join(FOLDER_NAME);
-    match AppManifest::read(steamapps, APP_ID) {
-        Ok(Some(manifest)) => {
-            let folder = manifest.folder(steamapps);
-            let state = assess(&folder, Some(manifest.into_record()));
-            (state != InstallState::NotFound).then_some((folder, state))
-        }
-        // Without a record only a complete copy is worth reporting; leftovers are not a game.
-        Ok(None) => {
-            let state = assess(&default_folder, None);
-            (state == InstallState::UnknownToPlatform).then_some((default_folder, state))
-        }
-        Err(error) => Some((default_folder, manifest_failure(steamapps, &error))),
-    }
-}
-
-fn assess_chosen(folder: &Path) -> InstallState {
-    match manifest_for(folder) {
-        Ok(record) => assess(folder, record),
-        Err(state) => state,
-    }
-}
-
-/// A folder inside `steamapps\common` has its manifest two levels up, even when the
-/// library is not registered in the local Steam client.
-fn manifest_for(folder: &Path) -> Result<Option<PlatformRecord>, InstallState> {
-    let Some((name, steamapps)) = folder
-        .file_name()
-        .zip(folder.parent().and_then(Path::parent))
-    else {
-        return Ok(None);
-    };
-    match AppManifest::read(steamapps, APP_ID) {
-        Ok(manifest) => Ok(manifest
-            .filter(|manifest| name.to_str().is_some_and(|name| manifest.describes(name)))
-            .map(AppManifest::into_record)),
-        Err(error) => Err(manifest_failure(steamapps, &error)),
-    }
-}
-
-fn manifest_failure(steamapps: &Path, error: &SteamFileError) -> InstallState {
-    let path = AppManifest::path(steamapps, APP_ID);
-    match error {
-        SteamFileError::Io(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-            InstallState::AccessDenied { path }
-        }
-        error => InstallState::Unreadable {
-            path,
-            detail: error.to_string(),
-        },
-    }
-}
-
-fn assess(folder: &Path, record: Option<PlatformRecord>) -> InstallState {
-    InstallState::assess(record, VERIFIED_BUILDS, || inspect_files(folder))
-}
-
-fn inspect_files(folder: &Path) -> FileCheck {
-    match fs::metadata(folder) {
-        Ok(metadata) if metadata.is_dir() => {}
-        Ok(_) => return FileCheck::FolderMissing,
-        Err(error) => {
-            return if is_absent(&error) {
-                FileCheck::FolderMissing
-            } else {
-                failure(folder.to_owned(), &error)
-            };
-        }
-    }
-    let mut missing = Vec::new();
-    for relative in REQUIRED_FILES {
-        let path = folder.join(relative);
-        match has_content(&path) {
-            Ok(true) => {}
-            Ok(false) => missing.push(relative.into()),
-            Err(error) if is_absent(&error) => missing.push(relative.into()),
-            Err(error) => return failure(path, &error),
-        }
-    }
-    if missing.is_empty() {
-        FileCheck::Complete
-    } else {
-        FileCheck::Incomplete(missing)
-    }
-}
-
-/// Opens the file because Windows can report metadata for files the user cannot read.
-fn has_content(path: &Path) -> io::Result<bool> {
-    let metadata = match File::open(path) {
-        Ok(file) => file.metadata()?,
-        // Another program holds the file, so it exists and its metadata is enough.
-        Err(error) if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => fs::metadata(path)?,
-        Err(error) => return Err(error),
-    };
-    Ok(metadata.is_file() && metadata.len() > 0)
-}
-
-fn is_absent(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-    )
-}
-
-fn failure(path: PathBuf, error: &io::Error) -> FileCheck {
-    if error.kind() == io::ErrorKind::PermissionDenied {
-        FileCheck::AccessDenied(path)
-    } else {
-        FileCheck::Failed {
-            path,
-            detail: error.to_string(),
-        }
-    }
 }

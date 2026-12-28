@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use gummi_core::Language;
-use gummi_games::kh3;
+use gummi_core::{GameNames, Language};
 use gummi_library::{MANIFEST, folder_name};
 
 use crate::{CODE_FOLDER, Draft, ForgeError, PAK_FOLDER, Result, at};
@@ -74,7 +73,7 @@ pub fn create(folder: &Path, template: Template, draft: &Draft, language: Langua
     };
     match template {
         Template::Content => {
-            let content = folder.join(PAK_FOLDER).join(kh3::NAMES.project);
+            let content = folder.join(PAK_FOLDER).join(GameNames::KH3.project);
             let own = content.join("Content").join(folder_name(draft.id.trim()));
             at(&own, fs::create_dir_all(&own))?;
             write(&own.join(guide), sample)?;

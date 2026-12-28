@@ -375,6 +375,10 @@ GummiMulti necesita la lista de amigos de GummiNet. GummiHub se la deja en un ar
 
 Para jugar juntos con GummiMulti hay que encontrarse. GummiNet solo da a cada persona la cuenta de Steam de sus amigos; la invitación va de un juego al otro por la red de Steam. Así no hay que preguntar al servidor cada pocos segundos, que gastaría su plan gratuito, y Steam garantiza quién llama. El mod no contesta a quien no está en la lista. Consecuencia: la red guarda un dato personal más, que solo ven los amigos y se borra a los 90 días sin jugar. Completa la [079](#079--los-amigos-en-el-juego-2026-12-27).
 
+## 081 · Una biblioteca para cada juego (2026-12-28)
+
+GummiHub se prepara para más juegos, aunque de momento solo conoce Kingdom Hearts III. Cada juego tendrá su propia biblioteca, con sus mods y sus perfiles, en lugar de compartir una sola: así nada de lo que ya hay se mueve ni se convierte, y un mod no puede acabar en un juego que no es el suyo. La biblioteca, las descargas, los perfiles de la nube y las publicaciones de la red llevan apuntado su juego; lo anterior queda como de Kingdom Hearts III. Lo propio de cada juego está en un adaptador de `gummi-games`. Consecuencias: una versión anterior de GummiHub no abre los datos que ya ha usado esta, y las versiones ya publicadas solo ven en la red lo de Kingdom Hearts III.
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.

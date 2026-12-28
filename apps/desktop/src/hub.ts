@@ -652,7 +652,9 @@ export function useHubState(): Hub {
       if (!occupied) void play(request, profile);
     },
     check: start(loadOverview),
-    chooseFolder: start(() => chooseGameFolder(t.chooseFolderTitle)),
+    chooseFolder: start(() =>
+      chooseGameFolder(t.chooseFolderTitle(t.games[overview?.game ?? "kh3-steam"])),
+    ),
     useAutomatic: start(returnToAutomaticDetection),
     replaceSettings: start(async () => {
       const result = await replaceSettingsFile();

@@ -9,8 +9,8 @@ use gummi_packages::Pack;
 
 use crate::check::{fold, text};
 use crate::community::{
-    Account, GAME, Notice, Outcome, Room, Viewer, count_waiting, notify, now, other, random_code,
-    random_id, refuse, require,
+    Account, Notice, Outcome, Room, Viewer, count_waiting, game_of, notify, now, other, parse_pack,
+    random_code, random_id, refuse, require,
 };
 use crate::db::{Db, Row, Value, Word, values};
 use crate::mods::{self, Prepared};
@@ -91,6 +91,10 @@ pub fn browse(db: &Db, viewer: Viewer<'_>, wanted: Browse) -> Outcome<Page> {
     };
     let me = viewer.map(|account| account.id);
     filter("p.kind = ??", Word(wanted.kind).into());
+    filter(
+        "p.game = ??",
+        game_of(wanted.game.as_deref())?.code().into(),
+    );
     if wanted.favourites || wanted.following {
         require(me.is_some(), Refusal::SignInNeeded)?;
     }
@@ -253,7 +257,7 @@ pub fn pack(db: &Db, code: &str) -> Outcome<String> {
 /// What is kept is what its author sent. Which of its mods are in the network is known each
 /// time that it is asked for.
 fn read_pack(db: &Db, text: &str) -> Outcome<Pack> {
-    let mut pack = Pack::parse(text, GAME).map_err(other)?;
+    let mut pack = parse_pack(text).map_err(other)?;
     mods::place(db, &mut pack)?;
     Ok(pack)
 }
@@ -375,7 +379,7 @@ pub fn submit(
     }
     let pack = match &submission.pack {
         Some(pack) => {
-            let pack = Pack::parse(pack, GAME).map_err(|_| Refusal::BadPack)?;
+            let pack = parse_pack(pack).map_err(|_| Refusal::BadPack)?;
             require(!pack.mods.is_empty(), Refusal::Empty)?;
             require(submission.challenge.is_none(), Refusal::BadRequest)?;
             Some(pack)
@@ -384,6 +388,10 @@ pub fn submit(
             require(sheet.is_some() || !pictures.is_empty(), Refusal::Empty)?;
             None
         }
+    };
+    let game = match &pack {
+        Some(pack) => game_of(Some(&pack.game))?,
+        None => game_of(submission.game.as_deref())?,
     };
     if let Some(challenge) = submission.challenge {
         let open = db.exists(
@@ -422,15 +430,16 @@ pub fn submit(
                 (None, None) => Kind::Capture,
             };
             let id = db.one(
-                "INSERT INTO publication (code, kind, author, pack_id, challenge, listed)
-                 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+                "INSERT INTO publication (code, kind, author, pack_id, challenge, listed, game)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
                 &values![
                     &code,
                     Word(kind),
                     me.id,
                     pack.as_ref().map(|pack| &pack.id),
                     submission.challenge,
-                    submission.listed
+                    submission.listed,
+                    game.code()
                 ],
                 |row| row.get(0),
             )?;

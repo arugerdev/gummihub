@@ -6,7 +6,6 @@ use std::sync::Arc;
 use std::{fs, io};
 
 use gummi_core::{ModId, Origin, Problem, ProfileId, Provider, Release, Role, WebAddress};
-use gummi_games::kh3;
 use gummi_library::{Imported, Library};
 use gummi_providers::File;
 use gummi_storage::{Purpose, Request};
@@ -89,7 +88,7 @@ fn add_settings(library: &mut Library, profile: ProfileId, scratch: &Path) -> Ou
     let _ = fs::remove_dir_all(scratch);
     let found = write_settings(scratch)
         .map_err(|error| Failure::new("disk", error.to_string()))
-        .and_then(|()| Ok(library.import(scratch, kh3::NAMES)?));
+        .and_then(|()| Ok(library.import(scratch)?));
     let _ = fs::remove_dir_all(scratch);
     accept(library, profile, &mut found?)
 }
@@ -216,6 +215,7 @@ pub async fn bring_loader(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use gummi_core::Game;
 
     fn bring(library: &mut Library, folder: &Path, files: &[&str]) -> Vec<Imported> {
         for file in files {
@@ -223,7 +223,7 @@ mod tests {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, file).unwrap();
         }
-        library.import(folder, kh3::NAMES).unwrap()
+        library.import(folder).unwrap()
     }
 
     #[test]
@@ -236,7 +236,8 @@ mod tests {
     #[test]
     fn the_settings_of_this_game_are_added_once() {
         let world = tempfile::tempdir().unwrap();
-        let mut library = Library::open(&world.path().join("library")).unwrap();
+        let mut library =
+            Library::open(&world.path().join("library"), Game::KingdomHearts3).unwrap();
         let profile = library.catalog.active_profile().unwrap();
         let scratch = world.path().join("scratch");
         for _ in 0..2 {
@@ -254,7 +255,8 @@ mod tests {
     #[test]
     fn the_loader_comes_with_the_first_mod_that_needs_it() {
         let world = tempfile::tempdir().unwrap();
-        let mut library = Library::open(&world.path().join("library")).unwrap();
+        let mut library =
+            Library::open(&world.path().join("library"), Game::KingdomHearts3).unwrap();
         let profile = library.catalog.active_profile().unwrap();
         let is_on = |library: &Library, id: ModId| {
             let used = library.profile(profile).unwrap();

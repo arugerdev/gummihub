@@ -1,17 +1,49 @@
 use std::path::PathBuf;
 
-use crate::BuildId;
+use crate::{BuildId, GameNames};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Game {
+    #[default]
     KingdomHearts3,
 }
 
 impl Game {
+    pub const ALL: [Self; 1] = [Self::KingdomHearts3];
+
     /// Stable identifier used in persisted data. Never change an existing value.
     pub fn id(self) -> &'static str {
         match self {
             Self::KingdomHearts3 => "kh3-steam",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|game| game.id() == id)
+    }
+
+    /// How it is called in what people share, whatever the shop. Never change an existing value.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::KingdomHearts3 => "kh3",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|game| game.code() == code)
+    }
+
+    pub fn names(self) -> GameNames {
+        match self {
+            Self::KingdomHearts3 => GameNames::KH3,
+        }
+    }
+
+    /// Its own folder for something that each game keeps apart, such as its library. The first
+    /// game has the names from when it was the only one.
+    pub fn folder(self, name: &str) -> String {
+        match self {
+            Self::KingdomHearts3 => name.to_owned(),
         }
     }
 }
@@ -41,8 +73,10 @@ impl Language {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Settings {
     pub language: Language,
+    /// The one that is being used. The rest is only about it.
+    pub game: Game,
     /// Folder chosen by the user. `None` means automatic detection.
-    pub kh3_folder: Option<PathBuf>,
+    pub game_folder: Option<PathBuf>,
     /// `None` means the default place.
     pub library_folder: Option<PathBuf>,
     /// Untested build of the game on which the user agreed to use mods.

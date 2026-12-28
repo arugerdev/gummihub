@@ -5,9 +5,9 @@ use gummi_community::{
     CloudChange, CloudContent, CloudItem, CloudLine, MAX_SETTINGS_BYTES, Refusal, Reply,
     SETTINGS_ID,
 };
-use gummi_packages::{MAX_BYTES, Pack};
+use gummi_packages::MAX_BYTES;
 
-use crate::community::{Account, GAME, Outcome, now, other, random_id, refuse, require};
+use crate::community::{Account, Outcome, now, other, parse_pack, random_id, refuse, require};
 
 const MAX_ITEMS: usize = 100;
 const MAX_TOTAL: i64 = 5 * 1024 * 1024;
@@ -54,7 +54,7 @@ fn examine(content: &CloudContent) -> Outcome<Item> {
     match content {
         CloudContent::Profile(text) => {
             require(text.len() as u64 <= MAX_BYTES, Refusal::BadPack)?;
-            let pack = Pack::parse(text, GAME).map_err(|_| Refusal::BadPack)?;
+            let pack = parse_pack(text).map_err(|_| Refusal::BadPack)?;
             Ok(Item {
                 text: pack.to_json().map_err(other)?,
                 mods: pack.mods.len() as u32,

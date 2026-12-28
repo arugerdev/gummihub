@@ -10,7 +10,6 @@ use gummi_forge::{
     Draft, ForgeError, Severity, Template, build, check, create, explain_manifest, file_name,
     prepare, rehearse,
 };
-use gummi_games::kh3;
 use gummi_library::{ManifestError, ManifestField, folder_name};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow};
@@ -352,7 +351,7 @@ pub async fn project_conflicts(
         let (package, _keep) = prepare(&folder)?;
         let library = open_library(&settings)?;
         let active = library.catalog.active_profile()?;
-        let clashes = library.clashes(active, &package, kh3::NAMES)?;
+        let clashes = library.clashes(active, &package)?;
         let mods = library.catalog.mods()?;
         Ok(ClashesView {
             overlaps: clashes

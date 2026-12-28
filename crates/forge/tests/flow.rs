@@ -4,12 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use gummi_core::{Language, Problem};
+use gummi_core::{Game, Language, Problem};
 use gummi_forge::{
     Draft, Finding, ForgeError, Severity, Template, build, check, conflicts, create, prepare,
     rehearse, suggest_id,
 };
-use gummi_games::kh3;
 use gummi_library::{Library, ManifestError, ManifestField};
 use tempfile::tempdir;
 
@@ -93,9 +92,9 @@ fn the_same_project_always_gives_the_same_package() {
     }
     assert_eq!(packages[0], packages[1]);
 
-    let mut library = Library::open(&folder.path().join("library")).unwrap();
+    let mut library = Library::open(&folder.path().join("library"), Game::KingdomHearts3).unwrap();
     let package = folder.path().join("one.zip");
-    let imported = library.import(&package, kh3::NAMES).unwrap();
+    let imported = library.import(&package).unwrap();
     assert_eq!(imported.len(), 1);
     assert_eq!(imported[0].name, "Espada dorada");
     assert!(imported[0].enabled);

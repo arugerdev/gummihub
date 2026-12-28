@@ -156,6 +156,7 @@ fn pack(title: &str) -> Submission {
         code: None,
         challenge: None,
         images: vec![base64::engine::general_purpose::STANDARD.encode(webp(&[]))],
+        game: None,
     }
 }
 
@@ -1515,4 +1516,35 @@ fn the_website_shows_only_what_anyone_can_see_and_nobody_writes_in_its_pages() {
     // The answers of the programs are not kept.
     assert_eq!(ask("/v1").1["cache-control"], "no-store");
     drop(runtime);
+}
+
+#[test]
+#[ignore = "needs a PostgreSQL"]
+fn each_game_has_its_own_publications() {
+    let town = Town::new();
+    let author = town.person("autora", Role::Member);
+    let reviewer = town.person("revisora", Role::Reviewer);
+    let code = town.published(&author, &reviewer);
+    let found = |game: Option<&str>| {
+        let browse = Browse {
+            game: game.map(Into::into),
+            ..Browse::default()
+        };
+        town.page(None, browse).items.len()
+    };
+    // Whoever does not say it is from when there was only one.
+    assert_eq!((found(None), found(Some("kh3"))), (1, 1));
+    let unknown = Browse {
+        game: Some("kh99".into()),
+        ..Browse::default()
+    };
+    assert_eq!(
+        town.refuses(None, Call::Browse(unknown)),
+        Refusal::BadRequest
+    );
+
+    town.community.sql("UPDATE publication SET game = 'kh99'");
+    assert_eq!(found(None), 0);
+    // Whoever has the code still finds it.
+    assert_eq!(town.sees(None, &code).item.code, code);
 }

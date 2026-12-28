@@ -8,12 +8,13 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use gummi_core::{
-    DesiredFile, ModId, Origin, Problem, Profile, ProfileId, Provider, RestoreReason,
+    DesiredFile, Game, GameNames, ModId, Origin, Problem, Profile, ProfileId, Provider,
+    RestoreReason,
 };
 use gummi_deployment::{Deployment, Request, managed};
 use gummi_games::kh3;
 use gummi_library::{
-    ArrivalKind, CatalogError, Library, LibraryError, PakError, Relocation, SourceError,
+    ArrivalKind, CATALOG, CatalogError, Library, LibraryError, PakError, Relocation, SourceError,
 };
 use gummi_packages::Pack;
 use sha1::{Digest, Sha1};
@@ -96,7 +97,7 @@ impl World {
     }
 
     fn library(&self) -> Library {
-        Library::open(&self.dir.path().join("library ñ")).unwrap()
+        Library::open(&self.dir.path().join("library ñ"), Game::KingdomHearts3).unwrap()
     }
 
     /// A mod that replaces `files` with its own text.
@@ -113,7 +114,7 @@ impl World {
 
     fn import(&self, library: &mut Library, name: &str, text: &str, files: &[&str]) -> ModId {
         let source = self.download(name, text, files);
-        let imported = library.import(&source, kh3::NAMES).unwrap();
+        let imported = library.import(&source).unwrap();
         assert_eq!(imported[0].arrival, ArrivalKind::New, "{name}");
         imported[0].mod_id
     }
@@ -208,7 +209,7 @@ fn a_mod_is_installed_updated_and_removed_without_touching_anything_else() {
 
     library.catalog.set_enabled(profile, coat, false).unwrap();
     let v2 = world.download("Big_Sword_v2_P.pak", "v2", &["Sword.uasset"]);
-    library.update(sword, &v2, kh3::NAMES).unwrap();
+    library.update(sword, &v2).unwrap();
     world.apply_active(&library);
     let updated = world.paks();
     assert_eq!(names(&updated), [VANILLA[0], a, VANILLA[1]]);
@@ -243,7 +244,7 @@ fn profiles_keep_their_own_versions_and_survive_moving_the_library() {
     let second = catalog.create_profile("Árbol", Some(first)).unwrap();
     assert_eq!(catalog.active_profile().unwrap(), second);
     let v2 = world.download("sword2.pak", "v2", &["Sword.uasset"]);
-    let newer = library.update(sword, &v2, kh3::NAMES).unwrap();
+    let newer = library.update(sword, &v2).unwrap();
     let older = library.profile(first).unwrap().entries[0].version;
     assert_ne!(older, newer);
     assert!(matches!(
@@ -253,7 +254,7 @@ fn profiles_keep_their_own_versions_and_survive_moving_the_library() {
 
     // Importing a file again uses that very version, wherever the profile was.
     let v1 = world.dir.path().join("sword.pak");
-    library.import(&v1, kh3::NAMES).unwrap();
+    library.import(&v1).unwrap();
     assert_eq!(active(&library).entries[0].version, older);
     library.catalog.use_version(second, sword, newer).unwrap();
     let empty = library.catalog.create_profile("Vacío", None).unwrap();
@@ -275,7 +276,7 @@ fn profiles_keep_their_own_versions_and_survive_moving_the_library() {
     let moved = world.library().relocate(&place, |_| Ok(())).unwrap();
     assert_eq!(moved, Relocation::Moved);
     assert!(!world.dir.path().join("library ñ").exists());
-    let mut library = Library::open(&place).unwrap();
+    let mut library = Library::open(&place, Game::KingdomHearts3).unwrap();
     for (profile, version) in [(first, "v1"), (second, "v2")] {
         library.catalog.activate_profile(profile).unwrap();
         world.apply_active(&library);
@@ -289,11 +290,11 @@ fn profiles_keep_their_own_versions_and_survive_moving_the_library() {
     drop(library);
     fs::rename(&catalog, place.join("away")).unwrap();
     assert!(matches!(
-        Library::open(&place),
+        Library::open(&place, Game::KingdomHearts3),
         Err(LibraryError::CatalogMissing)
     ));
     fs::rename(place.join("away"), &catalog).unwrap();
-    let mut library = Library::open(&place).unwrap();
+    let mut library = Library::open(&place, Game::KingdomHearts3).unwrap();
 
     // Removing a profile frees the version only it used.
     library.catalog.remove_profile(first).unwrap();
@@ -316,7 +317,7 @@ fn refuses_files_the_game_could_not_use_and_repairs_damaged_ones() {
     let file = world.dir.path().join("file.pak");
     let mut refuse = |bytes: &[u8]| {
         fs::write(&file, bytes).unwrap();
-        library.import(&file, kh3::NAMES).unwrap_err()
+        library.import(&file).unwrap_err()
     };
     let pak_error = |error| match error {
         LibraryError::Pak(error) => error,
@@ -355,7 +356,7 @@ fn refuses_files_the_game_could_not_use_and_repairs_damaged_ones() {
         (3, "../../../KINGDOM HEARTS III/Content"),
     ] {
         fs::write(&file, pak(version, mount, &[("ñandú/A.uasset", mount)])).unwrap();
-        library.import(&file, kh3::NAMES).unwrap();
+        library.import(&file).unwrap();
     }
     let mods = library.catalog.mods().unwrap();
     let marks: Vec<_> = mods.iter().map(|m| m.versions[0].for_this_game).collect();
@@ -370,7 +371,7 @@ fn refuses_files_the_game_could_not_use_and_repairs_damaged_ones() {
         library.desired_files(&active(&library), kh3::destination),
         Err(LibraryError::Damaged(_))
     ));
-    let again = library.import(&file, kh3::NAMES).unwrap();
+    let again = library.import(&file).unwrap();
     assert_eq!(again[0].mod_id, mods[1].id);
     assert_eq!(again[0].arrival, ArrivalKind::Known);
     assert!(library.is_available(repaired));
@@ -379,7 +380,7 @@ fn refuses_files_the_game_could_not_use_and_repairs_damaged_ones() {
     // One that is still missing does not prevent moving the rest.
     let place = world.dir.path().join("moved");
     library.relocate(&place, |_| Ok(())).unwrap();
-    let library = Library::open(&place).unwrap();
+    let library = Library::open(&place, Game::KingdomHearts3).unwrap();
     assert_eq!(library.catalog.mods().unwrap(), mods);
     assert!(library.is_available(repaired));
 }
@@ -395,7 +396,7 @@ fn a_mod_installed_by_hand_can_be_brought_in() {
     assert_eq!(external.len(), 1);
 
     let mut library = world.library();
-    let imported = library.import(&by_hand, kh3::NAMES).unwrap();
+    let imported = library.import(&by_hand).unwrap();
     let adopted = Deployment::open(&world.game())
         .unwrap()
         .adopt(&[(external[0].clone(), imported[0].content)])
@@ -448,7 +449,7 @@ fn an_exported_profile_is_reproduced_in_another_library() {
     let mut other = receiver.library();
     let coat = sender.dir.path().join("coat.pak");
     receiver.import(&mut other, "other.pak", "other", &["Other.uasset"]);
-    other.import(&coat, kh3::NAMES).unwrap();
+    other.import(&coat).unwrap();
     let stored = other.root().join("files");
     for entry in fs::read_dir(&stored).unwrap() {
         let path = entry.unwrap().path();
@@ -477,13 +478,13 @@ fn an_exported_profile_is_reproduced_in_another_library() {
 
     // Another version of the mod is not accepted in its place.
     let newer = sender.download("sword v2.pak", "v2", &["Sword.uasset"]);
-    let refused = other.locate(created, &newer, kh3::NAMES);
+    let refused = other.locate(created, &newer);
     assert!(matches!(refused, Err(LibraryError::NotMissing)));
     let original = sender.dir.path().join("sword.pak");
-    other.locate(created, &original, kh3::NAMES).unwrap();
+    other.locate(created, &original).unwrap();
     let still = other.lacking(created).unwrap();
     assert_eq!(still, pack.mods[1..]);
-    other.locate(created, &coat, kh3::NAMES).unwrap();
+    other.locate(created, &coat).unwrap();
     assert!(other.verify(&pack.mods).unwrap().is_empty());
     assert_eq!(active(&other), before);
 
@@ -510,7 +511,7 @@ fn a_profile_returns_to_a_previous_state() {
     assert_eq!(points.len(), 1);
 
     let v2 = world.download("sword2.pak", "v2", &["Sword.uasset"]);
-    library.update(sword, &v2, kh3::NAMES).unwrap();
+    library.update(sword, &v2).unwrap();
     library.catalog.set_priority(id, sword, 0).unwrap();
     library.catalog.set_enabled(id, coat, false).unwrap();
     let hat = world.import(&mut library, "hat.pak", "hat", &["Hat.uasset"]);
@@ -549,7 +550,7 @@ fn a_profile_returns_to_a_previous_state() {
     // Importing it by the usual way also completes every profile, in its place.
     let hat_file = world.dir.path().join("hat.pak");
     library.catalog.activate_profile(id).unwrap();
-    library.import(&hat_file, kh3::NAMES).unwrap();
+    library.import(&hat_file).unwrap();
     for profile in [id, copy] {
         assert_eq!(library.catalog.references(profile).unwrap(), now);
         assert!(library.profile(profile).unwrap().missing.is_empty());
@@ -580,17 +581,17 @@ fn a_wrong_size_or_another_version_never_hides_what_a_profile_needs() {
     let v2 = world.download("sword2.pak", "v2", &["Sword.uasset"]);
     let other = World::new();
     let mut elsewhere = other.library();
-    let source = elsewhere.import(&v2, kh3::NAMES).unwrap();
+    let source = elsewhere.import(&v2).unwrap();
     let wanted = elsewhere.catalog.references(active(&elsewhere).id).unwrap();
     let second = library
         .catalog
         .create_profile_with("Segundo", &"0".repeat(32), &wanted)
         .unwrap();
     library.catalog.set_enabled(second, sword, true).unwrap();
-    let newer = library.update(sword, &v2, kh3::NAMES).unwrap();
+    let newer = library.update(sword, &v2).unwrap();
     assert_eq!(library.lacking(second).unwrap(), wanted);
     assert!(matches!(
-        library.locate(second, &v2, kh3::NAMES),
+        library.locate(second, &v2),
         Err(LibraryError::OtherVersionOn(name)) if name == "sword"
     ));
     library
@@ -649,9 +650,7 @@ fn a_new_archive_updates_the_mods_that_came_in_the_previous_one() {
         ("sword_P.pak", &bytes("s", "1")),
         ("hat_P.pak", &bytes("h", "1")),
     ];
-    let found = library
-        .import(&zip(&world, "v1.zip", old), kh3::NAMES)
-        .unwrap();
+    let found = library.import(&zip(&world, "v1.zip", old)).unwrap();
     let ids: Vec<_> = found.iter().map(|item| item.mod_id).collect();
     let id = active(&library).id;
     library.catalog.set_enabled(id, ids[0], false).unwrap();
@@ -661,7 +660,7 @@ fn a_new_archive_updates_the_mods_that_came_in_the_previous_one() {
         ("coat_P.pak", &bytes("c", "2")),
     ];
     let source = zip(&world, "v2.zip", new);
-    let found = library.import_over(&source, kh3::NAMES, &ids).unwrap();
+    let found = library.import_over(&source, &ids).unwrap();
     let mut kinds: Vec<_> = found
         .iter()
         .map(|item| (item.name.as_str(), item.arrival, item.enabled))
@@ -740,15 +739,20 @@ fn code_waits_for_consent_and_shares_one_loader() {
             ("Fast.Menus/config.ini", b"speed=1"),
         ],
     );
-    let imported = library.import(&script, kh3::NAMES).unwrap();
+    let imported = library.import(&script).unwrap();
     assert!(imported[0].waits_for_consent && !imported[0].enabled);
     // Whoever only looks at the file knows it by the same content.
     let limits = gummi_contents::Limits {
         unpacked: 1 << 20,
         pak: 1 << 20,
     };
-    let looked =
-        gummi_contents::inspect(&script, "script.zip", kh3::NAMES, limits, world.dir.path());
+    let looked = gummi_contents::inspect(
+        &script,
+        "script.zip",
+        GameNames::KH3,
+        limits,
+        world.dir.path(),
+    );
     assert_eq!(looked.unwrap().contents, [imported[0].content]);
     let allow = |library: &mut Library, mod_id| {
         let profile = library.catalog.active_profile().unwrap();
@@ -768,7 +772,7 @@ fn code_waits_for_consent_and_shares_one_loader() {
     assert_eq!(problems, [Problem::NeedsLoader { name }]);
 
     let first = zip(&world, "UE4SS_v4.0.0.zip", &loader(b"4.0.0", &[]));
-    let first = library.import(&first, kh3::NAMES).unwrap();
+    let first = library.import(&first).unwrap();
     allow(&mut library, first[0].mod_id);
     let settings = zip(
         &world,
@@ -779,7 +783,7 @@ fn code_waits_for_consent_and_shares_one_loader() {
             ("Another/VTableLayout.ini", b"other"),
         ],
     );
-    let settings = library.import(&settings, kh3::NAMES).unwrap();
+    let settings = library.import(&settings).unwrap();
     allow(&mut library, settings[0].mod_id);
     world.apply_active(&library);
     let binaries = world.game().join(r"KINGDOM HEARTS III\Binaries\Win64");
@@ -799,7 +803,7 @@ fn code_waits_for_consent_and_shares_one_loader() {
         "arena.zip",
         &loader(b"3.9", &[("ue4ss/Mods/Arena/dlls/main.dll", b"native")]),
     );
-    let bundle = library.import(&bundle, kh3::NAMES).unwrap();
+    let bundle = library.import(&bundle).unwrap();
     assert_eq!(bundle[0].arrival, ArrivalKind::SpareLoader);
     assert_eq!(bundle[0].mod_id, first[0].mod_id);
     let mods = library.catalog.mods().unwrap();
@@ -819,14 +823,14 @@ fn code_waits_for_consent_and_shares_one_loader() {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();
     }
-    let again = library.import(&folder, kh3::NAMES).unwrap();
+    let again = library.import(&folder).unwrap();
     assert_eq!(again[0].arrival, ArrivalKind::Known);
     assert_eq!(again[0].content, imported[0].content);
 
     // Everything survives moving the library and leaves the game when it is turned off.
     let place = world.dir.path().join("moved");
     library.relocate(&place, |_| Ok(())).unwrap();
-    let library = Library::open(&place).unwrap();
+    let library = Library::open(&place, Game::KingdomHearts3).unwrap();
     assert_eq!(world.apply_active(&library), 0);
     world.apply(&[]);
     assert!(!binaries.exists());
@@ -845,7 +849,7 @@ fn an_archive_gives_its_variants_and_the_author_can_declare_relations() {
         ("hat_P.pak", &hat),
     ];
     let source = zip(&world, "keys.zip", variants);
-    let imported = library.import(&source, kh3::NAMES).unwrap();
+    let imported = library.import(&source).unwrap();
     let on: Vec<_> = imported
         .iter()
         .map(|i| (i.name.as_str(), i.enabled))
@@ -861,7 +865,7 @@ fn an_archive_gives_its_variants_and_the_author_can_declare_relations() {
     let bring = |library: &mut Library, manifest: String, pak: &[u8]| {
         let entries: &[(&str, &[u8])] = &[("gummihub.json", manifest.as_bytes()), ("m.pak", pak)];
         let source = zip(&world, "declared.zip", entries);
-        library.import(&source, kh3::NAMES).unwrap().remove(0)
+        library.import(&source).unwrap().remove(0)
     };
     let needs = r#","requires":{"me.base":"^2.0"}"#;
     bring(&mut library, manifest("me.top", "1.0.0", needs), &red);
@@ -885,7 +889,7 @@ fn an_archive_gives_its_variants_and_the_author_can_declare_relations() {
     let mut other = |id: &str| {
         let text = manifest(id, "3.0.0", "");
         let entries: &[(&str, &[u8])] = &[("gummihub.json", text.as_bytes()), ("m.pak", &hat)];
-        library.update(newer.mod_id, &zip(&world, "other.zip", entries), kh3::NAMES)
+        library.update(newer.mod_id, &zip(&world, "other.zip", entries))
     };
     assert!(matches!(other("me.new"), Err(LibraryError::AnotherMod(_))));
 
@@ -921,12 +925,12 @@ fn dangerous_archives_are_refused_without_leaving_anything() {
     ] {
         let entries: &[(&str, &[u8])] = &[("a.pak", &good), (name, &good)];
         let source = zip(&world, "bad.zip", entries);
-        let refused = library.import(&source, kh3::NAMES);
+        let refused = library.import(&source);
         assert!(matches!(refused, Err(LibraryError::Source(_))), "{name}");
     }
     let rar = world.dir.path().join("mod.rar");
     fs::write(&rar, b"Rar!\x1a\x07\x01\x00").unwrap();
-    let refused = library.import(&rar, kh3::NAMES);
+    let refused = library.import(&rar);
     assert!(matches!(
         refused,
         Err(LibraryError::Source(SourceError::OtherArchive))
@@ -937,7 +941,7 @@ fn dangerous_archives_are_refused_without_leaving_anything() {
     let central = bytes.windows(4).rposition(|w| w == b"PK\x01\x02").unwrap();
     bytes[central + 24..central + 28].copy_from_slice(&10u32.to_le_bytes());
     fs::write(&source, &bytes).unwrap();
-    assert!(library.import(&source, kh3::NAMES).is_err());
+    assert!(library.import(&source).is_err());
     assert!(library.catalog.mods().unwrap().is_empty());
     let stored = fs::read_dir(library.root().join("files")).unwrap();
     assert_eq!(stored.count(), 0);
@@ -958,8 +962,8 @@ fn a_mod_can_replace_what_the_loader_brings_and_there_is_never_a_second_one() {
             ("__MACOSX/._key_P.pak", b"finder"),
         ],
     );
-    let first = library.import(&old, kh3::NAMES).unwrap()[0].mod_id;
-    let imported = library.import(&keys, kh3::NAMES).unwrap();
+    let first = library.import(&old).unwrap()[0].mod_id;
+    let imported = library.import(&keys).unwrap();
     assert_eq!(imported.len(), 1);
     let profile = library.catalog.active_profile().unwrap();
     for mod_id in [first, imported[0].mod_id] {
@@ -981,7 +985,7 @@ fn a_mod_can_replace_what_the_loader_brings_and_there_is_never_a_second_one() {
     // Someone else's profile asks for another version of the loader.
     let other = World::new();
     let mut theirs = other.library();
-    let theirs_id = theirs.import(&new, kh3::NAMES).unwrap()[0].mod_id;
+    let theirs_id = theirs.import(&new).unwrap()[0].mod_id;
     let shared = theirs.catalog.active_profile().unwrap();
     theirs.catalog.set_enabled(shared, theirs_id, true).unwrap();
     let pack = exported(&theirs, shared);
@@ -989,7 +993,7 @@ fn a_mod_can_replace_what_the_loader_brings_and_there_is_never_a_second_one() {
         .catalog
         .create_profile_with(&pack.name, &pack.id, &pack.mods)
         .unwrap();
-    library.locate(received, &new, kh3::NAMES).unwrap();
+    library.locate(received, &new).unwrap();
     let mods = library.catalog.mods().unwrap();
     let loaders: Vec<_> = mods
         .iter()
@@ -1013,7 +1017,7 @@ fn renaming_an_archive_does_not_make_another_mod() {
     ] {
         let [first, second] = names.map(|name| {
             let archive = zip(&world, name, entries);
-            library.import(&archive, kh3::NAMES).unwrap().remove(0)
+            library.import(&archive).unwrap().remove(0)
         });
         assert_eq!(second.arrival, ArrivalKind::Known);
         assert_eq!(second.mod_id, first.mod_id);
@@ -1052,4 +1056,17 @@ fn how_long_a_change_of_profile_takes() {
         let copied = world.apply_active(&library);
         println!("{} MiB changed in {:?}", copied >> 20, start.elapsed());
     }
+}
+
+#[test]
+fn a_library_is_only_of_the_game_that_it_was_made_for() {
+    let folder = TempDir::new().unwrap();
+    let library = folder.path().join("library");
+    drop(Library::open(&library, Game::KingdomHearts3).unwrap());
+    // As the library of another game would be.
+    let catalog = library.join(CATALOG);
+    fs::remove_file(&catalog).unwrap();
+    drop(gummi_storage::Catalog::open(&catalog, "other").unwrap());
+    let refused = Library::open(&library, Game::KingdomHearts3).err();
+    assert!(refused.unwrap().to_string().contains("another game: other"));
 }

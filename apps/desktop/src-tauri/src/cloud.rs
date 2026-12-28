@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use gummi_community::{
     Call, CloudChange, CloudContent, CloudItem, CloudLine, ModFile, Refusal, Reply, SETTINGS_ID,
 };
-use gummi_core::{Language, ModReference, ProfileId, Settings};
+use gummi_core::{Game, Language, ModReference, ProfileId, Settings};
 use gummi_library::Library;
 use gummi_packages::Pack;
 use gummi_providers::CommunityError;
@@ -24,7 +24,7 @@ use crate::appearance::{Preferences, preferences};
 use crate::commands::load_settings;
 use crate::community::{Visit, store};
 use crate::mods::{Failure, Outcome, file_name, in_background, open_library};
-use crate::packs::{ComparisonView, GAME, pack_of, write_whole};
+use crate::packs::{ComparisonView, pack_of, write_whole};
 use crate::review::safe_name;
 
 /// Two at once would take what the other sends for a change of another computer.
@@ -223,6 +223,11 @@ impl Sync<'_> {
         Ok(here)
     }
 
+    /// The settings are of none.
+    fn game_of(&self, id: &str) -> Option<Game> {
+        (id != SETTINGS_ID).then(|| self.library.game())
+    }
+
     fn link(&self, line: &CloudLine, content: Vec<u8>) -> Outcome<()> {
         let link = CloudLink {
             revision: Some(line.revision),
@@ -230,7 +235,7 @@ impl Sync<'_> {
             content,
         };
         self.store
-            .set_cloud_link(&self.account, &line.id, &link)
+            .set_cloud_link(&self.account, &line.id, self.game_of(&line.id), &link)
             .map_err(settings_error)
     }
 
@@ -252,9 +257,9 @@ impl Sync<'_> {
     /// What was here stays in a restore point. Answers whether it was done: it is not if it
     /// changed in the meantime.
     fn receive(&mut self, local: &Local, item: &CloudItem) -> Outcome<bool> {
-        let content = content_of(item)?;
+        let content = content_of(item, self.library.game())?;
         if let Some(profile) = local.profile {
-            let pack = Pack::parse(&item.text, GAME)?;
+            let pack = Pack::parse(&item.text, self.library.game().code())?;
             let catalog = &mut self.library.catalog;
             if !catalog.replace_mods_seen(profile, &local.mods, &pack.mods)? {
                 return Ok(false);
@@ -286,7 +291,7 @@ impl Sync<'_> {
             Decision::Keep { id } => {
                 local(&id)?;
                 self.store
-                    .set_cloud_link(&self.account, &id, &CloudLink::default())
+                    .set_cloud_link(&self.account, &id, self.game_of(&id), &CloudLink::default())
                     .map_err(settings_error)
             }
             Decision::Stop { id } => self
@@ -332,7 +337,7 @@ impl Sync<'_> {
             }
             Decision::Bring { id, name } => {
                 let item = self.read(&id)?;
-                let pack = Pack::parse(&item.text, GAME)?;
+                let pack = Pack::parse(&item.text, self.library.game().code())?;
                 if here.contains_key(&id) || pack.id != id {
                     return Err(Failure::new("outdated", "it is already here"));
                 }
@@ -376,7 +381,7 @@ impl Sync<'_> {
             Step::Read => {
                 let item = self.read(id)?;
                 self.cloud.insert(id.to_owned(), item.line.clone());
-                if content_of(&item)? == local.content {
+                if content_of(&item, self.library.game())? == local.content {
                     self.link(&item.line, local.content.clone())?;
                     return Ok((Standing::Same, None));
                 }
@@ -385,7 +390,7 @@ impl Sync<'_> {
                 }
                 let comparison = match local.profile {
                     Some(_) => {
-                        let cloud = Pack::parse(&item.text, GAME)?;
+                        let cloud = Pack::parse(&item.text, self.library.game().code())?;
                         Some(self.library.compare(&local.mods, &cloud.mods)?.into())
                     }
                     None => None,
@@ -407,7 +412,7 @@ impl Sync<'_> {
         let here = self.here()?;
         let mut links = self
             .store
-            .cloud_links(&self.account)
+            .cloud_links(&self.account, self.library.game())
             .map_err(settings_error)?;
         let mut items = Vec::new();
         for (id, local) in &here {
@@ -473,13 +478,13 @@ impl Sync<'_> {
     }
 }
 
-fn content_of(item: &CloudItem) -> Outcome<Vec<u8>> {
+fn content_of(item: &CloudItem, game: Game) -> Outcome<Vec<u8>> {
     if item.line.id == SETTINGS_ID {
         // Written again, so what another version adds or orders in another way does not count.
         let (language, shared) = known_settings(&item.text)?;
         identify(&settings_text(language, shared.interface)?)
     } else {
-        identify_mods(&Pack::parse(&item.text, GAME)?.mods)
+        identify_mods(&Pack::parse(&item.text, game.code())?.mods)
     }
 }
 
@@ -510,9 +515,10 @@ pub async fn sync_cloud(
             return Ok(None);
         };
         let store = store(&path)?;
+        let game = store.load().map_err(settings_error)?.game;
         if by_itself
             && store
-                .cloud_links(&account)
+                .cloud_links(&account, game)
                 .map_err(settings_error)?
                 .is_empty()
         {

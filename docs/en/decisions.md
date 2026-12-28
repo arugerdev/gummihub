@@ -375,6 +375,10 @@ GummiMulti needs the list of GummiNet friends. GummiHub leaves it in a file when
 
 To play together with GummiMulti, people have to find each other. GummiNet only gives each person the Steam account of their friends; the invitation goes from one game to the other through Steam's network. That way there is no need to ask the server every few seconds, which would use up its free plan, and Steam guarantees who is calling. The mod does not answer anyone who is not in the list. Consequence: the network keeps one more piece of personal data, which only friends see and which is deleted after 90 days without playing. It completes [079](#079--friends-in-the-game-2026-12-27).
 
+## 081 · One library for each game (2026-12-28)
+
+GummiHub gets ready for more games, although for now it only knows Kingdom Hearts III. Each game will have its own library, with its mods and its profiles, instead of sharing one: that way nothing that is already there is moved or converted, and a mod cannot end up in a game that is not its own. The library, the downloads, the profiles in the cloud and the publications in the network have their game written down; what was there before is left as Kingdom Hearts III's. What is particular to each game is in an adapter in `gummi-games`. Consequences: an earlier version of GummiHub does not open the data that this one has already used, and the versions already published only see what is for Kingdom Hearts III in the network.
+
 ## Pending on the owner
 
 - Official network: before opening it, confirm with someone who knows the law which name has to be in the privacy text and decide who else reviews.
