@@ -48,6 +48,30 @@ pub fn locate_client() -> Option<PathBuf> {
     .find(|root: &PathBuf| root.join(CLIENT).is_file())
 }
 
+/// The number of the account that is in the client, or of the last one that was.
+pub fn account(root: &Path) -> Option<u64> {
+    active()
+        .or_else(|| last_account(&read_table(&root.join("config").join("loginusers.vdf")).ok()?))
+}
+
+/// In the registry there is only the part that changes from one person to another.
+#[cfg(windows)]
+fn active() -> Option<u64> {
+    let key = windows_registry::CURRENT_USER
+        .open(r"Software\Valve\Steam\ActiveProcess")
+        .ok()?;
+    let number = key.get_u32("ActiveUser").ok()?;
+    (number != 0).then(|| FIRST_ACCOUNT + u64::from(number))
+}
+
+const FIRST_ACCOUNT: u64 = 76_561_197_960_265_728;
+
+fn last_account(file: &Table) -> Option<u64> {
+    let mut users = file.table("users")?.tables();
+    let (number, _) = users.find(|(_, user)| user.text("MostRecent") == Some("1"))?;
+    number.parse().ok()
+}
+
 /// A picture of a game that the client keeps for its own library. Its place has changed with
 /// the versions of Steam. `None` as the name is the small icon, which is called like its hash.
 pub fn artwork(root: &Path, app_id: u32, name: Option<&str>) -> Option<PathBuf> {
@@ -328,6 +352,17 @@ fn read_table(path: &Path) -> Result<Table, SteamFileError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_account_is_known_without_opening_steam() {
+        let users = r#""users" {
+            "76561197960265729" { "AccountName" "one" "MostRecent" "0" }
+            "76561197960265730" { "AccountName" "two" "MostRecent" "1" }
+        }"#;
+        let read = |text| last_account(&Table::parse(text).unwrap());
+        assert_eq!(read(users), Some(76_561_197_960_265_730));
+        assert_eq!(read(r#""users" { }"#), None);
+    }
 
     #[test]
     fn a_session_needs_live_evidence() {

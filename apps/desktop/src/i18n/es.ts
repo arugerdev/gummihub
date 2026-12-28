@@ -434,7 +434,7 @@ export const es = {
   consentLoader:
     "También se descargará UE4SS, el programa que inicia estos mods en el juego. Viene de su página oficial de GitHub y GummiHub comprueba que es el archivo exacto.",
   consentFriends:
-    "Al jugar con él, GummiHub le da los nombres de tus amigos de GummiNet para mostrarlos en el menú del juego. No le da tu sesión.",
+    "Al jugar con él, GummiHub dice a tus amigos de GummiNet cuál es tu cuenta de Steam, para que podáis invitaros, y da al mod sus nombres y sus cuentas. No le da tu sesión.",
   loaderComing: "UE4SS se está descargando. Se activará solo.",
   bringLoader: "Descargar UE4SS",
   consentOrigin: (file: string, date: string) => `De ${file}, importado el ${date}`,

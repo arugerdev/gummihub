@@ -371,6 +371,10 @@ Looking for a loader on GitHub was the hardest step of using a mod with code. No
 
 GummiMulti needs the list of GummiNet friends. GummiHub leaves it in a file when playing, instead of giving it the session: that way the mod cannot act on behalf of the account. Only that mod receives it, by its `id`. A permission that any mod can ask for will be made when another one needs it. Consequence: the list is the one of the moment when Play is pressed. It does not contradict [032](#032--no-automatic-connections-2026-12-25). It is in [code-mods.md](code-mods.md#friends-in-the-game).
 
+## 080 · Invitations go through Steam (2026-12-27)
+
+To play together with GummiMulti, people have to find each other. GummiNet only gives each person the Steam account of their friends; the invitation goes from one game to the other through Steam's network. That way there is no need to ask the server every few seconds, which would use up its free plan, and Steam guarantees who is calling. The mod does not answer anyone who is not in the list. Consequence: the network keeps one more piece of personal data, which only friends see and which is deleted after 90 days without playing. It completes [079](#079--friends-in-the-game-2026-12-27).
+
 ## Pending on the owner
 
 - Official network: before opening it, confirm with someone who knows the law which name has to be in the privacy text and decide who else reviews.

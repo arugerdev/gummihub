@@ -9,6 +9,8 @@ use crate::mods::ARRIVING_SECONDS;
 
 /// What was withdrawn or refused, and the names of deleted accounts.
 const CLOSED_DAYS: i64 = 90;
+/// The Steam account of whoever has stopped playing with friends.
+const STEAM_DAYS: i64 = 90;
 /// The file of a mod takes much more than what is said about it.
 const CLOSED_FILE_DAYS: i64 = 7;
 /// Reports that were resolved, and the record of decisions.
@@ -29,7 +31,8 @@ pub fn export(db: &Db, me: &Account) -> Outcome<Value> {
     let rows = |query| rows(db, query, me.id);
     Ok(json!({
         "account": rows("SELECT handle, name, bio, is_public AS \"isPublic\", role,
-            created_at AS \"createdAt\", trusted, second IS NOT NULL AS \"secondFactor\" FROM account WHERE id = $1")?[0],
+            created_at AS \"createdAt\", trusted, second IS NOT NULL AS \"secondFactor\",
+            steam::text, steam_at AS \"steamAt\" FROM account WHERE id = $1")?[0],
         "publications": rows("SELECT id, code, kind, listed, pack_id AS \"packId\"
             FROM publication WHERE author = $1")?,
         "versions": rows("SELECT p.code, v.number, v.title, v.summary, v.notes, v.state, v.reason,
@@ -98,6 +101,10 @@ pub fn purge(db: &Db) -> Outcome<()> {
     for (query, before) in [
         ("DELETE FROM session WHERE expires_at <= $1", now()),
         ("DELETE FROM notification WHERE at < $1", ago(NEWS_DAYS)),
+        (
+            "UPDATE account SET steam = NULL, steam_at = NULL WHERE steam_at < $1",
+            ago(STEAM_DAYS),
+        ),
         (
             "DELETE FROM version WHERE state = 'uploading' AND sent_at < $1",
             now() - ARRIVING_SECONDS,

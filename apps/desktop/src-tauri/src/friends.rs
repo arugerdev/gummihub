@@ -4,8 +4,9 @@
 use std::path::Path;
 use std::{fs, io, thread};
 
-use gummi_community::{Call, Me, Refusal, Reply};
+use gummi_community::{Call, Friend, Refusal, Reply};
 use gummi_core::{ModVersion, Profile};
+use gummi_games::steam;
 use gummi_library::Library;
 use gummi_providers::CommunityError;
 
@@ -60,22 +61,46 @@ fn ask(settings_file: &Path) -> Outcome<String> {
     let Some(token) = visit.token()? else {
         return Ok("signedOut\n".to_owned());
     };
-    let answer = visit.server.call(&Call::Me, Some(&token));
+    // To play together, each one has to know the Steam account of the other.
+    let steam = steam::locate_client().and_then(|root| steam::account(&root));
+    let answer = match steam {
+        Some(steam) => {
+            let steam = steam.to_string();
+            match visit.server.call(&Call::Meet { steam }, Some(&token)) {
+                // A network from before.
+                Err(CommunityError::Refused(Refusal::BadRequest)) => {
+                    visit.server.call(&Call::Me, Some(&token))
+                }
+                answer => answer,
+            }
+        }
+        None => visit.server.call(&Call::Me, Some(&token)),
+    };
     if matches!(answer, Err(CommunityError::Refused(Refusal::SignInNeeded))) {
         return Ok("signedOut\n".to_owned());
     }
     match answer? {
-        Reply::Me(me) => Ok(list(&me)),
+        Reply::Friends(friends) => Ok(list(&friends)),
+        Reply::Me(me) => {
+            let friends = me.friends.into_iter().map(|friend| Friend {
+                handle: friend.handle,
+                name: friend.name,
+                steam: None,
+            });
+            Ok(list(&friends.collect::<Vec<_>>()))
+        }
         _ => Err(Failure::new("unexpectedAnswer", "it is not the account")),
     }
 }
 
-/// The state in the first line and then a friend in each one: the handle, a tab and the name.
-fn list(me: &Me) -> String {
+/// The state in the first line and then a friend in each one: the handle, the name and the Steam
+/// account, if it is known, with tabs between them.
+fn list(friends: &[Friend]) -> String {
     let mut text = LIST.to_owned();
-    for friend in &me.friends {
+    for friend in friends {
         let name = friend.name.replace(char::is_control, " ");
-        text += &format!("{}\t{name}\n", friend.handle);
+        let steam = friend.steam.as_deref().unwrap_or_default();
+        text += &format!("{}\t{name}\t{steam}\n", friend.handle);
     }
     text
 }
@@ -108,14 +133,19 @@ mod tests {
 
     #[test]
     fn a_name_cannot_pass_for_another_friend() {
-        let me = serde_json::json!({
-            "handle": "sora", "name": "Sora", "bio": "", "isPublic": true, "role": "member",
-            "secondFactor": false, "locked": false, "trusted": false, "unseen": 0, "toReview": 0,
-            "friends": [{ "handle": "riku", "name": "Ri\nku\tR" }, { "handle": "kairi", "name": "Kairí" }],
-            "asking": [], "asked": [], "following": [], "blocked": [], "publications": [],
-        });
-        let text = list(&serde_json::from_value(me).unwrap());
-        assert_eq!(text, "friends\nriku\tRi ku R\nkairi\tKairí\n");
+        let friend = |handle: &str, name: &str, steam: Option<&str>| Friend {
+            handle: handle.to_owned(),
+            name: name.to_owned(),
+            steam: steam.map(str::to_owned),
+        };
+        let text = list(&[
+            friend("riku", "Ri\nku\tR", Some("76561197960265729")),
+            friend("kairi", "Kairí", None),
+        ]);
+        assert_eq!(
+            text,
+            "friends\nriku\tRi ku R\t76561197960265729\nkairi\tKairí\t\n"
+        );
     }
 
     #[test]
