@@ -117,6 +117,8 @@ pub const DREAM_DROP_DISTANCE: Collected = Collected {
     save_prefix: "KH3D",
 };
 
+/// What the game reads, in packages whose names begin with the code of each game.
+const PACKAGES: &str = r"Image\dt";
 /// GummiHub's own folder in the game. Panacea looks inside for one with the code of the game.
 const MODS: &str = "GummiHub";
 const SCRIPTS: &str = "scripts";
@@ -207,11 +209,25 @@ impl Adapter for Collected {
         match slot.file.place.role {
             Role::Asset => RelativePath::parse(&format!(r"{MODS}\{code}\{path}")),
             Role::Script => RelativePath::parse(&format!(r"{MODS}\{code}\{SCRIPTS}\{path}")),
-            // The library never gives these games one of the other two.
-            Role::Loader | Role::ScriptLoader | Role::LoaderSettings | Role::Pak => {
+            // The library never gives these games one of the other three.
+            Role::Loader | Role::ScriptLoader | Role::LoaderSettings | Role::Pak | Role::Recipe => {
                 Ok(path.clone())
             }
         }
+    }
+
+    fn originals(&self, folder: &Path) -> Vec<PathBuf> {
+        let prefix = self.game.code().to_lowercase();
+        let is_own = |path: &PathBuf| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let name = name.to_lowercase();
+            name.starts_with(&prefix) && name.ends_with(".hed")
+        };
+        let found = fs::read_dir(folder.join(PACKAGES)).into_iter().flatten();
+        let mut found: Vec<_> = found.flatten().map(|entry| entry.path()).collect();
+        found.retain(is_own);
+        found.sort();
+        found
     }
 
     fn mod_at(&self, _: &RelativePath) -> Option<ModId> {

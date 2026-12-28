@@ -233,8 +233,8 @@ pub fn destination(slot: &Slot<'_>) -> Result<RelativePath, PathError> {
     match slot.file.place.role {
         Role::Pak => mod_path(MODS, slot),
         Role::Script => RelativePath::parse(&format!(r"{LOADER}\Mods\{path}")),
-        // The library never gives this game one of the other two.
-        Role::Loader | Role::ScriptLoader | Role::Asset => {
+        // The library never gives this game one of the other three.
+        Role::Loader | Role::ScriptLoader | Role::Asset | Role::Recipe => {
             RelativePath::parse(&format!(r"{BINARIES}\{path}"))
         }
         Role::LoaderSettings => RelativePath::parse(&format!(r"{LOADER}\{path}")),

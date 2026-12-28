@@ -64,6 +64,7 @@ export type PlayOutcome =
       files: { path: string; kind: "changed" | "obstructed" | "backupMissing" | "unknown" }[];
     }
   | { kind: "modDamaged"; name: string }
+  | { kind: "cannotMix"; name: string; detail: string }
   | { kind: "profileIncomplete"; mods: string[] }
   | { kind: "consentRequired"; mods: string[] }
   | { kind: "incompatible"; problems: Problem[] }
@@ -296,7 +297,14 @@ export interface Mod {
   enabled: boolean;
   /** Place among the mods that are on, from 1. */
   priority: number | null;
-  overlaps: { other: string; wins: boolean; count: number; files: string[] }[];
+  overlaps: {
+    other: string;
+    wins: boolean;
+    /** The one with priority only changes parts of the files. */
+    combined: boolean;
+    count: number;
+    files: string[];
+  }[];
   /** Profiles where it is on. */
   profiles: string[];
   /** Profiles with previous states that use it. */

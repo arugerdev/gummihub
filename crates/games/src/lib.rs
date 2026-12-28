@@ -37,6 +37,12 @@ pub trait Adapter: Sync {
     /// Where a file of a mod goes.
     fn destination(&self, slot: &Slot<'_>) -> Result<RelativePath, PathError>;
 
+    /// The indexes of the packages with its original files, for the mods that change parts of
+    /// them.
+    fn originals(&self, _folder: &Path) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
     /// The mod that a file belongs to, if its name says it.
     fn mod_at(&self, path: &RelativePath) -> Option<ModId>;
 

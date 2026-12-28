@@ -17,17 +17,38 @@
 
 ## Qué se acepta
 
-| Mod                                             | Resultado                                                                                             |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Archivos completos del juego                    | Se instalan. Se reconocen por la carpeta con el código del juego o por las carpetas propias del juego |
-| Scripts de Lua                                  | Se instalan. Piden permiso antes de activarse, porque son código                                      |
-| Mods de OpenKH, con `mod.yml`                   | Se instalan si solo copian archivos completos o scripts                                               |
-| Mods que cambian partes de un archivo del juego | **Se rechazan.** Hay que combinarlos con el original, y GummiHub todavía no lo hace                   |
-| DLL y programas                                 | Se rechazan, salvo Panacea y LuaBackend                                                               |
+| Mod                                             | Resultado                                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Archivos completos del juego                    | Se instalan. Se reconocen por la carpeta con el código del juego o por las carpetas propias del juego              |
+| Scripts de Lua                                  | Se instalan. Piden permiso antes de activarse, porque son código                                                   |
+| Mods de OpenKH, con `mod.yml`                   | Se instalan. Pueden traer archivos completos, scripts y cambios dentro de archivos del juego                       |
+| Mods que cambian partes de un archivo del juego | Se [combinan](#mods-que-combinan-cambios) con el original si GummiHub conoce el tipo de cambio. Si no, se rechazan |
+| DLL y programas                                 | Se rechazan, salvo Panacea y LuaBackend                                                                            |
 
-En un `mod.yml` se omite lo que es para otro juego, para la versión de consola o para elegir uno a uno en una colección, que OpenKH deja desactivado. Si un solo archivo necesita combinarse, se rechaza el mod entero, porque a medias podría cerrar el juego.
+En un `mod.yml` se omite lo que es para otro juego, para la versión de consola o para elegir uno a uno en una colección, que OpenKH deja desactivado. Si un solo cambio es de un tipo que no se conoce, o falta un archivo que necesita, se rechaza el mod entero, porque a medias podría cerrar el juego.
 
 En Kingdom Hearts casi todo está fuera de carpetas, así que un mod sin descripción también se reconoce por los tipos de archivo que solo tiene ese juego, como `.mdls` o `.ard`.
+
+## Mods que combinan cambios
+
+Muchos mods de Kingdom Hearts II no traen el archivo entero, sino lo que cambia en él. Así dos mods pueden tocar el mismo archivo. Al jugar, GummiHub lee el original de los paquetes del juego, sin modificarlos, aplica los cambios y pone el resultado en su carpeta. Lo hace `crates/mixing`, a partir de los formatos que ha documentado [OpenKH](https://openkh.dev).
+
+| Cambio                    | En `mod.yml`                               | Se combina                                                                                                                             |
+| ------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Piezas de un archivo      | `binarc`                                   | Sí                                                                                                                                     |
+| Textos                    | `kh2msg`                                   | Sí, salvo en japonés y turco                                                                                                           |
+| Tablas de datos           | `listpatch`                                | `atkp`, `bons`, `cmd`, `enmp`, `fmlv`, `item`, `lvup`, `magc`, `objentry`, `plrp`, `przt`, `sklt` y `trsr`. Las demás, como `shop`, no |
+| Otro archivo del juego    | `copy` interno                             | Sí                                                                                                                                     |
+| Zonas, enemigos y guiones | `areadatascript`, `spawnpoint`, `bdscript` | No                                                                                                                                     |
+| Imágenes                  | `imd`, `imgd`, `fac`                       | No                                                                                                                                     |
+
+Los cambios se aplican de abajo arriba según el orden del perfil. Si dos mods cambian lo mismo, como una fila de una tabla, vale lo del que está más arriba. Un mod que trae el archivo completo borra lo que habían cambiado los de debajo.
+
+- Lo que un mod cambia en un archivo que el juego no tiene, como el de otro idioma, se omite. Si no existe ninguno, GummiHub avisa y no cambia nada.
+- El nombre del archivo tiene que llevar las mismas mayúsculas que en el juego, porque los paquetes no guardan los nombres.
+- Las imágenes mejoradas que acompañan a un archivo del juego no se leen ni se cambian.
+
+Se ha comprobado con los paquetes de Steam: 13 tablas se leen y se escriben sin cambiar un byte, y se aplican los cambios de 17 de los 21 mods publicados que se han mirado. Uno de esos 17 se rechaza igualmente, porque trae una DLL. Falta verlo dentro del juego.
 
 ## Una carpeta para los cuatro
 
@@ -44,7 +65,7 @@ GummiHub no cambia los archivos del juego. [Panacea](https://github.com/OpenKH/O
 | `LuaBackend.dll`                           | LuaBackend. Lo inicia Panacea                        |
 | `panacea_settings.txt` y `LuaBackend.toml` | Dónde están los mods. Los escribe GummiHub           |
 
-Todo se retira al jugar sin mods. Si dos mods traen el mismo archivo, gana el que está más arriba en el perfil.
+Todo se retira al jugar sin mods. Si dos mods traen el mismo archivo completo, gana el que está más arriba en el perfil.
 
 Los dos programas se descargan al pulsar un botón en la página del perfil, nunca solos: siempre las mismas versiones, comprobadas con su huella. También se pueden importar a mano.
 
@@ -61,4 +82,3 @@ Todos los juegos de la colección guardan en la misma carpeta de cuenta. GummiHu
 - Probarlo dentro de cada juego, con y sin mods.
 - Compartir entre los cuatro la descarga de Panacea y LuaBackend: ahora cada biblioteca pide la suya.
 - La red, los amigos y GummiForge: siguen siendo solo para Kingdom Hearts III, y GummiHub no los muestra con estos juegos.
-- Los mods que combinan cambios.

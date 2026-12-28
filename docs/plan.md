@@ -356,4 +356,4 @@ Las medidas y el informe de aceptación están en [publicar una versión](lanzam
 - [x] [Kingdom Hearts II](kh15-25-steam.md) con archivos completos y scripts. **Sin probar dentro del juego.**
 - [x] Kingdom Hearts, Re:Chain of Memories y Birth by Sleep, igual. **Sin probar dentro de los juegos.**
 - [x] [Dream Drop Distance y 0.2 Birth by Sleep](kh28-steam.md), este solo con PAK. **Sin probar con el juego.**
-- [ ] Mods que combinan cambios dentro de un archivo.
+- [x] [Mods que combinan cambios](kh15-25-steam.md#mods-que-combinan-cambios) dentro de un archivo: textos, tablas y piezas. **Sin probar dentro del juego.**

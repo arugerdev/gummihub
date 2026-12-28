@@ -1665,9 +1665,9 @@ name = "gummi-contents"
 version = "0.1.2"
 dependencies = [
  "gummi-core",
+ "gummi-mixing",
  "semver",
  "serde",
- "serde-saphyr",
  "serde_json",
  "sha1",
  "sha2",
@@ -1732,13 +1732,28 @@ dependencies = [
  "gummi-core",
  "gummi-deployment",
  "gummi-games",
+ "gummi-mixing",
  "gummi-packages",
  "gummi-storage",
+ "md-5",
  "semver",
  "sha1",
  "tempfile",
  "thiserror 2.0.24",
  "zip",
+]
+
+[[package]]
+name = "gummi-mixing"
+version = "0.1.2"
+dependencies = [
+ "flate2",
+ "md-5",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

@@ -47,8 +47,10 @@ pub enum PackageError {
     Ambiguous,
     #[error("there are no files or scripts of the game inside")]
     NoGameFiles,
-    #[error("it changes parts of files of the game, which would have to be mixed")]
+    #[error("it changes parts of files of the game in a way that is not known")]
     NeedsMixing,
+    #[error("it lacks a file that it needs to change those of the game")]
+    MissingPart,
     #[error("it is for another game")]
     AnotherGame,
     #[error("it has a library that the game would run")]

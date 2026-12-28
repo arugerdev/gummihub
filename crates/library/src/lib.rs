@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use gummi_contents::{
@@ -23,6 +24,8 @@ use gummi_core::{
     ModVersion, PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile,
     StoredPath, VersionId,
 };
+use gummi_mixing::{Asset, Pantry, SHEET, Sheet, mix};
+pub use gummi_mixing::{MixError, Originals};
 pub use gummi_storage::CatalogError;
 use gummi_storage::{Catalog, NewVersion, StorageError, copy_new, fingerprint, holds, write_new};
 
@@ -78,6 +81,8 @@ pub enum LibraryError {
     NotEmpty,
     #[error("\"{0}\" is missing or damaged in the library")]
     Damaged(String),
+    #[error("\"{name}\" cannot be mixed with the files of the game: {error}")]
+    CannotMix { name: String, error: MixError },
     #[error("the profile needs mods that are not in the library")]
     Incomplete(Vec<String>),
     #[error("the profile has on another version of \"{0}\"")]
@@ -361,10 +366,12 @@ impl Library {
         version.files.iter().all(|file| self.stores(file.content))
     }
 
-    /// The files a profile puts in the game. `target` gives each one its place.
+    /// The files a profile puts in the game. `target` gives each one its place, and `originals`
+    /// are the files of the game that some mods change by parts.
     pub fn desired_files(
         &self,
         profile: &Profile,
+        originals: &Originals,
         target: impl Fn(&Slot<'_>) -> std::result::Result<RelativePath, PathError>,
     ) -> Result<Vec<DesiredFile>> {
         if !profile.missing.is_empty() {
@@ -389,7 +396,7 @@ impl Library {
             return Err(LibraryError::Problems(problems));
         }
 
-        self.place(&enabled, target)
+        self.place(&enabled, Some(originals), target)
     }
 
     /// The same for a trial outside the game, where neither consent nor what is missing
@@ -401,18 +408,23 @@ impl Library {
     ) -> Result<(Vec<DesiredFile>, Vec<Problem>)> {
         let mods = self.catalog.mods()?;
         let enabled = enabled(&mods, profile)?;
-        let files = self.place(&enabled, target)?;
+        let files = self.place(&enabled, None, target)?;
         Ok((files, relations::problems(&enabled, self.game)))
     }
 
     fn place(
         &self,
         enabled: &[(&Mod, &ModVersion)],
+        originals: Option<&Originals>,
         target: impl Fn(&Slot<'_>) -> std::result::Result<RelativePath, PathError>,
     ) -> Result<Vec<DesiredFile>> {
         let mut desired: BTreeMap<RelativePath, (Role, usize, DesiredFile)> = BTreeMap::new();
+        let mut mixtures = Mixtures::new();
         for ((owner, version), rank) in enabled.iter().rev().zip(1..) {
             for (part, file) in version.files.iter().enumerate() {
+                if file.place.role == Role::Recipe {
+                    continue;
+                }
                 let path = target(&Slot {
                     rank,
                     mod_id: owner.id,
@@ -430,9 +442,60 @@ impl Library {
                         content: file.content,
                         source: self.file(file.content),
                     };
+                    mixtures.remove(&path);
                     desired.insert(path, (role, rank, wanted));
                 }
             }
+            let Some(originals) = originals else { continue };
+            // On top of what the mods below it leave.
+            let recipe = self.recipe(version)?;
+            let failed = |error| LibraryError::CannotMix {
+                name: owner.name.clone(),
+                error,
+            };
+            let mut found_any = false;
+            for (name, asset) in &recipe {
+                let path = target(&Slot {
+                    rank,
+                    mod_id: owner.id,
+                    name: &owner.name,
+                    file: &mixture_file(name)?,
+                    part: 0,
+                })?;
+                let base = match (mixtures.remove(&path), desired.get(&path)) {
+                    (Some((_, made)), _) => Some(made),
+                    (None, Some((.., file))) => Some(at(&file.source, fs::read(&file.source))?),
+                    (None, None) => originals.find(name).map_err(|e| failed(e.into()))?,
+                };
+                // A game does not have the files of every language.
+                let Some(base) = base else { continue };
+                found_any = true;
+                let ingredient = |name: &str| {
+                    let missing = || MixError::Missing(name.to_owned());
+                    let path = RelativePath::parse(name).map_err(|_| missing())?;
+                    let role = Role::Recipe;
+                    let found = part_of(version, &StoredPath { role, path });
+                    Ok(fs::read(self.file(found.ok_or_else(missing)?))?)
+                };
+                let pantry = Pantry {
+                    originals,
+                    ingredient: &ingredient,
+                };
+                let made = mix(asset, &base, &pantry).map_err(failed)?;
+                mixtures.insert(path, (rank, made));
+            }
+            if let Some((name, _)) = recipe.first().filter(|_| !found_any) {
+                return Err(failed(MixError::NotInGame(name.clone())));
+            }
+        }
+        for (path, (rank, made)) in mixtures {
+            let content = self.keep(&made)?;
+            let wanted = DesiredFile {
+                path: path.clone(),
+                content,
+                source: self.file(content),
+            };
+            desired.insert(path, (Role::Asset, rank, wanted));
         }
         for (owner, file) in self.loader_files(enabled)? {
             let path = target(&Slot {
@@ -562,16 +625,35 @@ impl Library {
             role: Role::Loader,
             path: RelativePath::parse(path)?,
         };
-        let content = at(
-            &self.root,
-            gummi_storage::read_content(&mut text.as_bytes()),
-        )?;
+        let content = self.keep(text.as_bytes())?;
+        Ok(StoredFile { place, content })
+    }
+
+    /// Like any file that no version has, the next import deletes it.
+    fn keep(&self, mut bytes: &[u8]) -> Result<Content> {
+        let whole = bytes;
+        let content = at(&self.root, gummi_storage::read_content(&mut bytes))?;
         let file = self.file(content);
         if !at(&file, holds(&file, content))? {
-            // Like any file that no version has, the next import deletes it.
-            at(&file, fs::write(&file, text))?;
+            at(&file, fs::write(&file, whole))?;
         }
-        Ok(StoredFile { place, content })
+        Ok(content)
+    }
+
+    /// The files of the game that a version changes by parts, as if it had them whole.
+    pub fn mixture_files(&self, version: &ModVersion) -> Result<Vec<StoredFile>> {
+        let recipe = self.recipe(version)?;
+        recipe.iter().map(|(name, _)| mixture_file(name)).collect()
+    }
+
+    /// What a version changes inside files of the game, with the name of each file.
+    fn recipe(&self, version: &ModVersion) -> Result<Vec<(String, Rc<Asset>)>> {
+        let role = Role::Recipe;
+        let path = RelativePath::parse(SHEET)?;
+        let Some(content) = part_of(version, &StoredPath { role, path }) else {
+            return Ok(Vec::new());
+        };
+        read_recipe(&self.file(content), self.game)
     }
 
     pub fn profile(&self, id: ProfileId) -> Result<Profile> {
@@ -784,7 +866,9 @@ impl Library {
             let place = StoredPath { role, path };
             let name = pak_name(&picked);
             let staged = vec![(incoming, StoredFile { place, content })];
-            return Ok(vec![Arrival::new(name, staged, &picked, None, None)?]);
+            return Ok(vec![Arrival::new(
+                name, staged, &picked, None, None, self.game,
+            )?]);
         }
 
         let (mut opened, entries) = Source::open(source)?;
@@ -834,7 +918,9 @@ impl Library {
         });
         packages_staged
             .into_iter()
-            .map(|(name, staged, manifest)| Arrival::new(name, staged, &picked, manifest, loader))
+            .map(|(name, staged, manifest)| {
+                Arrival::new(name, staged, &picked, manifest, loader, self.game)
+            })
             .collect()
     }
 
@@ -926,6 +1012,47 @@ impl Library {
     }
 }
 
+/// What the recipes have made so far, by its place, with the rank of the last mod that did it.
+type Mixtures = BTreeMap<RelativePath, (usize, Vec<u8>)>;
+
+fn part_of(version: &ModVersion, place: &StoredPath) -> Option<Content> {
+    let found = version.files.iter().find(|file| file.place == *place);
+    found.map(|file| file.content)
+}
+
+/// What comes out of a recipe goes where a whole file would. Its content is not known yet.
+fn mixture_file(name: &str) -> Result<StoredFile> {
+    Ok(StoredFile {
+        place: StoredPath {
+            role: Role::Asset,
+            path: RelativePath::parse(name)?,
+        },
+        content: Content {
+            size: 0,
+            sha256: [0; 32],
+        },
+    })
+}
+
+/// How the catalog writes the files that a mod changes.
+fn listed(path: &str) -> String {
+    path.replace('\\', "/").to_lowercase()
+}
+
+fn read_recipe(sheet: &Path, game: Game) -> Result<Vec<(String, Rc<Asset>)>> {
+    let text = at(sheet, fs::read(sheet))?;
+    let read = Sheet::read(&String::from_utf8_lossy(&text)).ok_or(PackageError::BadSheet)?;
+    let mut recipe = Vec::new();
+    for asset in read.into_assets(game.code()) {
+        if asset.whole().is_none() {
+            let asset = Rc::new(asset);
+            let names = asset.targets().map(|name| (name.to_owned(), asset.clone()));
+            recipe.extend(names);
+        }
+    }
+    Ok(recipe)
+}
+
 struct Arrival {
     name: String,
     /// Where each file waits.
@@ -946,14 +1073,18 @@ impl Arrival {
         file_name: &str,
         manifest: Option<Manifest>,
         loader: Option<[u8; 32]>,
+        game: Game,
     ) -> Result<Self> {
         let mut paths = BTreeSet::new();
         for (incoming, file) in &staged {
             match file.place.role {
                 Role::Pak => paths.extend(read_mod(incoming)?),
                 Role::Asset => {
-                    let path = file.place.path.as_str();
-                    paths.insert(path.replace('\\', "/").to_lowercase());
+                    paths.insert(listed(file.place.path.as_str()));
+                }
+                Role::Recipe if file.place.path.as_str().eq_ignore_ascii_case(SHEET) => {
+                    let recipe = read_recipe(incoming, game)?;
+                    paths.extend(recipe.iter().map(|(name, _)| listed(name)));
                 }
                 _ => {}
             }

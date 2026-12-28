@@ -76,6 +76,11 @@ pub enum PlayOutcome {
     ModDamaged {
         name: String,
     },
+    /// What it changes inside files of the game does not fit in them.
+    CannotMix {
+        name: String,
+        detail: String,
+    },
     /// The profile uses mods that are not in the library.
     ProfileIncomplete {
         mods: Vec<String>,

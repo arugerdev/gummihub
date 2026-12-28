@@ -57,21 +57,25 @@ pub enum Role {
     /// Another program that runs the scripts, for a loader that does not. From the folder of the
     /// game's executable.
     ScriptLoader,
+    /// What a mod changes inside files of the game: its description, and the files it needs, from
+    /// its own folder. It does not go to the game, but what comes out of it does.
+    Recipe,
 }
 
 impl Role {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Pak,
         Self::Script,
         Self::Loader,
         Self::LoaderSettings,
         Self::Asset,
         Self::ScriptLoader,
+        Self::Recipe,
     ];
 
     /// Whether what has this role runs, so that the user has to accept it.
     pub fn is_code(self) -> bool {
-        !matches!(self, Self::Pak | Self::Asset)
+        !matches!(self, Self::Pak | Self::Asset | Self::Recipe)
     }
 
     /// Whether it is part of what makes mods work, and not of a mod.
@@ -90,6 +94,7 @@ impl Role {
             Self::LoaderSettings => "loader-settings",
             Self::Asset => "asset",
             Self::ScriptLoader => "script-loader",
+            Self::Recipe => "recipe",
         }
     }
 }

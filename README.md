@@ -160,6 +160,7 @@ flowchart LR
 | `crates/contents`        | Looks at what is inside a mod. Both use it.                      |
 | `crates/deployment`      | Reversible changes, locking and recovery.                        |
 | `crates/library`         | Library of mods and profiles.                                    |
+| `crates/mixing`          | Combines changes with the original files of the game.            |
 | `crates/forge`           | Checks, packages and tries the mods of an author.                |
 | `crates/packages`        | Format of shared profiles.                                       |
 | `crates/providers`       | Mod sources and download queue.                                  |

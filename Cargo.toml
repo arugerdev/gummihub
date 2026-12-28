@@ -18,6 +18,7 @@ gummi-deployment = { path = "crates/deployment" }
 gummi-forge = { path = "crates/forge" }
 gummi-games = { path = "crates/games" }
 gummi-library = { path = "crates/library" }
+gummi-mixing = { path = "crates/mixing" }
 gummi-packages = { path = "crates/packages" }
 gummi-providers = { path = "crates/providers" }
 gummi-saves = { path = "crates/saves" }

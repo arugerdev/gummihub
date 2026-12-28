@@ -584,6 +584,10 @@ export const es = {
   moveDown: (name: string) => `Dar menos prioridad a ${name}`,
   overlapWins: (count: number, other: string) =>
     `Tiene prioridad sobre ${other} en ${String(count)} ${count === 1 ? "archivo" : "archivos"}`,
+  overlapCombined: (count: number, other: string) =>
+    `Se combina con ${other} en ${String(count)} ${count === 1 ? "archivo" : "archivos"}. Si los dos cambian lo mismo, vale lo del que está más arriba`,
+  cannotMix: (name: string) =>
+    `No se han podido combinar los cambios de ${name} con los archivos del juego. No se ha cambiado nada. Desactívalo para jugar.`,
   overlapLoses: (count: number, other: string) =>
     `${other} tiene prioridad en ${String(count)} ${count === 1 ? "archivo" : "archivos"}`,
   versionMissing:
@@ -1461,7 +1465,9 @@ export const es = {
     noGameFiles: () =>
       "Dentro no hay archivos ni scripts de este juego que GummiHub reconozca. Si trae un instalador o más archivos comprimidos, GummiHub no los abre.",
     needsMixing: () =>
-      "Cambia partes de archivos del juego, que hay que combinar con los originales. GummiHub todavía no sabe hacerlo: solo admite mods que sustituyen archivos completos y scripts.",
+      "Cambia partes de archivos del juego de una forma que GummiHub no conoce. Sabe combinar textos, tablas de datos y piezas enteras de un archivo, pero no todo lo que admite OpenKH.",
+    missingPart: () =>
+      "Le falta un archivo que su «mod.yml» necesita para cambiar los del juego. Descárgalo otra vez o avisa a su autor.",
     anotherGame: () => "Su descripción dice que es para otro juego.",
     hasLibrary: () =>
       "Trae una DLL o un programa que se ejecutaría dentro del juego. GummiHub no los admite en este juego.",

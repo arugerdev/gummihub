@@ -5,15 +5,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use gummi_core::{
-    Content, DesiredFile, Family, Game, ManagedFile, Mod, ModId, ModVersion, Origin, Problem,
-    Profile, ProfileId, Provider, RelativePath, Resolution, RestoreReason, Role, Settings,
-    VersionId,
+    Content, DesiredFile, Family, Game, ManagedFile, Mod, ModId, ModVersion, Origin, Overlap,
+    Problem, Profile, ProfileId, Provider, RelativePath, Resolution, RestoreReason, Role, Settings,
+    StoredFile, VersionId,
 };
 use gummi_deployment::{DeployError, Deployment};
 use gummi_games::{Adapter, adapter};
 use gummi_library::{
     ArrivalKind, CATALOG, CatalogError, DEFAULT_FOLDER, Imported, Library, LibraryError,
-    ManifestError, PackageError, PakError, Relocation, SourceError,
+    ManifestError, Originals, PackageError, PakError, Relocation, SourceError,
 };
 use gummi_storage::{KnownOrigin, SettingsStore, fingerprint};
 use serde::Serialize;
@@ -72,6 +72,7 @@ impl From<LibraryError> for Failure {
             LibraryError::Package(PackageError::Ambiguous) => ("ambiguous", None),
             LibraryError::Package(PackageError::NoGameFiles) => ("noGameFiles", None),
             LibraryError::Package(PackageError::NeedsMixing) => ("needsMixing", None),
+            LibraryError::Package(PackageError::MissingPart) => ("missingPart", None),
             LibraryError::Package(PackageError::AnotherGame) => ("anotherGame", None),
             LibraryError::Package(PackageError::Library) => ("hasLibrary", None),
             LibraryError::Package(PackageError::Code) => ("hasCode", None),
@@ -309,6 +310,8 @@ struct VersionView {
 struct OverlapView {
     other: String,
     wins: bool,
+    /// The one with priority only changes parts of the files.
+    combined: bool,
     count: usize,
     files: Vec<String>,
 }
@@ -712,6 +715,7 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
                             Some(OverlapView {
                                 other: name(other),
                                 wins,
+                                combined: combines(&mods, &active, overlap),
                                 count: overlap.files.len(),
                                 files: overlap
                                     .files
@@ -763,6 +767,24 @@ fn kind_name(version: &ModVersion) -> &'static str {
     }
 }
 
+/// Whether the mod with priority only changes parts of what the other one leaves.
+fn combines(mods: &[Mod], active: &Profile, overlap: &Overlap) -> bool {
+    let entry = active.enabled().find(|e| e.mod_id == overlap.winner);
+    let version = entry.and_then(|entry| {
+        let mut versions = mods.iter().flat_map(|item| &item.versions);
+        versions.find(|version| version.id == entry.version)
+    });
+    version.is_some_and(|version| {
+        let assets = version.files.iter();
+        let mut assets = assets.filter(|file| file.place.role == Role::Asset);
+        let is_shared = |file: &StoredFile| {
+            let path = file.place.path.as_str().replace('\\', "/").to_lowercase();
+            overlap.files.contains(&path)
+        };
+        version.has(Role::Recipe) && !assets.any(is_shared)
+    })
+}
+
 fn compare(
     library: &Library,
     mods: &[Mod],
@@ -772,7 +794,9 @@ fn compare(
 ) -> (Installed, Vec<String>) {
     let game = adapter(library.game());
     // Mods whose file is missing are marked in the list.
-    let Ok(desired) = library.desired_files(active, |slot| game.destination(slot)) else {
+    let originals = Originals::new(game.originals(folder));
+    let wanted = library.desired_files(active, &originals, |slot| game.destination(slot));
+    let Ok(desired) = wanted else {
         return (Installed::Unknown, Vec::new());
     };
     let Ok(settled) = respect_settings(game, folder, record, desired, &BTreeMap::new()) else {

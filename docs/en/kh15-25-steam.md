@@ -17,17 +17,38 @@
 
 ## What is accepted
 
-| Mod                                   | Result                                                                                                     |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Whole files of the game               | Installed. They are recognised by the folder with the code of the game or by the folders that the game has |
-| Lua scripts                           | Installed. They ask for permission before being turned on, because they are code                           |
-| OpenKH mods, with a `mod.yml`         | Installed if they only copy whole files or scripts                                                         |
-| Mods that change parts of a game file | **Rejected.** They have to be combined with the original, and GummiHub does not do that yet                |
-| DLLs and programs                     | Rejected, except Panacea and LuaBackend                                                                    |
+| Mod                                   | Result                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Whole files of the game               | Installed. They are recognised by the folder with the code of the game or by the folders that the game has      |
+| Lua scripts                           | Installed. They ask for permission before being turned on, because they are code                                |
+| OpenKH mods, with a `mod.yml`         | Installed. They can have whole files, scripts and changes inside files of the game                              |
+| Mods that change parts of a game file | [Combined](#mods-that-combine-changes) with the original if GummiHub knows the kind of change. If not, rejected |
+| DLLs and programs                     | Rejected, except Panacea and LuaBackend                                                                         |
 
-In a `mod.yml`, what is for another game, for the console version or to be chosen one by one in a collection, which OpenKH leaves off, is left out. If a single file needs combining, the whole mod is rejected, because half of it could close the game.
+In a `mod.yml`, what is for another game, for the console version or to be chosen one by one in a collection, which OpenKH leaves off, is left out. If a single change is of an unknown kind, or a file that it needs is missing, the whole mod is rejected, because half of it could close the game.
 
 In Kingdom Hearts almost everything is outside folders, so a mod without a description is also recognised by the kinds of file that only that game has, such as `.mdls` or `.ard`.
+
+## Mods that combine changes
+
+Many mods of Kingdom Hearts II do not bring the whole file, but what changes in it. So two mods can touch the same file. When you play, GummiHub reads the original from the packages of the game, without modifying them, applies the changes and puts the result in its folder. This is done by `crates/mixing`, from the formats that [OpenKH](https://openkh.dev) has documented.
+
+| Change                     | In `mod.yml`                               | Combined                                                                                                                              |
+| -------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Pieces of a file           | `binarc`                                   | Yes                                                                                                                                   |
+| Texts                      | `kh2msg`                                   | Yes, except in Japanese and Turkish                                                                                                   |
+| Tables of data             | `listpatch`                                | `atkp`, `bons`, `cmd`, `enmp`, `fmlv`, `item`, `lvup`, `magc`, `objentry`, `plrp`, `przt`, `sklt` and `trsr`. Others, like `shop`, no |
+| Another file of the game   | internal `copy`                            | Yes                                                                                                                                   |
+| Areas, enemies and scripts | `areadatascript`, `spawnpoint`, `bdscript` | No                                                                                                                                    |
+| Images                     | `imd`, `imgd`, `fac`                       | No                                                                                                                                    |
+
+The changes are applied from the bottom up, in the order of the profile. If two mods change the same thing, like a row of a table, the one higher up counts. A mod with the whole file erases what those below it had changed.
+
+- What a mod changes in a file that the game does not have, like the one of another language, is left out. If none of them exist, GummiHub says so and changes nothing.
+- The name of the file has to have the same capitals as in the game, because the packages do not keep the names.
+- The better images that come with a file of the game are neither read nor changed.
+
+It has been checked with the packages from Steam: 13 tables are read and written without changing a byte, and the changes of 17 of the 21 published mods looked at are applied. One of those 17 is still rejected, because it brings a DLL. It is still to be seen inside the game.
 
 ## One folder for the four
 
@@ -61,4 +82,3 @@ All the games of the collection save in the same account folder. GummiHub only b
 - Testing it inside each game, with and without mods.
 - Sharing the download of Panacea and LuaBackend between the four: now each library asks for its own.
 - The network, friends and GummiForge: they are still only for Kingdom Hearts III, and GummiHub does not show them with these games.
-- Mods that combine changes.

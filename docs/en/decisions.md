@@ -391,6 +391,10 @@ The second game uses [Panacea and LuaBackend](kh15-25-steam.md), the loaders tha
 
 [Dream Drop Distance](kh28-steam.md) reuses what was made for 1.5+2.5. 0.2 Birth by Sleep shares a folder with it, but it is an Unreal game and has its own adapter, which places PAKs in the same way as Kingdom Hearts III. UE4SS is not offered because it publishes no settings for this game, and wrong ones close it when it opens. Consequence: a mod with code is rejected when it is added, instead of being installed without working.
 
+## 085 · Combining changes without extracting the game (2026-12-28)
+
+To [combine changes](kh15-25-steam.md#mods-that-combine-changes), OpenKH first extracts the whole game, which takes tens of gigabytes in Kingdom Hearts II. GummiHub reads from the packages only the files that are needed, when you play. It is written in Rust, in `gummi-mixing`, instead of including OpenKH, which needs .NET: so there is no other program to install, and damaged files are rejected like any other. It begins with what published mods use the most, and the rest is rejected when it is added. What is kept of each mod is the recipe and not the result, because that depends on the other mods and on the version of the game. `md-5` is added, because that is how the packages identify each file. Consequence: if OpenKH adds kinds of change, they have to be added here too.
+
 ## Pending on the owner
 
 - Official network: before opening it, confirm with someone who knows the law which name has to be in the privacy text and decide who else reviews.

@@ -10,9 +10,9 @@ repository.workspace = true
 
 [dependencies]
 gummi-core.workspace = true
+gummi-mixing.workspace = true
 semver = "1.0.28"
 serde = { version = "1.0", features = ["derive"] }
-serde-saphyr = { version = "3.2.0", default-features = false, features = ["deserialize"] }
 serde_json = "1.0.157"
 sha1 = "0.11"
 sha2 = "0.11"

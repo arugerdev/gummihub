@@ -1,20 +1,19 @@
 //! What there is inside a file with mods for the games that OpenKH's Panacea opens. Each of its
 //! mods describes itself in a `mod.yml`; others are only the folder of the game with what
-//! changes, or loose scripts. GummiHub puts whole files in place, so what has to be mixed with a
-//! file of the game is refused. See docs/mods.md.
+//! changes, or loose scripts. What has to be mixed with a file of the game is kept as a recipe,
+//! and refused if any part of it is not known. See docs/mods.md.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
 use gummi_core::{Game, RelativePath, Role, StoredPath};
-use serde::Deserialize;
+use gummi_mixing::{SHEET, Sheet};
 
 use crate::manifest::Manifest;
 use crate::package::{display_name, has_extension, inside, is_one_of, store, without_copy_number};
 use crate::source::{Entries, Source};
 use crate::{Package, PackageError, Result};
 
-const SHEET: &str = "mod.yml";
 const MAX_SHEET_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_SHEETS: usize = 200;
 const PANACEA: &str = "OpenKH.Panacea.dll";
@@ -193,34 +192,6 @@ impl Layout {
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-struct Sheet {
-    title: Option<String>,
-    game: Option<String>,
-    assets: Option<Vec<Asset>>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-struct Asset {
-    name: Option<String>,
-    method: Option<String>,
-    platform: Option<String>,
-    game: Option<String>,
-    /// The user of a collection chooses these one by one. They are off until then.
-    collection_optional: Option<bool>,
-    multi: Option<Vec<Named>>,
-    source: Option<Vec<Named>>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-struct Named {
-    name: Option<String>,
-    r#type: Option<String>,
-}
-
 type Files = BTreeMap<StoredPath, RelativePath>;
 
 pub fn packages(
@@ -336,8 +307,7 @@ fn read_sheets(source: &mut Source, entries: &Entries) -> Result<Vec<(Vec<String
             return Err(PackageError::BadSheet.into());
         }
         let text = String::from_utf8_lossy(&text);
-        let sheet = serde_saphyr::from_str(text.trim_start_matches('\u{feff}'));
-        sheets.push((folder, sheet.map_err(|_| PackageError::BadSheet)?));
+        sheets.push((folder, Sheet::read(&text).ok_or(PackageError::BadSheet)?));
     }
     Ok(sheets)
 }
@@ -349,40 +319,47 @@ fn described(
     stem: &str,
     game: &str,
 ) -> Result<Option<Package>, PackageError> {
-    let is_other = |named: &Option<String>| {
-        let named = named.as_deref().unwrap_or_default();
-        !named.is_empty() && !named.eq_ignore_ascii_case(game)
-    };
-    if is_other(&sheet.game) {
+    if sheet.is_for_another(game) {
         return Err(PackageError::AnotherGame);
     }
+    let parse = |path: &str| RelativePath::parse(path).map_err(|_| PackageError::BadSheet);
+    let find = |name: &str| {
+        let place = folder.iter().map(String::as_str).chain([name]);
+        let place = parse(&place.collect::<Vec<_>>().join("\\"))?;
+        Ok(entries.get_key_value(&place).map(|(from, _)| from))
+    };
     let mut files = Files::new();
-    for asset in sheet.assets.iter().flatten() {
-        let for_console = asset.platform.as_deref() == Some("ps2");
-        if is_other(&asset.game) || for_console || asset.collection_optional == Some(true) {
+    for asset in sheet.assets(game) {
+        if let Some(name) = asset.whole() {
+            // OpenKH also goes on without the files that an author forgot.
+            let Some(from) = find(name)? else { continue };
+            for to in asset.targets() {
+                let to = parse(to)?;
+                files.extend(put(&to.components().collect::<Vec<_>>(), from)?);
+            }
             continue;
         }
-        let source = asset.source.iter().flatten().next();
-        let is_whole = asset.method.as_deref().unwrap_or("copy") == "copy";
-        let from_game = source.is_some_and(|source| source.r#type.as_deref() == Some("internal"));
-        if !is_whole || from_game {
+        if !asset.can_be_mixed() {
             return Err(PackageError::NeedsMixing);
         }
-        let Some(name) = source.and_then(|source| source.name.as_deref()) else {
-            continue;
-        };
-        let place = folder.iter().map(String::as_str).chain([name]);
-        let place = RelativePath::parse(&place.collect::<Vec<_>>().join("\\"));
-        let place = place.map_err(|_| PackageError::BadSheet)?;
-        // OpenKH also goes on without the files that an author forgot.
-        let Some((from, _)) = entries.get_key_value(&place) else {
-            continue;
-        };
-        let others = asset.multi.iter().flatten().map(|other| &other.name);
-        for to in [&asset.name].into_iter().chain(others).flatten() {
-            let to = RelativePath::parse(to).map_err(|_| PackageError::BadSheet)?;
-            let parts: Vec<_> = to.components().collect();
-            files.extend(put(&parts, from)?);
+        for name in [SHEET].into_iter().chain(asset.ingredients()) {
+            let from = find(name)?.ok_or(PackageError::MissingPart)?;
+            let role = Role::Recipe;
+            files.insert(
+                StoredPath {
+                    role,
+                    path: parse(name)?,
+                },
+                from.clone(),
+            );
+        }
+        for to in asset.targets() {
+            let to = parse(to)?;
+            // A script would run without the user knowing where it comes from.
+            match put(&to.components().collect::<Vec<_>>(), &to)? {
+                Some((place, _)) if place.role == Role::Asset => {}
+                _ => return Err(PackageError::NeedsMixing),
+            }
         }
     }
     let name = sheet.title.as_deref().unwrap_or_default();
@@ -566,10 +543,12 @@ assets:
     fn what_cannot_be_put_as_it_is_is_refused() {
         let asset = |fields: &str| format!("assets:\n- name: 03system.bin\n  {fields}\n");
         let refused = |sheet: &str| refusal(&[("mod.yml", sheet), ("a.bin", ""), ("a.dll", "")]);
-        let mixed = asset("method: binarc\n  source: [{ name: item, method: listpatch }]");
-        assert_eq!(refused(&mixed), PackageError::NeedsMixing);
-        let copied = asset("method: copy\n  source: [{ name: 00battle.bin, type: internal }]");
-        assert_eq!(refused(&copied), PackageError::NeedsMixing);
+        let unknown = asset("method: bdscript\n  source: [{ name: a.bin }]");
+        assert_eq!(refused(&unknown), PackageError::NeedsMixing);
+        let texts = "method: kh2msg\n  source: [{ name: a.yml, language: en }]";
+        assert_eq!(refused(&asset(texts)), PackageError::MissingPart);
+        let script = "assets:\n- name: scripts/a.lua\n  source: [{ name: b.lua, type: internal }]";
+        assert_eq!(refused(script), PackageError::NeedsMixing);
         let library = asset("source: [{ name: a.dll }]");
         assert_eq!(refused(&library), PackageError::Library);
         let outside = asset("source: [{ name: ../a.bin }]");
@@ -580,6 +559,35 @@ assets:
         assert_eq!(refusal(&[("mod.pak", "")]), PackageError::NoGameFiles);
         let several = [("one/obj/a.mdlx", ""), ("two/obj/a.mdlx", "")];
         assert_eq!(refusal(&several), PackageError::Ambiguous);
+    }
+
+    #[test]
+    fn what_changes_parts_of_a_file_is_kept_as_a_recipe() {
+        let sheet = "
+assets:
+- name: 03system.bin
+  method: binarc
+  source:
+  - name: trsr
+    type: list
+    method: listpatch
+    source: [{ name: lists/chests.yml, type: trsr }]
+- name: obj/a.mdlx
+  source: [{ name: 00battle.bin, type: internal }]
+- name: obj/b.mdlx
+  source: [{ name: b.mdlx }]
+";
+        let found = look(&[
+            ("mod/mod.yml", sheet),
+            ("mod/lists/chests.yml", ""),
+            ("mod/b.mdlx", ""),
+        ]);
+        let files = [
+            "asset/obj/b.mdlx < mod/b.mdlx",
+            "recipe/lists/chests.yml < mod/lists/chests.yml",
+            "recipe/mod.yml < mod/mod.yml",
+        ];
+        assert_eq!(found.unwrap()[0].1, files);
     }
 
     #[test]

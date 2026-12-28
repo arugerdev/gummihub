@@ -218,8 +218,8 @@ impl Catalog {
             let version_id: i64 = row.get(2)?;
             let files = files.remove(&version_id).unwrap_or_default();
             let inside: u32 = row.get(8)?;
-            // The assets are already in the list of what the mod changes, like what is in a PAK.
-            let is_listed = |role| matches!(role, Role::Pak | Role::Asset);
+            // What these change is already in the list, like what is in a PAK.
+            let is_listed = |role| matches!(role, Role::Pak | Role::Asset | Role::Recipe);
             let loose = files.iter().filter(|file| !is_listed(file.place.role));
             let version = ModVersion {
                 id: VersionId(version_id),
@@ -347,7 +347,7 @@ impl Catalog {
     pub fn ask_again(&mut self) -> Result<()> {
         self.connection.execute(
             "UPDATE version SET allowed = 0
-             WHERE id IN (SELECT version FROM stored_file WHERE role NOT IN ('pak', 'asset'))",
+             WHERE id IN (SELECT version FROM stored_file WHERE role NOT IN ('pak', 'asset', 'recipe'))",
             [],
         )?;
         Ok(())

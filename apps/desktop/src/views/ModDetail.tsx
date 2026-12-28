@@ -69,9 +69,11 @@ export function ModDetail({ mod, profile, onClose }: Props) {
       {mod.overlaps.map((overlap) => (
         <details key={overlap.other}>
           <summary>
-            {overlap.wins
-              ? t.overlapWins(overlap.count, overlap.other)
-              : t.overlapLoses(overlap.count, overlap.other)}
+            {overlap.combined
+              ? t.overlapCombined(overlap.count, overlap.other)
+              : overlap.wins
+                ? t.overlapWins(overlap.count, overlap.other)
+                : t.overlapLoses(overlap.count, overlap.other)}
           </summary>
           <ul>
             {overlap.files.map((file) => (
