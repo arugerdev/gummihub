@@ -132,6 +132,12 @@ export const es = {
 
   modCount: (count: number) =>
     count === 0 ? "Sin mods" : count === 1 ? "1 mod" : `${String(count)} mods`,
+  modsOf: (total: number, on: number) => {
+    const all = total === 0 ? "Sin mods" : total === 1 ? "1 mod" : `${String(total)} mods`;
+    if (on === total) return all;
+    if (on === 0) return `${all}, ${total === 1 ? "desactivado" : "ninguno activado"}`;
+    return `${all}, ${String(on)} ${on === 1 ? "activado" : "activados"}`;
+  },
   modsOnCount: (count: number) =>
     count === 0
       ? "Ningún mod activado"

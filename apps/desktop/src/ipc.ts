@@ -232,6 +232,8 @@ export interface Profile {
   name: string;
   /** Names of the mods that are on, from highest to lowest priority. */
   mods: string[];
+  /** How many it has, with those that are off. */
+  total: number;
   /** Those of them that cannot be installed because their file is not in the library. */
   missing: MissingMod[];
   /** Newest first. */

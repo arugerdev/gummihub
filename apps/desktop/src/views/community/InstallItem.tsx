@@ -148,7 +148,7 @@ export function InstallInto({ item, onClose }: { item: Item; onClose: () => void
             <Cover cover={profile.cover} />
             <div className="row-main">
               <h3>{profile.name}</h3>
-              <p className="aside">{t.modCount(profile.mods.length)}</p>
+              <p className="aside">{t.modsOf(profile.total, profile.mods.length)}</p>
             </div>
             <InstallHere item={item} profile={profile} />
           </li>

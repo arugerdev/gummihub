@@ -197,6 +197,8 @@ struct ProfileView {
     pack_id: String,
     name: String,
     mods: Vec<String>,
+    /// How many it has, with those that are off.
+    total: usize,
     /// Mods it should have on but that cannot be installed.
     missing: Vec<MissingView>,
     /// Newest first.
@@ -577,18 +579,21 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
             let used = points.iter().flat_map(|point| &point.mods);
             saved = used.map(|used| used.content.sha256).collect();
         }
+        let names: Vec<String> = library
+            .catalog
+            .references(profile.id)?
+            .into_iter()
+            .map(|reference| reference.name)
+            .collect();
+        let off = profile.entries.iter().filter(|entry| !entry.enabled);
         profile_views.push(ProfileView {
             id: profile.id.0,
             pack_id: profile.pack_id.clone(),
             name: profile.name.clone(),
             cover: profile.cover.clone(),
             played_at: profile.played_at,
-            mods: library
-                .catalog
-                .references(profile.id)?
-                .into_iter()
-                .map(|reference| reference.name)
-                .collect(),
+            total: names.len() + off.count(),
+            mods: names,
             missing: library
                 .lacking(profile.id)?
                 .into_iter()

@@ -126,6 +126,12 @@ export const en: typeof es = {
   launchNotSeenTitle: "The game has not appeared yet",
 
   modCount: (count) => (count === 0 ? "No mods" : count === 1 ? "1 mod" : `${String(count)} mods`),
+  modsOf: (total, on) => {
+    const all = total === 0 ? "No mods" : total === 1 ? "1 mod" : `${String(total)} mods`;
+    if (on === total) return all;
+    if (on === 0) return `${all}, ${total === 1 ? "off" : "none on"}`;
+    return `${all}, ${String(on)} on`;
+  },
   modsOnCount: (count) =>
     count === 0 ? "No mods on" : count === 1 ? "1 mod on" : `${String(count)} mods on`,
   searchProfile: "Search profile",

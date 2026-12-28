@@ -206,7 +206,7 @@ function ProfileChoice({ library }: { library: Library }) {
         >
           {library.profiles.map((profile) => (
             <option key={profile.id} value={profile.id}>
-              {profile.name} ({t.modCount(profile.mods.length)})
+              {profile.name} ({t.modsOf(profile.total, profile.mods.length)})
             </option>
           ))}
         </select>

@@ -136,7 +136,7 @@ function ProfileCard({ profile, active }: { profile: Profile; active: boolean })
           </button>
         </h2>
         <p className="aside one-line">
-          {t.modCount(profile.mods.length)}
+          {t.modsOf(profile.total, profile.mods.length)}
           {profile.playedAt !== null && ` · ${dayAndTime(profile.playedAt, language)}`}
         </p>
       </div>
