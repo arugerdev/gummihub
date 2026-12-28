@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gummi_core::{Game, Mod, ModVersion, Problem, Role};
+use gummi_core::{Family, Game, Mod, ModVersion, Problem, Role};
 use semver::{Version, VersionReq};
 
 /// The list of UE4SS, from the folder of the game's executable.
@@ -15,9 +15,9 @@ pub fn problems(enabled: &Enabled<'_>, game: Game) -> Vec<Problem> {
     let is_on = |role| enabled.iter().any(|(_, version)| version.has(role));
     let (loader, script_loader) = (is_on(Role::Loader), is_on(Role::ScriptLoader));
     let waiting = enabled.iter().filter(|(_, version)| {
-        let runs_alone = match game {
-            Game::KingdomHearts3 => true,
-            Game::KingdomHearts2 => script_loader || !version.has(Role::Script),
+        let runs_alone = match game.family() {
+            Family::Unreal => true,
+            Family::OpenKh => script_loader || !version.has(Role::Script),
         };
         version.needs_loader() && !(loader && runs_alone)
     });

@@ -29,7 +29,7 @@ pub fn withdraw(game: &dyn Adapter, folder: &Path) -> io::Result<()> {
     };
     let place = folder.join(file);
     match fs::read_to_string(&place) {
-        Ok(text) if text.lines().any(|found| found == line) => {
+        Ok(text) if text.lines().any(|found| key(found) == key(line)) => {
             fs::write(&place, without(&text, line))
         }
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
@@ -49,9 +49,14 @@ pub fn is_only_asked(game: &dyn Adapter, folder: &Path, ours: &ManagedFile) -> b
     })
 }
 
+/// Without the line, also if it asked for another game of the collection.
 fn without(text: &str, line: &str) -> String {
     let kept = text.split_inclusive('\n');
-    kept.filter(|found| found.trim_end() != line).collect()
+    kept.filter(|found| key(found) != key(line)).collect()
+}
+
+fn key(line: &str) -> &str {
+    line.split_once('=').map_or(line, |(key, _)| key).trim()
 }
 
 #[cfg(test)]
@@ -73,7 +78,8 @@ mod tests {
         let place = dir.path().join(file);
         let settings = "mod_path=./GummiHub\r\n";
         fs::write(&place, settings).unwrap();
-        for _ in 0..2 {
+        for other in [Game::KingdomHearts1, Game::KingdomHearts2] {
+            ask(adapter(other), dir.path()).unwrap();
             ask(game, dir.path()).unwrap();
             let text = fs::read_to_string(&place).unwrap();
             assert_eq!(text, format!("{settings}{line}\r\n"));

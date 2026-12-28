@@ -353,7 +353,7 @@ Las medidas y el informe de aceptación están en [publicar una versión](lanzam
 ## Más juegos
 
 - [x] Una biblioteca, unos perfiles y unas partidas para cada juego.
-- [x] [Kingdom Hearts II](kh2-steam.md) con archivos completos y scripts. **Sin probar dentro del juego.**
-- [ ] Kingdom Hearts, Re:Chain of Memories y Birth by Sleep.
+- [x] [Kingdom Hearts II](kh15-25-steam.md) con archivos completos y scripts. **Sin probar dentro del juego.**
+- [x] Kingdom Hearts, Re:Chain of Memories y Birth by Sleep, igual. **Sin probar dentro de los juegos.**
 - [ ] Dream Drop Distance y 0.2 Birth by Sleep.
 - [ ] Mods que combinan cambios dentro de un archivo.

@@ -81,7 +81,7 @@ function GameMenu({ overview }: { overview: Overview }) {
       className="game-button"
       items={[
         ...others.map((game) => ({
-          label: t.changeGame(t.games[game]),
+          label: t.games[game],
           icon: Gamepad2,
           disabled: busy || opening,
           onSelect: () => {

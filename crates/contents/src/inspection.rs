@@ -6,7 +6,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-use gummi_core::{Content, Game, RelativePath, Role, StoredFile, StoredPath};
+use gummi_core::{Content, Family, Game, RelativePath, Role, StoredFile, StoredPath};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -104,7 +104,7 @@ pub fn inspect(
     if beginning.starts_with(b"MZ") {
         return Err(InsideError::Programs(vec![name.to_owned()]));
     }
-    if game == Game::KingdomHearts3 && name.to_ascii_lowercase().ends_with(".pak") {
+    if game.family() == Family::Unreal && name.to_ascii_lowercase().ends_with(".pak") {
         if size > limits.pak {
             return Err(InsideError::TooLarge);
         }

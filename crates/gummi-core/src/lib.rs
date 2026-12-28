@@ -24,4 +24,4 @@ pub use library::{
 pub use origin::{Origin, Provider, Release, WebAddress};
 pub use relative_path::{PathError, RelativePath};
 pub use session::{Blocker, GameSession};
-pub use settings::{Game, Language, Settings};
+pub use settings::{Family, Game, Language, Settings};

@@ -381,7 +381,11 @@ GummiHub gets ready for more games, although for now it only knows Kingdom Heart
 
 ## 082 · Kingdom Hearts II with whole files and scripts (2026-12-28)
 
-The second game uses [Panacea and LuaBackend](kh2-steam.md), the loaders that its community already uses, instead of one of our own: they read the mods from a folder and do not touch the files of the game. GummiHub fixes a version of each and only downloads it when a button is pressed, because they are programs by other people. Mods that replace whole files and scripts are accepted; those that change parts of a file are rejected with an explanation instead of being half installed. `serde-saphyr` is added, without its writing features, to read the `mod.yml` files: it is how these mods are published, and it limits what a malicious file can use up. Consequence: each game remembers its library, and the network, friends and GummiForge do not appear with this one until they know it.
+The second game uses [Panacea and LuaBackend](kh15-25-steam.md), the loaders that its community already uses, instead of one of our own: they read the mods from a folder and do not touch the files of the game. GummiHub fixes a version of each and only downloads it when a button is pressed, because they are programs by other people. Mods that replace whole files and scripts are accepted; those that change parts of a file are rejected with an explanation instead of being half installed. `serde-saphyr` is added, without its writing features, to read the `mod.yml` files: it is how these mods are published, and it limits what a malicious file can use up. Consequence: each game remembers its library, and the network, friends and GummiForge do not appear with this one until they know it.
+
+## 083 · The 1.5+2.5 collection is one adapter with four games (2026-12-28)
+
+[Kingdom Hearts, Re:Chain of Memories, Kingdom Hearts II and Birth by Sleep](kh15-25-steam.md) are installed in the same folder and use the same loaders, so they share the code and only the names change. Each one keeps its library, but the folder only has mods of one at a time: that way it is always known what is in place, and taking it all out is still a single step. Consequence: going from one game to another copies its mods again, and nothing changes while any of the four is open.
 
 ## Pending on the owner
 

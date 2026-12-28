@@ -105,7 +105,8 @@ pub fn artwork(root: &Path, app_id: u32, name: Option<&str>) -> Option<PathBuf> 
 
 /// Combines the running processes with the game Steam says it is running. The process is the
 /// stronger signal, but it takes a while to appear after Steam accepts a launch.
-pub fn session(app_id: u32, executable: &str) -> GameSession {
+/// `neighbours` are what else counts as the game, because it uses the same files.
+pub fn session(app_id: u32, executable: &str, neighbours: &[&str]) -> GameSession {
     let Ok(mut system) = System::new() else {
         return GameSession::Unknown;
     };
@@ -115,7 +116,7 @@ pub fn session(app_id: u32, executable: &str) -> GameSession {
         .values()
         .filter_map(|process| process.name().to_str())
         .collect();
-    interpret_session(&names, running_app(), app_id, executable)
+    interpret_session(&names, running_app(), app_id, executable, neighbours)
 }
 
 fn interpret_session(
@@ -123,11 +124,12 @@ fn interpret_session(
     running_app: Option<u32>,
     app_id: u32,
     executable: &str,
+    neighbours: &[&str],
 ) -> GameSession {
     let running = |name: &str| processes.iter().any(|p| p.eq_ignore_ascii_case(name));
     if processes.is_empty() {
         GameSession::Unknown
-    } else if running(executable) {
+    } else if running(executable) || neighbours.iter().any(|name| running(name)) {
         GameSession::Running
     // Steam leaves the value behind when it crashes, so it only counts while Steam runs.
     } else if running_app == Some(app_id) && running(CLIENT) {
@@ -366,9 +368,12 @@ mod tests {
 
     #[test]
     fn a_session_needs_live_evidence() {
-        let session = |processes: &[&str], app| interpret_session(processes, app, 7, "Game.exe");
+        let session = |processes: &[&str], app| {
+            interpret_session(processes, app, 7, "Game.exe", &["Other.exe"])
+        };
         assert_eq!(session(&[], Some(7)), GameSession::Unknown);
         assert_eq!(session(&["steam.exe"], Some(0)), GameSession::Idle);
+        assert_eq!(session(&["other.EXE"], None), GameSession::Running);
         assert_eq!(session(&["steam.exe"], Some(8)), GameSession::Idle);
         assert_eq!(session(&["steam.exe"], Some(7)), GameSession::Starting);
         assert_eq!(session(&["explorer.exe"], Some(7)), GameSession::Idle);

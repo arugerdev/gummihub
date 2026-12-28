@@ -1,5 +1,20 @@
 import type { News } from "../community";
 
+/** Los juegos de la colección 1.5+2.5 solo cambian de nombre. */
+const inCollection = (game: string) => ({
+  files: "ZIP o Lua",
+  consentLoader:
+    "Para funcionar en el juego necesita dos programas: Panacea, de OpenKH, y LuaBackend. Si te faltan, podrás descargarlos desde la página del perfil.",
+  loaderComing: "Se está descargando lo que falta. Se activará solo.",
+  bringLoader: "Descargar lo que falta",
+  bringLoaderNote:
+    "Son programas de otras personas que se ejecutan dentro del juego: Panacea, de OpenKH (81 MB), que carga los mods, y LuaBackend (0,4 MB), solo si usas scripts. GummiHub los descarga de sus páginas oficiales de GitHub y comprueba que son los archivos exactos.",
+  loaderNote: `GummiHub todavía no se ha probado con la versión actual de ${game} en Steam. Si el juego se cierra al abrirse, desactívalo.`,
+  needsLoader: (name: string) =>
+    `${name} necesita un programa que carga los mods en el juego, y no está activado.`,
+  launchNote: `Steam vende este juego dentro de «Kingdom Hearts HD 1.5+2.5 ReMIX». Con mods se abre directamente; sin ellos aparece el menú de la colección, donde eliges ${game}. Los juegos de la colección comparten carpeta, así que al jugar a uno salen los mods de los demás. Tus bibliotecas no cambian.`,
+});
+
 export const es = {
   views: {
     home: "Inicio",
@@ -11,8 +26,13 @@ export const es = {
     create: "Crear mods",
     settings: "Ajustes",
   },
-  games: { "kh3-steam": "Kingdom Hearts III", "kh2-steam": "Kingdom Hearts II" },
-  changeGame: (game: string) => `Cambiar a ${game}`,
+  games: {
+    "kh3-steam": "Kingdom Hearts III",
+    "kh1-steam": "Kingdom Hearts",
+    "recom-steam": "Re:Chain of Memories",
+    "kh2-steam": "Kingdom Hearts II",
+    "bbs-steam": "Birth by Sleep",
+  },
   importMods: (files: string) => `Desde archivos ${files}…`,
   importTitle: (files: string) => `Elige uno o varios mods en ${files}`,
   modsEmpty: (files: string) =>
@@ -32,21 +52,10 @@ export const es = {
         `${name} necesita UE4SS, el programa que inicia los mods con código, y no está activado.`,
       launchNote: "",
     },
-    "kh2-steam": {
-      files: "ZIP o Lua",
-      consentLoader:
-        "Para funcionar en el juego necesita dos programas: Panacea, de OpenKH, y LuaBackend. Si te faltan, podrás descargarlos desde la página del perfil.",
-      loaderComing: "Se está descargando lo que falta. Se activará solo.",
-      bringLoader: "Descargar lo que falta",
-      bringLoaderNote:
-        "Son programas de otras personas que se ejecutan dentro del juego: Panacea, de OpenKH (81 MB), que carga los mods, y LuaBackend (0,4 MB), solo si usas scripts. GummiHub los descarga de sus páginas oficiales de GitHub y comprueba que son los archivos exactos.",
-      loaderNote:
-        "GummiHub todavía no se ha probado con la versión actual de Kingdom Hearts II en Steam. Si el juego se cierra al abrirse, desactívalo.",
-      needsLoader: (name: string) =>
-        `${name} necesita un programa que carga los mods en el juego, y no está activado.`,
-      launchNote:
-        "Steam vende este juego dentro de «Kingdom Hearts HD 1.5+2.5 ReMIX». Con mods se abre directamente; sin ellos aparece el menú de la colección, donde eliges Kingdom Hearts II.",
-    },
+    "kh1-steam": inCollection("Kingdom Hearts"),
+    "recom-steam": inCollection("Re:Chain of Memories"),
+    "kh2-steam": inCollection("Kingdom Hearts II"),
+    "bbs-steam": inCollection("Birth by Sleep"),
   },
   mods: "Mods",
   gameSettings: "Ajustes del juego",
@@ -378,6 +387,8 @@ export const es = {
   activeProfile: "Perfil",
   noModsYet: "Todavía no tienes mods en la biblioteca.",
   pendingAdded: (names: string, size: string) => `Entrará en el juego: ${names} (${size}).`,
+  pendingOtherGames: (games: string) =>
+    `Saldrán del juego los mods de ${games}, que usa la misma carpeta. Siguen en su biblioteca.`,
   pendingRemoved: (names: string) => `Saldrá del juego: ${names}. No se borra de tu biblioteca.`,
   pendingRearranged: "Se ajustará el orden o se repondrá algún archivo de tus mods.",
   installedMods: "Archivos de mods",

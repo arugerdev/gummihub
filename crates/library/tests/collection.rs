@@ -1,11 +1,12 @@
-//! The path of a mod of Kingdom Hearts II, from its download to the folder of the game and back.
+//! The path of the mods of the games of the 1.5+2.5 collection, from their download to the folder
+//! that they share and back.
 #![allow(clippy::unwrap_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gummi_core::{Game, ModId, Problem, Profile};
+use gummi_core::{Game, ModId, Problem, Profile, RelativePath};
 use gummi_deployment::{Deployment, Request};
 use gummi_games::adapter;
 use gummi_library::{Library, LibraryError};
@@ -18,8 +19,11 @@ struct World {
 
 impl World {
     fn new() -> Self {
-        let dir = TempDir::new().unwrap();
-        let library = Library::open(&dir.path().join("library"), Game::KingdomHearts2).unwrap();
+        Self::of(TempDir::new().unwrap(), Game::KingdomHearts2)
+    }
+
+    fn of(dir: TempDir, game: Game) -> Self {
+        let library = Library::open(&dir.path().join(game.folder("library")), game).unwrap();
         let world = Self { dir, library };
         for file in ["KINGDOM HEARTS II FINAL MIX.exe", "steam_api64.dll"] {
             write(&world.game().join(file), "original");
@@ -56,7 +60,7 @@ impl World {
 
     /// Puts the profile in the game and answers with all that there is in it.
     fn apply(&self) -> BTreeMap<String, String> {
-        let rules = adapter(Game::KingdomHearts2);
+        let rules = adapter(self.library.game());
         let files = self
             .library
             .desired_files(&self.profile(), |slot| rules.destination(slot))
@@ -187,6 +191,50 @@ fn whole_files_and_scripts_go_in_and_come_out() {
         catalog.set_enabled(profile, entry.mod_id, false).unwrap();
     }
     assert_eq!(world.apply(), before);
+}
+
+#[test]
+fn playing_another_game_takes_out_the_mods_of_the_first() {
+    let mut world = World::new();
+    for game in [
+        Game::KingdomHearts2,
+        Game::KingdomHearts1,
+        Game::ReChainOfMemories,
+        Game::BirthBySleep,
+    ] {
+        world = World::of(world.dir, game);
+        let (code, name) = (game.code(), format!("Mod of {}", game.code()));
+        world.bring(&name, &[(&format!("{code}/raw/{code}.bin"), code)]);
+        world.bring(&format!("{name} 2"), &[("a.lua", code)]);
+        world.bring("openkh", &[("Apps/OpenKH.Panacea.dll", "panacea")]);
+        world.bring(
+            "backend",
+            &[("DBGHELP.dll", "lua"), ("LuaBackend.toml", "")],
+        );
+        let installed = world.apply();
+        let mods: Vec<_> = installed
+            .keys()
+            .filter(|path| path.starts_with("GummiHub/"))
+            .cloned()
+            .collect();
+        let own = ["raw", "scripts"];
+        let own = own.map(|folder| format!("GummiHub/{code}/{folder}/"));
+        assert_eq!(mods.len(), 2);
+        assert!(
+            mods.iter()
+                .zip(&own)
+                .all(|(path, own)| path.starts_with(own))
+        );
+        let settings = &installed["LuaBackend.toml"];
+        let executable = adapter(game).steam().executable;
+        assert!(settings.contains(&format!("exe = \"{executable}\"")));
+        assert!(settings.contains(&format!("\"GummiHub/{code}/scripts\"")));
+
+        let of_kh2 = RelativePath::parse(r"gummihub\KH2\raw\a.bin").unwrap();
+        let owner = adapter(game).other_owner(&of_kh2);
+        let is_kh2 = game == Game::KingdomHearts2;
+        assert_eq!(owner, (!is_kh2).then_some(Game::KingdomHearts2));
+    }
 }
 
 #[test]

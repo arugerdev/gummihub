@@ -1,5 +1,5 @@
 //! The programs that start the mods: UE4SS in Kingdom Hearts III, and Panacea and LuaBackend in
-//! Kingdom Hearts II. They are brought when a mod needs them, so that nobody has to look for
+//! the games of the 1.5+2.5 collection. They are brought when a mod needs them, so that nobody has to look for
 //! them. They are always the same versions, checked with the hashes written here.
 
 use std::path::Path;
@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::{fs, io};
 
 use gummi_core::{
-    Game, ModId, ModVersion, Origin, Problem, ProfileId, Provider, Release, Role, WebAddress,
+    Family, Game, ModId, ModVersion, Origin, Problem, ProfileId, Provider, Release, Role,
+    WebAddress,
 };
 use gummi_library::{Imported, Library};
 use gummi_providers::File;
@@ -63,9 +64,9 @@ const LUA_BACKEND: Program = Program {
 };
 
 fn programs(game: Game) -> &'static [Program] {
-    match game {
-        Game::KingdomHearts3 => &[UE4SS],
-        Game::KingdomHearts2 => &[PANACEA, LUA_BACKEND],
+    match game.family() {
+        Family::Unreal => &[UE4SS],
+        Family::OpenKh => &[PANACEA, LUA_BACKEND],
     }
 }
 

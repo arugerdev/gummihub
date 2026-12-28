@@ -10,7 +10,7 @@ use crate::{Adapter, accounts_in};
 pub struct KingdomHearts3;
 
 impl Adapter for KingdomHearts3 {
-    fn steam(&self) -> &'static SteamGame {
+    fn steam(&self) -> &SteamGame {
         &STEAM
     }
 
@@ -90,6 +90,7 @@ pub const STEAM: SteamGame = SteamGame {
     app_id: 2_552_450,
     folder: "KINGDOM HEARTS III",
     executable: EXECUTABLE,
+    neighbours: &[],
     required_files: &[
         r"KINGDOM HEARTS III\Binaries\Win64\KINGDOM HEARTS III.exe",
         r"KINGDOM HEARTS III\Content\Paks\pakchunk0-WindowsNoEditor.pak",

@@ -1,5 +1,20 @@
 import type { es } from "./es";
 
+/** The games of the 1.5+2.5 collection only change their name. */
+const inCollection = (game: string) => ({
+  files: "ZIP or Lua",
+  consentLoader:
+    "To work in the game it needs two programs: Panacea, from OpenKH, and LuaBackend. If you do not have them, you can download them from the page of the profile.",
+  loaderComing: "What is missing is being downloaded. It will turn on by itself.",
+  bringLoader: "Download what is missing",
+  bringLoaderNote:
+    "They are programs by other people that run inside the game: Panacea, from OpenKH (81 MB), which loads the mods, and LuaBackend (0.4 MB), only if you use scripts. GummiHub downloads them from their official GitHub pages and checks that they are the exact files.",
+  loaderNote: `GummiHub has not been tested yet with the current version of ${game} on Steam. If the game closes when it opens, turn it off.`,
+  needsLoader: (name: string) =>
+    `${name} needs a program that loads the mods in the game, and it is not turned on.`,
+  launchNote: `Steam sells this game inside "Kingdom Hearts HD 1.5+2.5 ReMIX". With mods it opens directly; without them the menu of the collection appears, where you choose ${game}. The games of the collection share a folder, so playing one takes out the mods of the others. Your libraries do not change.`,
+});
+
 export const en: typeof es = {
   views: {
     home: "Home",
@@ -11,8 +26,13 @@ export const en: typeof es = {
     create: "Make mods",
     settings: "Settings",
   },
-  games: { "kh3-steam": "Kingdom Hearts III", "kh2-steam": "Kingdom Hearts II" },
-  changeGame: (game) => `Switch to ${game}`,
+  games: {
+    "kh3-steam": "Kingdom Hearts III",
+    "kh1-steam": "Kingdom Hearts",
+    "recom-steam": "Re:Chain of Memories",
+    "kh2-steam": "Kingdom Hearts II",
+    "bbs-steam": "Birth by Sleep",
+  },
   importMods: (files) => `From ${files} files…`,
   importTitle: (files) => `Choose one or more mods in ${files}`,
   modsEmpty: (files) =>
@@ -31,21 +51,10 @@ export const en: typeof es = {
         `${name} needs UE4SS, the program that starts the mods with code, and it is not turned on.`,
       launchNote: "",
     },
-    "kh2-steam": {
-      files: "ZIP or Lua",
-      consentLoader:
-        "To work in the game it needs two programs: Panacea, from OpenKH, and LuaBackend. If you do not have them, you can download them from the page of the profile.",
-      loaderComing: "What is missing is being downloaded. It will turn on by itself.",
-      bringLoader: "Download what is missing",
-      bringLoaderNote:
-        "They are programs by other people that run inside the game: Panacea, from OpenKH (81 MB), which loads the mods, and LuaBackend (0.4 MB), only if you use scripts. GummiHub downloads them from their official GitHub pages and checks that they are the exact files.",
-      loaderNote:
-        "GummiHub has not been tested yet with the current version of Kingdom Hearts II on Steam. If the game closes when it opens, turn it off.",
-      needsLoader: (name) =>
-        `${name} needs a program that loads the mods in the game, and it is not turned on.`,
-      launchNote:
-        'Steam sells this game inside "Kingdom Hearts HD 1.5+2.5 ReMIX". With mods it opens directly; without them the menu of the collection appears, where you choose Kingdom Hearts II.',
-    },
+    "kh1-steam": inCollection("Kingdom Hearts"),
+    "recom-steam": inCollection("Re:Chain of Memories"),
+    "kh2-steam": inCollection("Kingdom Hearts II"),
+    "bbs-steam": inCollection("Birth by Sleep"),
   },
   mods: "Mods",
   gameSettings: "Game settings",
@@ -367,6 +376,8 @@ export const en: typeof es = {
   activeProfile: "Profile",
   noModsYet: "Your library has no mods yet.",
   pendingAdded: (names, size) => `Going into the game: ${names} (${size}).`,
+  pendingOtherGames: (games) =>
+    `The mods of ${games}, which uses the same folder, will leave the game. They stay in their library.`,
   pendingRemoved: (names) =>
     `Coming out of the game: ${names}. Nothing is deleted from your library.`,
   pendingRearranged: "The order will be adjusted, or a file from your mods put back.",

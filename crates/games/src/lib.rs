@@ -1,7 +1,7 @@
 //! Game adapters. They read Steam and the game and ask Steam to launch it, but never write.
 
+mod collection;
 mod installation;
-pub mod kh2;
 pub mod kh3;
 pub mod steam;
 mod vdf;
@@ -15,7 +15,7 @@ pub use installation::SteamGame;
 
 /// What is different in each game: where its mods go and how it keeps its saved games.
 pub trait Adapter: Sync {
-    fn steam(&self) -> &'static SteamGame;
+    fn steam(&self) -> &SteamGame;
 
     /// What the game does not ship in the places that mods use, except what is in `managed`.
     fn unrecognised_files(
@@ -61,12 +61,20 @@ pub trait Adapter: Sync {
     fn save_prefix(&self) -> &'static str {
         ""
     }
+
+    /// The game that a file is for, if it is another one that is in the same folder.
+    fn other_owner(&self, _: &RelativePath) -> Option<Game> {
+        None
+    }
 }
 
 pub fn adapter(game: Game) -> &'static dyn Adapter {
     match game {
         Game::KingdomHearts3 => &kh3::KingdomHearts3,
-        Game::KingdomHearts2 => &kh2::KingdomHearts2,
+        Game::KingdomHearts1 => &collection::KINGDOM_HEARTS_1,
+        Game::ReChainOfMemories => &collection::RE_CHAIN_OF_MEMORIES,
+        Game::KingdomHearts2 => &collection::KINGDOM_HEARTS_2,
+        Game::BirthBySleep => &collection::BIRTH_BY_SLEEP,
     }
 }
 

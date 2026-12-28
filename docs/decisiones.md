@@ -381,7 +381,11 @@ GummiHub se prepara para más juegos, aunque de momento solo conoce Kingdom Hear
 
 ## 082 · Kingdom Hearts II con archivos completos y scripts (2026-12-28)
 
-El segundo juego usa [Panacea y LuaBackend](kh2-steam.md), los cargadores que ya usa su comunidad, en lugar de uno propio: leen los mods desde una carpeta y no tocan los archivos del juego. GummiHub fija una versión de cada uno y la descarga solo cuando se pulsa un botón, porque son programas de otras personas. Se admiten los mods que sustituyen archivos enteros y los scripts; los que cambian partes de un archivo se rechazan con una explicación en vez de instalarse a medias. Se añade `serde-saphyr`, sin sus funciones de escritura, para leer los `mod.yml`: es la forma en que se publican estos mods, y limita lo que puede gastar un archivo malintencionado. Consecuencia: cada juego recuerda su biblioteca, y la red, los amigos y GummiForge no aparecen con este hasta que los conozcan.
+El segundo juego usa [Panacea y LuaBackend](kh15-25-steam.md), los cargadores que ya usa su comunidad, en lugar de uno propio: leen los mods desde una carpeta y no tocan los archivos del juego. GummiHub fija una versión de cada uno y la descarga solo cuando se pulsa un botón, porque son programas de otras personas. Se admiten los mods que sustituyen archivos enteros y los scripts; los que cambian partes de un archivo se rechazan con una explicación en vez de instalarse a medias. Se añade `serde-saphyr`, sin sus funciones de escritura, para leer los `mod.yml`: es la forma en que se publican estos mods, y limita lo que puede gastar un archivo malintencionado. Consecuencia: cada juego recuerda su biblioteca, y la red, los amigos y GummiForge no aparecen con este hasta que los conozcan.
+
+## 083 · La colección 1.5+2.5 es un adaptador con cuatro juegos (2026-12-28)
+
+[Kingdom Hearts, Re:Chain of Memories, Kingdom Hearts II y Birth by Sleep](kh15-25-steam.md) se instalan en la misma carpeta y usan los mismos cargadores, así que comparten el código y solo cambian los nombres. Cada uno conserva su biblioteca, pero en la carpeta solo hay mods de uno a la vez: así se sabe siempre qué hay puesto, y retirarlo todo sigue siendo un solo paso. Consecuencia: al pasar de un juego a otro hay que volver a copiar sus mods, y con cualquiera de los cuatro abierto no se cambia nada.
 
 ## Pendientes de la persona titular
 

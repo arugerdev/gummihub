@@ -6,17 +6,48 @@ use crate::BuildId;
 pub enum Game {
     #[default]
     KingdomHearts3,
+    KingdomHearts1,
+    ReChainOfMemories,
     KingdomHearts2,
+    BirthBySleep,
+}
+
+/// How the mods of a game are made and loaded, which several games share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    /// PAKs of Unreal Engine, and UE4SS.
+    Unreal,
+    /// Files that OpenKH's Panacea opens, and LuaBackend.
+    OpenKh,
 }
 
 impl Game {
-    pub const ALL: [Self; 2] = [Self::KingdomHearts3, Self::KingdomHearts2];
+    pub const ALL: [Self; 5] = [
+        Self::KingdomHearts3,
+        Self::KingdomHearts1,
+        Self::ReChainOfMemories,
+        Self::KingdomHearts2,
+        Self::BirthBySleep,
+    ];
+
+    pub fn family(self) -> Family {
+        match self {
+            Self::KingdomHearts3 => Family::Unreal,
+            Self::KingdomHearts1
+            | Self::ReChainOfMemories
+            | Self::KingdomHearts2
+            | Self::BirthBySleep => Family::OpenKh,
+        }
+    }
 
     /// Stable identifier used in persisted data. Never change an existing value.
     pub fn id(self) -> &'static str {
         match self {
             Self::KingdomHearts3 => "kh3-steam",
+            Self::KingdomHearts1 => "kh1-steam",
+            Self::ReChainOfMemories => "recom-steam",
             Self::KingdomHearts2 => "kh2-steam",
+            Self::BirthBySleep => "bbs-steam",
         }
     }
 
@@ -28,7 +59,10 @@ impl Game {
     pub fn code(self) -> &'static str {
         match self {
             Self::KingdomHearts3 => "kh3",
+            Self::KingdomHearts1 => "kh1",
+            Self::ReChainOfMemories => "recom",
             Self::KingdomHearts2 => "kh2",
+            Self::BirthBySleep => "bbs",
         }
     }
 
@@ -41,7 +75,7 @@ impl Game {
     pub fn folder(self, name: &str) -> String {
         match self {
             Self::KingdomHearts3 => name.to_owned(),
-            Self::KingdomHearts2 => format!("{name}-{}", self.code()),
+            _ => format!("{name}-{}", self.code()),
         }
     }
 }

@@ -6,7 +6,7 @@ El código está en `crates/saves`. Las pantallas, en Ajustes.
 
 ## Dónde están
 
-`Documentos\My Games\KINGDOM HEARTS III\Steam\<cuenta>\SaveGames`. La carpeta Documentos la indica Windows, así que sirve aunque esté en OneDrive o en otro disco. GummiHub solo mira las partidas de Steam. Las de Kingdom Hearts II están en [su página](kh2-steam.md#partidas).
+`Documentos\My Games\KINGDOM HEARTS III\Steam\<cuenta>\SaveGames`. La carpeta Documentos la indica Windows, así que sirve aunque esté en OneDrive o en otro disco. GummiHub solo mira las partidas de Steam. Las de la colección 1.5+2.5 están en [su página](kh15-25-steam.md#partidas).
 
 Cada partida está ligada a la cuenta de Steam de su carpeta. Hay jugadores que, al copiar partidas de otra cuenta o de Epic, vieron cómo el juego las daba por dañadas y las borraba. Por eso una copia **solo se restaura en la misma cuenta**.
 

@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
-use gummi_core::{RelativePath, Role, StoredPath};
+use gummi_core::{Game, RelativePath, Role, StoredPath};
 use serde::Deserialize;
 
 use crate::manifest::Manifest;
@@ -37,43 +37,135 @@ const DEPENDENCIES: [&str; 13] = [
 const SCRIPTS: &str = "scripts";
 /// Folders that LuaBackend looks for next to the scripts.
 const SCRIPT_LIBRARIES: [&str; 2] = ["io_packages", "io_load"];
-/// The folders that the game has, and the two that Panacea adds.
-const GAME_FOLDERS: [&str; 32] = [
-    "anm",
-    "ard",
-    "bgm",
-    "dbg",
-    "effect",
-    "event",
-    "field2d",
-    "file",
-    "gumibattle",
-    "gumiblock",
-    "gumimenu",
-    "icon",
-    "itempic",
-    "libretto",
-    "limit",
-    "magic",
-    "map",
-    "menu",
-    "minigame",
-    "mission",
-    "movie",
-    "msg",
-    "msn",
-    "npack",
-    "obj",
-    "raw",
-    "remastered",
-    "save_image",
-    "se",
-    "vagstream",
-    "voice",
-    "zmovie",
-];
-/// What the game has outside its folders.
-const LOOSE_FILES: [&str; 7] = ["2ld", "bar", "bin", "imd", "imz", "tm2", "x"];
+/// How a game organises its files, to know where a mod without a description begins.
+struct Layout {
+    /// The folders of the game. Those that only differ in their number are here without it.
+    folders: &'static [&'static str],
+    /// What the game has outside its folders.
+    loose: &'static [&'static str],
+    /// Files that only this game has, and outside its folders. They say where it begins even
+    /// without a folder.
+    telling: &'static [&'static str],
+}
+
+/// The two that Panacea adds to every game.
+const ADDED_FOLDERS: [&str; 2] = ["raw", "remastered"];
+
+const KH1: Layout = Layout {
+    folders: &[
+        "amusic",
+        "command2",
+        "event_data",
+        "eveffect",
+        "eventse",
+        "exchange",
+        "gumi",
+        "image",
+        "map",
+        "menu",
+        "title",
+        "voice",
+        "worldmap",
+    ],
+    loose: &[
+        "ard", "bin", "cnf", "dat", "dbt", "dpd", "dpx", "ev", "evm", "idx", "img", "knj", "mag",
+        "mdls", "mset", "nam", "se", "set", "tm2", "wdt", "wpn",
+    ],
+    telling: &["ard", "evm", "mdls", "mset", "wpn"],
+};
+
+const RECOM: Layout = Layout {
+    folders: &[
+        "card", "effect", "enemy", "form", "gimmick", "map", "npc", "player", "stream", "sys",
+        "world",
+    ],
+    loose: &[],
+    telling: &[],
+};
+
+const KH2: Layout = Layout {
+    folders: &[
+        "anm",
+        "ard",
+        "bgm",
+        "dbg",
+        "effect",
+        "event",
+        "field2d",
+        "file",
+        "gumibattle",
+        "gumiblock",
+        "gumimenu",
+        "icon",
+        "itempic",
+        "libretto",
+        "limit",
+        "magic",
+        "map",
+        "menu",
+        "minigame",
+        "mission",
+        "movie",
+        "msg",
+        "msn",
+        "npack",
+        "obj",
+        "save_image",
+        "se",
+        "vagstream",
+        "voice",
+        "zmovie",
+    ],
+    loose: &["2ld", "bar", "bin", "imd", "imz", "tm2", "x"],
+    telling: &[],
+};
+
+const BBS: Layout = Layout {
+    folders: &[
+        "arc",
+        "arc_de",
+        "arc_en",
+        "arc_es",
+        "arc_fr",
+        "arc_it",
+        "chara",
+        "debug",
+        "effect",
+        "event",
+        "exp",
+        "foreventjp",
+        "item",
+        "lua",
+        "menu",
+        "message",
+        "minigame",
+        "mission",
+        "pic",
+        "save_image",
+        "sound",
+    ],
+    loose: &[],
+    telling: &[],
+};
+
+fn layout(game: Game) -> &'static Layout {
+    match game {
+        Game::KingdomHearts1 => &KH1,
+        Game::ReChainOfMemories => &RECOM,
+        Game::BirthBySleep => &BBS,
+        // The other one does not come here.
+        Game::KingdomHearts2 | Game::KingdomHearts3 => &KH2,
+    }
+}
+
+impl Layout {
+    fn has_folder(&self, name: &str) -> bool {
+        let family = name.trim_end_matches(|digit: char| digit.is_ascii_digit());
+        is_one_of(name, self.folders)
+            || is_one_of(family, self.folders)
+            || is_one_of(name, &ADDED_FOLDERS)
+    }
+}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -105,12 +197,11 @@ struct Named {
 
 type Files = BTreeMap<StoredPath, RelativePath>;
 
-/// `game` is how OpenKH calls it.
 pub fn packages(
     source: &mut Source,
     entries: &Entries,
     stem: &str,
-    game: &str,
+    game: Game,
     manifest: Option<Manifest>,
 ) -> Result<Vec<Package>> {
     let mut found = Vec::new();
@@ -121,7 +212,7 @@ pub fn packages(
     } else {
         let sheets = read_sheets(source, entries)?;
         for (folder, sheet) in &sheets {
-            found.extend(described(entries, folder, sheet, stem, game)?);
+            found.extend(described(entries, folder, sheet, stem, game.code())?);
         }
         if sheets.is_empty() {
             found.extend(by_folders(entries, stem, game)?);
@@ -275,7 +366,8 @@ fn described(
 }
 
 /// Without a description, the names of the folders say where each file goes.
-fn by_folders(entries: &Entries, stem: &str, game: &str) -> Result<Option<Package>, PackageError> {
+fn by_folders(entries: &Entries, stem: &str, game: Game) -> Result<Option<Package>, PackageError> {
+    let layout = layout(game);
     let mut bases = BTreeSet::new();
     let mut files = Files::new();
     for path in entries.keys() {
@@ -284,8 +376,8 @@ fn by_folders(entries: &Entries, stem: &str, game: &str) -> Result<Option<Packag
         // `mod\kh2\obj`, or only `obj`. Scripts are often in `scripts\kh2`.
         let of_game = folders
             .iter()
-            .position(|part| part.eq_ignore_ascii_case(game));
-        let known = |part: &&str| is_one_of(part, &GAME_FOLDERS);
+            .position(|part| part.eq_ignore_ascii_case(game.code()));
+        let known = |part: &&str| layout.has_folder(part);
         let after_game =
             of_game.filter(|at| *at == 0 || !folders[at - 1].eq_ignore_ascii_case(SCRIPTS));
         let base = match after_game {
@@ -293,6 +385,8 @@ fn by_folders(entries: &Entries, stem: &str, game: &str) -> Result<Option<Packag
             None if has_extension(path, "lua") => None,
             None => folders.iter().position(known),
         };
+        let tells = |kind: &&str| has_extension(path, kind);
+        let base = base.or_else(|| layout.telling.iter().any(tells).then_some(folders.len()));
         if let Some(base) = base {
             let folder = parts[..base].join("\\").to_lowercase();
             bases.insert(folder);
@@ -308,7 +402,7 @@ fn by_folders(entries: &Entries, stem: &str, game: &str) -> Result<Option<Packag
         let base: Vec<_> = base.split('\\').filter(|part| !part.is_empty()).collect();
         for path in entries.keys() {
             if let Some([name]) = inside(path, &base).as_deref()
-                && LOOSE_FILES.iter().any(|kind| has_extension(path, kind))
+                && layout.loose.iter().any(|kind| has_extension(path, kind))
             {
                 files.extend(put(&[name], path)?);
             }
@@ -372,6 +466,10 @@ mod tests {
 
     /// Each package with its files, as `role place < source`.
     fn look(files: &[(&str, &str)]) -> Result<Vec<(String, Vec<String>)>> {
+        look_for(Game::KingdomHearts2, files)
+    }
+
+    fn look_for(game: Game, files: &[(&str, &str)]) -> Result<Vec<(String, Vec<String>)>> {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("Download (1)");
         for (path, text) in files {
@@ -380,7 +478,7 @@ mod tests {
             fs::write(path, text).unwrap();
         }
         let (mut source, entries) = Source::open(&root).unwrap();
-        let found = packages(&mut source, &entries, "Download (1)", "kh2", None)?;
+        let found = packages(&mut source, &entries, "Download (1)", game, None)?;
         let list = |package: Package| {
             let files = package.files.into_iter();
             let files = files.map(|(place, from)| format!("{place} < {from}").replace('\\', "/"));
@@ -487,6 +585,43 @@ assets:
             "asset/remastered/obj/a.mdlx/0.dds < Pack/remastered/obj/a.mdlx/0.dds",
         ];
         assert_eq!(found.unwrap()[0].1, files);
+    }
+
+    #[test]
+    fn each_game_has_its_own_folders() {
+        let files = |game, files: &[&str]| {
+            let files: Vec<_> = files.iter().map(|file| (*file, "")).collect();
+            look_for(game, &files).map(|found| found[0].1.clone())
+        };
+        let found = files(
+            Game::KingdomHearts1,
+            &[
+                "Pack/xa_ex_0010.mdls",
+                "Pack/btltbl.bin",
+                "Pack/remastered/xa_ex_0010.mdls/-1.dds",
+                "Pack/scripts/kh1/a.lua",
+                "Pack/preview.png",
+            ],
+        );
+        let expected = [
+            "script/a.lua < Pack/scripts/kh1/a.lua",
+            "asset/btltbl.bin < Pack/btltbl.bin",
+            "asset/remastered/xa_ex_0010.mdls/-1.dds < Pack/remastered/xa_ex_0010.mdls/-1.dds",
+            "asset/xa_ex_0010.mdls < Pack/xa_ex_0010.mdls",
+        ];
+        assert_eq!(found.unwrap(), expected);
+        let found = files(Game::ReChainOfMemories, &["Pack/WORLD07/a.bin"]);
+        assert_eq!(found.unwrap(), ["asset/WORLD07/a.bin < Pack/WORLD07/a.bin"]);
+        let found = files(
+            Game::BirthBySleep,
+            &["Pack/lua/Aqua.lub", "Pack/arc/boss/b.arc"],
+        );
+        let expected = [
+            "asset/arc/boss/b.arc < Pack/arc/boss/b.arc",
+            "asset/lua/Aqua.lub < Pack/lua/Aqua.lub",
+        ];
+        assert_eq!(found.unwrap(), expected);
+        assert!(files(Game::BirthBySleep, &["Pack/obj/a.mdlx"]).is_err());
     }
 
     #[test]

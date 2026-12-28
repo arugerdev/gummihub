@@ -13,7 +13,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use gummi_core::{Content, Game, GameNames, Role, StoredFile};
+use gummi_core::{Content, Family, Game, GameNames, Role, StoredFile};
 pub use inspection::{Inspection, Limits, Report, Sign, inspect};
 pub use manifest::{
     MAX_BYTES as MAX_MANIFEST_BYTES, Manifest, ManifestError, ManifestField,
@@ -59,24 +59,24 @@ pub fn packages(
     game: Game,
     manifest: Option<Manifest>,
 ) -> Result<Vec<Package>> {
-    match game {
-        Game::KingdomHearts3 => {
+    match game.family() {
+        Family::Unreal => {
             let settings = GameNames::KH3.loader_settings;
             Ok(classify(entries, stem, settings, manifest)?)
         }
-        Game::KingdomHearts2 => openkh::packages(source, entries, stem, game.code(), manifest),
+        Family::OpenKh => openkh::packages(source, entries, stem, game, manifest),
     }
 }
 
 /// Whether a mod that changes these files changes something of the game. Code does not say it.
 pub fn is_for(game: Game, paths: &[String]) -> bool {
-    match game {
-        Game::KingdomHearts3 => {
+    match game.family() {
+        Family::Unreal => {
             let folder = format!("{}/", GameNames::KH3.project.to_lowercase());
             paths.is_empty() || paths.iter().any(|path| path.starts_with(&folder))
         }
         // Another one would not have been recognised.
-        Game::KingdomHearts2 => true,
+        Family::OpenKh => true,
     }
 }
 

@@ -1,34 +1,75 @@
-//! Kingdom Hearts II, which Steam sells inside a collection. OpenKH's Panacea reads the files of
-//! the mods from a folder in place of the game's, and LuaBackend runs their scripts.
+//! The games that Steam sells inside "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-". They share a folder, so
+//! only one of them has its mods in place at a time. OpenKH's Panacea reads the files of the mods
+//! from a folder in place of the game's, and LuaBackend runs their scripts.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use gummi_core::{ModId, PathError, RelativePath, Role, Slot};
+use gummi_core::{Game, ModId, PathError, RelativePath, Role, Slot};
 
 use crate::installation::{SteamGame, is_absent};
 use crate::{Adapter, accounts_in};
 
-pub struct KingdomHearts2;
+pub struct Collected {
+    game: Game,
+    steam: SteamGame,
+    /// Makes Panacea go on from the menu of the collection to the game.
+    straight: &'static str,
+    /// How the names of its saved games begin.
+    save_prefix: &'static str,
+}
 
-/// "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-" on Steam.
-pub const STEAM: SteamGame = SteamGame {
-    app_id: 2_552_430,
-    folder: "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-",
-    executable: "KINGDOM HEARTS II FINAL MIX.exe",
-    required_files: &[
-        "KINGDOM HEARTS II FINAL MIX.exe",
-        "KINGDOM HEARTS HD 1.5+2.5 Launcher.exe",
-        r"Image\dt\kh2_first.pkg",
-    ],
-    verified_builds: &[],
+const LAUNCHER: &str = "KINGDOM HEARTS HD 1.5+2.5 Launcher.exe";
+const KH1: &str = "KINGDOM HEARTS FINAL MIX.exe";
+const RECOM: &str = "KINGDOM HEARTS Re_Chain of Memories.exe";
+const KH2: &str = "KINGDOM HEARTS II FINAL MIX.exe";
+const BBS: &str = "KINGDOM HEARTS Birth by Sleep FINAL MIX.exe";
+
+const fn steam(executable: &'static str, required_files: &'static [&'static str]) -> SteamGame {
+    SteamGame {
+        app_id: 2_552_430,
+        folder: "KINGDOM HEARTS -HD 1.5+2.5 ReMIX-",
+        executable,
+        // With any of them open, the files of the folder are in use.
+        neighbours: &[KH1, RECOM, KH2, BBS, "KINGDOM HEARTS Theater.exe"],
+        required_files,
+        verified_builds: &[],
+    }
+}
+
+pub const KINGDOM_HEARTS_1: Collected = Collected {
+    game: Game::KingdomHearts1,
+    steam: steam(KH1, &[KH1, LAUNCHER, r"Image\dt\kh1_first.pkg"]),
+    straight: "quick_launch=kh1",
+    // Theater has its own, which begins with `KHFM_Theater`.
+    save_prefix: "KHFM_WW",
+};
+
+pub const RE_CHAIN_OF_MEMORIES: Collected = Collected {
+    game: Game::ReChainOfMemories,
+    steam: steam(RECOM, &[RECOM, LAUNCHER, r"Image\dt\Recom.pkg"]),
+    straight: "quick_launch=Recom",
+    save_prefix: "KHReCoM",
+};
+
+pub const KINGDOM_HEARTS_2: Collected = Collected {
+    game: Game::KingdomHearts2,
+    steam: steam(KH2, &[KH2, LAUNCHER, r"Image\dt\kh2_first.pkg"]),
+    straight: "quick_launch=kh2",
+    save_prefix: "KHII",
+};
+
+pub const BIRTH_BY_SLEEP: Collected = Collected {
+    game: Game::BirthBySleep,
+    steam: steam(BBS, &[BBS, LAUNCHER, r"Image\dt\bbs_first.pkg"]),
+    straight: "quick_launch=bbs",
+    save_prefix: "KHBbSFM",
 };
 
 /// GummiHub's own folder in the game. Panacea looks inside for one with the code of the game.
 const MODS: &str = "GummiHub";
-const FILES: &str = r"GummiHub\kh2";
-const SCRIPTS: &str = r"GummiHub\kh2\scripts";
+const SCRIPTS: &str = "scripts";
 /// Windows looks for this library next to the executable first, and Panacea starts from it.
 const LOADER_ENTRY: &str = "DBGHELP.dll";
 /// Panacea starts it if it is there.
@@ -39,9 +80,9 @@ const SCRIPT_LOADER_SETTINGS: &str = "LuaBackend.toml";
 /// The only library that the collection ships next to its executables.
 const ORIGINAL_LIBRARY: &str = "steam_api64.dll";
 
-impl Adapter for KingdomHearts2 {
-    fn steam(&self) -> &'static SteamGame {
-        &STEAM
+impl Adapter for Collected {
+    fn steam(&self) -> &SteamGame {
+        &self.steam
     }
 
     /// Libraries next to the executables, which is how every loader gets in.
@@ -112,10 +153,11 @@ impl Adapter for KingdomHearts2 {
 
     fn destination(&self, slot: &Slot<'_>) -> Result<RelativePath, PathError> {
         let path = &slot.file.place.path;
+        let code = self.game.code();
         match slot.file.place.role {
-            Role::Asset => RelativePath::parse(&format!(r"{FILES}\{path}")),
-            Role::Script => RelativePath::parse(&format!(r"{SCRIPTS}\{path}")),
-            // The library never gives this game one of the other two.
+            Role::Asset => RelativePath::parse(&format!(r"{MODS}\{code}\{path}")),
+            Role::Script => RelativePath::parse(&format!(r"{MODS}\{code}\{SCRIPTS}\{path}")),
+            // The library never gives these games one of the other two.
             Role::Loader | Role::ScriptLoader | Role::LoaderSettings | Role::Pak => {
                 Ok(path.clone())
             }
@@ -143,7 +185,7 @@ impl Adapter for KingdomHearts2 {
     /// Steam opens the menu of the collection. With this line, Panacea goes on to the game, and
     /// then takes the line away.
     fn straight_to_game(&self) -> Option<(&'static str, &'static str)> {
-        Some((LOADER_SETTINGS, "quick_launch=kh2"))
+        Some((LOADER_SETTINGS, self.straight))
     }
 
     fn save_folders(&self, documents: &Path) -> io::Result<Vec<(String, PathBuf)>> {
@@ -152,7 +194,16 @@ impl Adapter for KingdomHearts2 {
 
     /// The other games of the collection keep theirs in the same folder.
     fn save_prefix(&self) -> &'static str {
-        "KHII"
+        self.save_prefix
+    }
+
+    fn other_owner(&self, path: &RelativePath) -> Option<Game> {
+        let mut parts = path.components();
+        if !parts.next()?.eq_ignore_ascii_case(MODS) {
+            return None;
+        }
+        let code = parts.next()?.to_lowercase();
+        Game::from_code(&code).filter(|game| *game != self.game)
     }
 }
 

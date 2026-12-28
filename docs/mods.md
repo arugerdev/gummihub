@@ -22,7 +22,7 @@ No puede estar dentro del juego, porque este cargaría todos los mods.
 
 ## Qué se acepta
 
-En Kingdom Hearts II es distinto: está en [su página](kh2-steam.md). En Kingdom Hearts III, PAK, ZIP y carpetas. Pueden contener PAK, scripts de Lua, DLL y UE4SS: está en [mods con código](codigo.md).
+En los juegos de la colección 1.5+2.5 es distinto: está en [su página](kh15-25-steam.md). En Kingdom Hearts III, PAK, ZIP y carpetas. Pueden contener PAK, scripts de Lua, DLL y UE4SS: está en [mods con código](codigo.md).
 
 Un PAK tiene que ser de Unreal, con índice legible, íntegro y de versión 4 o anterior. Se rechazan los cifrados, los de versiones más nuevas y los de tipo Blueprint (contienen `ModActor`). Si no contiene nada en la carpeta de KH3, se acepta con un aviso.
 

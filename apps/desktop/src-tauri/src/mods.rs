@@ -5,8 +5,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use gummi_core::{
-    Content, DesiredFile, Game, ManagedFile, Mod, ModId, ModVersion, Origin, Problem, Profile,
-    ProfileId, Provider, RelativePath, Resolution, RestoreReason, Role, Settings, VersionId,
+    Content, DesiredFile, Family, Game, ManagedFile, Mod, ModId, ModVersion, Origin, Problem,
+    Profile, ProfileId, Provider, RelativePath, Resolution, RestoreReason, Role, Settings,
+    VersionId,
 };
 use gummi_deployment::{DeployError, Deployment};
 use gummi_games::{Adapter, adapter};
@@ -313,7 +314,11 @@ struct OverlapView {
 
 /// How the game folder compares with the active profile, according to GummiHub's record.
 #[derive(Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Installed {
     /// There is no installation, or its record cannot be read. Home explains why.
     Unknown,
@@ -321,6 +326,8 @@ pub enum Installed {
     Different {
         added: Vec<String>,
         removed: Vec<String>,
+        /// Other games with mods in the same folder. All of them leave.
+        other_games: Vec<&'static str>,
         /// Nothing enters or leaves, but the order changes or a file was altered.
         rearranged: bool,
         bytes: u64,
@@ -415,7 +422,14 @@ fn has_mods_installed(settings: &Settings) -> bool {
     detect(settings)
         .folder
         .and_then(|folder| gummi_deployment::managed(&folder).ok())
-        .is_some_and(|record| !record.is_empty())
+        .is_some_and(|record| {
+            // What another game of the same folder has there says nothing about this one.
+            let game = adapter(settings.game);
+            !record.is_empty()
+                && !record
+                    .iter()
+                    .any(|file| game.other_owner(&file.path).is_some())
+        })
 }
 
 fn default_folder(settings_file: &Path, game: Game) -> PathBuf {
@@ -769,6 +783,12 @@ fn compare(
         return (Installed::Same, kept);
     }
     // Each mod once, however many files it has.
+    let mut other_games: Vec<_> = record
+        .iter()
+        .filter_map(|file| Some(game.other_owner(&file.path)?.id()))
+        .collect();
+    other_games.sort_unstable();
+    other_games.dedup();
     let labels = |files: &mut dyn Iterator<Item = (Content, &RelativePath)>| {
         let mut names: Vec<String> = Vec::new();
         for (content, path) in files.filter(|(_, path)| !game.is_start_list(path)) {
@@ -786,14 +806,17 @@ fn compare(
         .collect();
     let gone = record
         .iter()
-        .filter(|old| !desired.iter().any(|file| file.content == old.content));
+        .filter(|old| !desired.iter().any(|file| file.content == old.content))
+        // This library cannot name the mods of another game.
+        .filter(|old| other_games.is_empty() || name_of(mods, old.content).is_some());
     let removed = labels(&mut gone.map(|old| (old.content, &old.path)));
     let entering = labels(&mut added.iter().map(|file| (file.content, &file.path)));
     let installed = Installed::Different {
-        rearranged: entering.is_empty() && removed.is_empty(),
+        rearranged: entering.is_empty() && removed.is_empty() && other_games.is_empty(),
         bytes: added.iter().map(|file| file.content.size).sum(),
         added: entering,
         removed,
+        other_games,
     };
     (installed, kept)
 }
@@ -835,9 +858,13 @@ pub async fn load_library(file: State<'_, SettingsFile>) -> Outcome<LibraryView>
 
 /// How the mods of each game are downloaded.
 fn file_types(settings_file: &Path) -> (&'static str, &'static [&'static str]) {
-    match load_settings(settings_file).unwrap_or_default().game {
-        Game::KingdomHearts3 => ("PAK, ZIP", &["pak", "zip"]),
-        Game::KingdomHearts2 => ("ZIP, Lua", &["zip", "lua"]),
+    match load_settings(settings_file)
+        .unwrap_or_default()
+        .game
+        .family()
+    {
+        Family::Unreal => ("PAK, ZIP", &["pak", "zip"]),
+        Family::OpenKh => ("ZIP, Lua", &["zip", "lua"]),
     }
 }
 

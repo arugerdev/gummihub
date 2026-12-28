@@ -19,9 +19,9 @@ use gummi_contents::{
     InsideError, Package, Source, content_of, is_for, packages, pak_name, read_manifest,
 };
 use gummi_core::{
-    Comparison, Content, DesiredFile, Game, Mod, ModId, ModManifest, ModReference, ModVersion,
-    PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile, StoredPath,
-    VersionId,
+    Comparison, Content, DesiredFile, Family, Game, Mod, ModId, ModManifest, ModReference,
+    ModVersion, PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile,
+    StoredPath, VersionId,
 };
 pub use gummi_storage::CatalogError;
 use gummi_storage::{Catalog, NewVersion, StorageError, copy_new, fingerprint, holds, write_new};
@@ -36,13 +36,7 @@ const LOCK: &str = "lock";
 /// Exactly as Panacea writes it again after opening the game.
 const PANACEA_SETTINGS: (&str, &str) = ("panacea_settings.txt", "mod_path=./GummiHub\r\n");
 /// It is read from the folder of the game, and so is the path of the scripts.
-const LUA_BACKEND_SETTINGS: (&str, &str) = (
-    "LuaBackend.toml",
-    "[kh2]\r\n\
-     scripts = [{ path = \"GummiHub/kh2/scripts\", relative = false }]\r\n\
-     exe = \"KINGDOM HEARTS II FINAL MIX.exe\"\r\n\
-     game_docs = \"My Games/KINGDOM HEARTS HD 1.5+2.5 ReMIX\"\r\n",
-);
+const LUA_BACKEND_SETTINGS: &str = "LuaBackend.toml";
 /// Added to the name of a file that is not what its name says.
 const DAMAGED: &str = ".damaged";
 /// Left free after an import, because the library is often on the system volume.
@@ -516,21 +510,26 @@ impl Library {
     ) -> Result<Vec<(&'a Mod, StoredFile)>> {
         let with = |role| enabled.iter().find(|(_, version)| version.has(role));
         let mut files = Vec::new();
-        match self.game {
-            Game::KingdomHearts3 => {
+        match self.game.family() {
+            Family::Unreal => {
                 if let Some((owner, loader)) = with(Role::Loader) {
                     let list = self.start_list(loader, &relations::start_order(enabled))?;
                     files.push((*owner, list));
                 }
             }
-            Game::KingdomHearts2 => {
+            Family::OpenKh => {
+                let (name, text) = PANACEA_SETTINGS;
                 let settings = [
-                    (Role::Loader, PANACEA_SETTINGS),
-                    (Role::ScriptLoader, LUA_BACKEND_SETTINGS),
+                    (Role::Loader, name, text.to_owned()),
+                    (
+                        Role::ScriptLoader,
+                        LUA_BACKEND_SETTINGS,
+                        lua_backend_settings(self.game),
+                    ),
                 ];
-                for (role, (name, text)) in settings {
+                for (role, name, text) in settings {
                     if let Some((owner, _)) = with(role) {
-                        files.push((*owner, self.loader_file(name, text)?));
+                        files.push((*owner, self.loader_file(name, &text)?));
                     }
                 }
             }
@@ -841,9 +840,9 @@ impl Library {
 
     /// What a file is by itself, without being in an archive.
     fn loose_role(&self, source: &Path) -> Option<Role> {
-        match self.game {
-            Game::KingdomHearts3 => has_pak_name(source).then_some(Role::Pak),
-            Game::KingdomHearts2 => source
+        match self.game.family() {
+            Family::Unreal => has_pak_name(source).then_some(Role::Pak),
+            Family::OpenKh => source
                 .extension()
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("lua"))
                 .then_some(Role::Script),
@@ -1039,6 +1038,25 @@ fn enabled<'a>(mods: &'a [Mod], profile: &Profile) -> Result<Vec<(&'a Mod, &'a M
         found.ok_or(LibraryError::Catalog(CatalogError::NotFound))
     });
     found.collect()
+}
+
+/// The names that LuaBackend expects. A game that is not in them starts without scripts.
+fn lua_backend_settings(game: Game) -> String {
+    let executable = match game {
+        // UE4SS starts its scripts.
+        Game::KingdomHearts3 => "",
+        Game::KingdomHearts1 => "KINGDOM HEARTS FINAL MIX.exe",
+        Game::ReChainOfMemories => "KINGDOM HEARTS Re_Chain of Memories.exe",
+        Game::KingdomHearts2 => "KINGDOM HEARTS II FINAL MIX.exe",
+        Game::BirthBySleep => "KINGDOM HEARTS Birth by Sleep FINAL MIX.exe",
+    };
+    let code = game.code();
+    format!(
+        "[{code}]\r\n\
+         scripts = [{{ path = \"GummiHub/{code}/scripts\", relative = false }}]\r\n\
+         exe = \"{executable}\"\r\n\
+         game_docs = \"My Games/KINGDOM HEARTS HD 1.5+2.5 ReMIX\"\r\n"
+    )
 }
 
 fn has_pak_name(path: &Path) -> bool {

@@ -392,6 +392,11 @@ details[open] > summary {
   white-space: nowrap;
 }
 
+/* The names of some games need two lines. */
+.game-button strong {
+  white-space: normal;
+}
+
 .game-button small {
   color: var(--muted);
   font-weight: 400;
