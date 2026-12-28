@@ -1598,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-community"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-contents",
  "serde",
@@ -1607,7 +1607,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-contents"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-core",
  "semver",
@@ -1622,14 +1622,14 @@ dependencies = [
 
 [[package]]
 name = "gummi-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "thiserror 2.0.24",
 ]
 
 [[package]]
 name = "gummi-deployment"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "fs4",
  "gummi-core",
@@ -1640,7 +1640,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-forge"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-core",
  "gummi-deployment",
@@ -1658,7 +1658,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-games"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-core",
  "sysinfo",
@@ -1669,7 +1669,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-library"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "fs4",
  "gummi-contents",
@@ -1687,7 +1687,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-packages"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-core",
  "serde",
@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-providers"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "fs4",
  "gummi-community",
@@ -1715,7 +1715,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-saves"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-core",
  "gummi-storage",
@@ -1728,7 +1728,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-storage"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-core",
  "rusqlite",
@@ -1739,7 +1739,7 @@ dependencies = [
 
 [[package]]
 name = "gummiforge"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-core",
  "gummi-forge",
@@ -1753,7 +1753,7 @@ dependencies = [
 
 [[package]]
 name = "gummihub"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gummi-community",
  "gummi-contents",
@@ -1779,7 +1779,7 @@ dependencies = [
 
 [[package]]
 name = "gumminet"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "argon2",
  "axum",
@@ -1811,7 +1811,7 @@ dependencies = [
 
 [[package]]
 name = "gumminet-vercel"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gumminet",
  "tokio",
