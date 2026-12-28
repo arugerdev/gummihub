@@ -1653,7 +1653,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-community"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-contents",
  "serde",
@@ -1662,7 +1662,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-contents"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-core",
  "gummi-mixing",
@@ -1678,14 +1678,14 @@ dependencies = [
 
 [[package]]
 name = "gummi-core"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "thiserror 2.0.24",
 ]
 
 [[package]]
 name = "gummi-deployment"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "fs4",
  "gummi-core",
@@ -1696,7 +1696,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-forge"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-core",
  "gummi-deployment",
@@ -1714,7 +1714,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-games"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-core",
  "sysinfo",
@@ -1725,7 +1725,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-library"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "fs4",
  "gummi-contents",
@@ -1745,7 +1745,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-mixing"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "md-5",
@@ -1758,7 +1758,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-packages"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-core",
  "serde",
@@ -1768,7 +1768,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-providers"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "fs4",
  "gummi-community",
@@ -1786,7 +1786,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-saves"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-core",
  "gummi-storage",
@@ -1799,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "gummi-storage"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-core",
  "rusqlite",
@@ -1810,7 +1810,7 @@ dependencies = [
 
 [[package]]
 name = "gummiforge"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-core",
  "gummi-forge",
@@ -1824,7 +1824,7 @@ dependencies = [
 
 [[package]]
 name = "gummihub"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gummi-community",
  "gummi-contents",
@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "gumminet"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "argon2",
  "axum",
@@ -1883,7 +1883,7 @@ dependencies = [
 
 [[package]]
 name = "gumminet-vercel"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "gumminet",
  "tokio",
