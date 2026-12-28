@@ -8,6 +8,8 @@ use gummi_community::{
     Access, CODE_LETTERS, Call, CloudChange, CloudItem, CloudLine, News, Refusal, Reply, Role,
     Sent, Session, State, Submission, Upload, is_handle, read_code,
 };
+use gummi_core::Game;
+use gummi_packages::{Pack, PackError};
 use sha2::{Digest, Sha256};
 
 use crate::check;
@@ -18,12 +20,23 @@ use crate::store::{Given, Store, folder_of};
 use crate::{cloud, copies, guard, leaving, moderation, mods, people, publications, second};
 
 /// Applied in order; `progress` says how many have run. Only append to this list.
-pub const MIGRATIONS: [&str; 3] = [
+pub const MIGRATIONS: [&str; 4] = [
     include_str!("schema.sql"),
     include_str!("mods.sql"),
     include_str!("meet.sql"),
+    include_str!("games.sql"),
 ];
-pub const GAME: &str = "kh3";
+/// A pack of any of the games that there is a community of.
+pub fn parse_pack(text: &str) -> Result<Pack, PackError> {
+    Pack::parse_any(text, &Game::ALL.map(Game::code))
+}
+
+/// The game that a request is about. Those who do not say it are from when there was only one.
+pub fn game_of(code: Option<&str>) -> Outcome<Game> {
+    let game = code.map_or(Some(Game::KingdomHearts3), Game::from_code);
+    Ok(game.ok_or(Refusal::BadRequest)?)
+}
+
 pub const DAY: i64 = 24 * 3600;
 const SESSION_DAYS: i64 = 90;
 pub const NEWS_DAYS: i64 = 90;

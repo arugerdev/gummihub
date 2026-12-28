@@ -4,8 +4,8 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use gummi_core::Game;
 use gummi_forge::{build, check, file_name};
-use gummi_games::kh3;
 use gummi_library::Library;
 use gummi_storage::SettingsStore;
 use tempfile::tempdir;
@@ -53,7 +53,7 @@ fn a_mod_is_created_checked_packed_and_installed() {
     let data = root.join("data");
     assert!(!data.exists());
     SettingsStore::open(&data.join("settings.db")).unwrap();
-    drop(Library::open(&data.join("library")).unwrap());
+    drop(Library::open(&data.join("library"), Game::KingdomHearts3).unwrap());
     let text = done(root, &["install", "menus"]);
     assert!(text.contains("aceptarlo"));
     done(root, &["install", "autora.menus-1.0.0.zip"]);
@@ -66,8 +66,8 @@ fn a_mod_is_created_checked_packed_and_installed() {
     let other = other.join(file_name(&report.manifest.unwrap()));
     build(&project, &other, false).unwrap();
     assert_eq!(fs::read(&package).unwrap(), fs::read(&other).unwrap());
-    let mut library = Library::open(&data.join("library")).unwrap();
-    library.import(&other, kh3::NAMES).unwrap();
+    let mut library = Library::open(&data.join("library"), Game::KingdomHearts3).unwrap();
+    library.import(&other).unwrap();
     let mods = library.catalog.mods().unwrap();
     assert_eq!(mods.len(), 1);
     assert_eq!(mods[0].versions.len(), 1);

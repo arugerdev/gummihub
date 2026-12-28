@@ -121,6 +121,11 @@ fn is_shareable(origin: &Origin) -> bool {
 impl Pack {
     /// Reads a pack for `game`. Nothing in it is trusted: it may come from anyone.
     pub fn parse(text: &str, game: &str) -> Result<Self, PackError> {
+        Self::parse_any(text, &[game])
+    }
+
+    /// The same for whoever serves several games.
+    pub fn parse_any(text: &str, games: &[&str]) -> Result<Self, PackError> {
         let text = text.trim_start_matches('\u{feff}');
         let not_a_pack = |error: serde_json::Error| PackError::NotAPack(error.to_string());
         let header: Header = serde_json::from_str(text).map_err(not_a_pack)?;
@@ -130,7 +135,7 @@ impl Pack {
             newer => return Err(PackError::NewerSchema(newer)),
         }
         let document: Document = serde_json::from_str(text).map_err(not_a_pack)?;
-        if document.game.id != game {
+        if !games.contains(&document.game.id.as_str()) {
             return Err(PackError::OtherGame(document.game.id));
         }
         check(is_hex(&document.id, 32), "id")?;

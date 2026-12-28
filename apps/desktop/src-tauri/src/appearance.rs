@@ -1,11 +1,11 @@
 //! How the interface looks and behaves, and the pictures that it shows.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use gummi_core::ProfileId;
-use gummi_games::{kh3, steam};
+use gummi_games::{adapter, steam};
 use gummi_library::Library;
 use gummi_storage::SettingsStore;
 use serde::{Deserialize, Serialize};
@@ -113,14 +113,17 @@ pub enum Artwork {
 
 /// What Steam shows for the game. It is read each time from its folder and never copied.
 #[tauri::command]
-pub async fn load_artwork(kind: Artwork) -> Outcome<Response> {
+pub async fn load_artwork(file: State<'_, SettingsFile>, kind: Artwork) -> Outcome<Response> {
+    let settings = file.0.clone();
     in_background(move || {
         let name = match kind {
             Artwork::Hero => Some("library_hero.jpg"),
             Artwork::Logo => Some("logo.png"),
             Artwork::Icon => None,
         };
-        let path = steam::locate_client().and_then(|root| kh3::artwork(&root, name));
+        let game = load_settings(&settings).unwrap_or_default().game;
+        let of_game = |root: PathBuf| adapter(game).steam().artwork(&root, name);
+        let path = steam::locate_client().and_then(of_game);
         let bytes = path.and_then(|path| read_picture(&path).ok());
         Ok(Response::new(bytes.unwrap_or_default()))
     })
@@ -244,7 +247,10 @@ pub async fn open_folder(
                 detect(&settings).folder
             }
             Place::Library => Some(open_library(&path)?.root().to_owned()),
-            Place::Saves => Some(places.backups),
+            Place::Saves => {
+                let game = load_settings(&path).unwrap_or_default().game;
+                Some(places.backups(game))
+            }
         };
         let folder = folder.filter(|folder| folder.is_dir());
         show_folder(&folder.ok_or_else(|| Failure::new("folderGone", "there is no folder"))?)

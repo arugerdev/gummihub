@@ -23,7 +23,7 @@ pub use journal::{Journal, Leftover, Operation, Step};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Params, TransactionBehavior, params};
 
 /// Applied in order; `user_version` counts how many have run. Only append to this list.
-const MIGRATIONS: [&str; 3] = [
+const MIGRATIONS: [&str; 4] = [
     "
     CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
     CREATE TABLE game_folder (game TEXT PRIMARY KEY, path_utf16le BLOB NOT NULL) STRICT;
@@ -44,9 +44,16 @@ const MIGRATIONS: [&str; 3] = [
         PRIMARY KEY (account, id)
     ) STRICT, WITHOUT ROWID;
 ",
+    // Until now there was only one game. The settings in the cloud are of none.
+    "
+    CREATE TABLE library_place (game TEXT PRIMARY KEY, path_utf16le BLOB NOT NULL) STRICT;
+    INSERT INTO library_place SELECT 'kh3-steam', path_utf16le FROM library_folder;
+    DROP TABLE library_folder;
+    UPDATE preference SET key = 'accepted-build:kh3-steam' WHERE key = 'accepted-build';
+    ALTER TABLE cloud_link ADD COLUMN game TEXT;
+    UPDATE cloud_link SET game = 'kh3-steam' WHERE id <> 'settings';
+",
 ];
-/// Build of the game whose risks the user has accepted, although nobody has tested it.
-const ACCEPTED_BUILD: &str = "accepted-build";
 const LANGUAGE: &str = "language";
 const INTERFACE: &str = "interface";
 const BACKDROP: &str = "backdrop";
@@ -65,6 +72,8 @@ pub enum StorageError {
     InvalidPath,
     #[error("the saved data contradicts itself")]
     Inconsistent,
+    #[error("the library is of another game: {0}")]
+    AnotherGame(String),
 }
 
 impl StorageError {
@@ -77,7 +86,7 @@ impl StorageError {
                 error.sqlite_error_code(),
                 Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
             ),
-            Self::Io(_) => false,
+            Self::Io(_) | Self::AnotherGame(_) => false,
         }
     }
 }
@@ -102,17 +111,22 @@ impl SettingsStore {
             .preference(LANGUAGE)?
             .and_then(|code| Language::from_code(&code))
             .unwrap_or_default();
+        let game = Game::default();
         let accepted_build = self
-            .preference(ACCEPTED_BUILD)?
+            .preference(&accepted_build(game))?
             .and_then(|build| build.parse().ok())
             .and_then(BuildId::new);
         Ok(Settings {
             language,
-            kh3_folder: self.folder(
+            game,
+            game_folder: self.folder(
                 "SELECT path_utf16le FROM game_folder WHERE game = ?1",
-                [Game::KingdomHearts3.id()],
+                [game.id()],
             )?,
-            library_folder: self.folder("SELECT path_utf16le FROM library_folder", [])?,
+            library_folder: self.folder(
+                "SELECT path_utf16le FROM library_place WHERE game = ?1",
+                [game.id()],
+            )?,
             accepted_build,
         })
     }
@@ -142,15 +156,15 @@ impl SettingsStore {
         Ok(())
     }
 
-    pub fn accept_build(&self, build: BuildId) -> Result<(), StorageError> {
-        self.set_preference(ACCEPTED_BUILD, &build.to_string())
+    pub fn accept_build(&self, game: Game, build: BuildId) -> Result<(), StorageError> {
+        self.set_preference(&accepted_build(game), &build.to_string())
     }
 
-    pub fn set_library_folder(&self, folder: &Path) -> Result<(), StorageError> {
+    pub fn set_library_folder(&self, game: Game, folder: &Path) -> Result<(), StorageError> {
         self.connection.execute(
-            "INSERT INTO library_folder VALUES (1, ?1)
-             ON CONFLICT (id) DO UPDATE SET path_utf16le = excluded.path_utf16le",
-            [windows_path::encode(folder)],
+            "INSERT INTO library_place VALUES (?1, ?2)
+             ON CONFLICT (game) DO UPDATE SET path_utf16le = excluded.path_utf16le",
+            params![game.id(), windows_path::encode(folder)],
         )?;
         Ok(())
     }
@@ -211,6 +225,11 @@ impl SettingsStore {
     }
 }
 
+/// Build of the game whose risks the user has accepted, although nobody has tested it.
+fn accepted_build(game: Game) -> String {
+    format!("accepted-build:{}", game.id())
+}
+
 fn migrate(connection: &mut Connection, migrations: &[&str]) -> Result<(), StorageError> {
     let supported = migrations.len() as u32;
     // Immediate, so two instances starting at once cannot both run the same step.
@@ -260,20 +279,57 @@ mod tests {
             store
                 .set_game_folder(Game::KingdomHearts3, Some(&folder))
                 .unwrap();
-            store.set_library_folder(&folder).unwrap();
-            store.accept_build(BuildId::new(7).unwrap()).unwrap();
+            let game = Game::KingdomHearts3;
+            store.set_library_folder(game, &folder).unwrap();
+            store.accept_build(game, BuildId::new(7).unwrap()).unwrap();
         }
         let store = SettingsStore::open(&file).unwrap();
         let expected = Settings {
             language: Language::English,
-            kh3_folder: Some(folder.clone()),
+            game: Game::KingdomHearts3,
+            game_folder: Some(folder.clone()),
             library_folder: Some(folder),
             accepted_build: BuildId::new(7),
         };
         assert_eq!(store.load().unwrap(), expected);
 
         store.set_game_folder(Game::KingdomHearts3, None).unwrap();
-        assert_eq!(store.load().unwrap().kh3_folder, None);
+        assert_eq!(store.load().unwrap().game_folder, None);
+    }
+
+    #[test]
+    fn what_was_saved_when_there_was_one_game_is_of_that_game() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("settings.db");
+        let folder = PathBuf::from(r"D:\Mods");
+        let mut old = Connection::open(&file).unwrap();
+        migrate(&mut old, &MIGRATIONS[..3]).unwrap();
+        old.execute(
+            "INSERT INTO library_folder VALUES (1, ?1)",
+            [windows_path::encode(&folder)],
+        )
+        .unwrap();
+        old.execute_batch(
+            "INSERT INTO preference VALUES ('accepted-build', '7');
+             INSERT INTO cloud_link VALUES ('me', 'profile', 1, 2, x'00');
+             INSERT INTO cloud_link VALUES ('me', 'settings', 3, 4, x'00');",
+        )
+        .unwrap();
+        drop(old);
+
+        let store = SettingsStore::open(&file).unwrap();
+        let settings = store.load().unwrap();
+        assert_eq!(settings.library_folder, Some(folder));
+        assert_eq!(settings.accepted_build, BuildId::new(7));
+
+        // The profiles of a game are not missing when another one is looked at.
+        let other = "INSERT INTO cloud_link VALUES ('me', 'theirs', 5, 6, x'00', 'other')";
+        store.connection.execute(other, []).unwrap();
+        let links = store.cloud_links("me", Game::KingdomHearts3).unwrap();
+        assert_eq!(
+            links.into_keys().collect::<Vec<_>>(),
+            ["profile", "settings"]
+        );
     }
 
     #[test]

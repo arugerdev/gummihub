@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use gummi_core::{Detection, Game, Language, Settings};
-use gummi_games::{kh3, steam};
+use gummi_core::{Detection, Language, Settings};
+use gummi_games::{adapter, steam};
 use gummi_storage::{SettingsStore, StorageError, set_aside};
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -39,7 +39,7 @@ pub async fn choose_game_folder(
         };
         let folder = picked.into_path().map_err(|error| error.to_string())?;
         save(&path, |store| {
-            store.set_game_folder(Game::KingdomHearts3, Some(&folder))
+            store.set_game_folder(store.load()?.game, Some(&folder))
         })?;
         Ok(Some(overview(&path)))
     })
@@ -51,7 +51,7 @@ pub async fn use_automatic_detection(file: State<'_, SettingsFile>) -> CommandRe
     let path = file.0.clone();
     in_background(move || {
         save(&path, |store| {
-            store.set_game_folder(Game::KingdomHearts3, None)
+            store.set_game_folder(store.load()?.game, None)
         })?;
         Ok(overview(&path))
     })
@@ -84,10 +84,11 @@ pub fn overview(settings_file: &Path) -> Overview {
         Err(error) => (Settings::default(), Some(SettingsProblem::from(&error))),
     };
     let detection = detect(&settings);
-    let play = Play::assess(&detection);
+    let play = Play::assess(settings.game, &detection);
     let preferences = preferences(settings_file);
     Overview::new(
         settings.language,
+        settings.game,
         preferences,
         settings_file,
         problem,
@@ -97,9 +98,9 @@ pub fn overview(settings_file: &Path) -> Overview {
 }
 
 pub fn detect(settings: &Settings) -> Detection {
-    kh3::detect(
+    adapter(settings.game).steam().detect(
         steam::locate_client().as_deref(),
-        settings.kh3_folder.as_deref(),
+        settings.game_folder.as_deref(),
     )
 }
 

@@ -5,7 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use gummi_core::{Problem, Role};
+use gummi_core::{Game, Problem, Role};
 use gummi_deployment::{Deployment, Request};
 use gummi_games::kh3;
 use gummi_library::{ArrivalKind, Clashes, Imported, Library, LibraryError};
@@ -160,7 +160,7 @@ pub fn conflicts(source: &Path, others: &[PathBuf]) -> Result<Comparison> {
         .active_profile()
         .map_err(LibraryError::from)?;
     let clashes = library
-        .clashes(active, &package, kh3::NAMES)
+        .clashes(active, &package)
         .map_err(|error| refused(source, error))?;
     repeated.extend(add(&mut library, source, &package)?);
     Ok(Comparison { clashes, repeated })
@@ -169,7 +169,7 @@ pub fn conflicts(source: &Path, others: &[PathBuf]) -> Result<Comparison> {
 /// Imports a package. Returns the mods in it that were already there. UE4SS is shared, so it
 /// does not count.
 fn add(library: &mut Library, source: &Path, package: &Path) -> Result<Vec<String>> {
-    let imported = library.import(package, kh3::NAMES);
+    let imported = library.import(package);
     let imported = imported.map_err(|error| refused(source, error))?;
     let was_there = |item: &Imported| {
         let arrival = item.arrival;
@@ -205,7 +205,7 @@ fn library_with(
     bench: &TempDir,
     packages: &[(&Path, &Path)],
 ) -> Result<(Library, BTreeSet<String>)> {
-    let mut library = Library::open(&bench.path().join("library"))?;
+    let mut library = Library::open(&bench.path().join("library"), Game::KingdomHearts3)?;
     let mut repeated = BTreeSet::new();
     for (source, package) in packages {
         repeated.extend(add(&mut library, source, package)?);

@@ -4,7 +4,6 @@ use std::fs;
 use std::path::Path;
 
 use gummi_core::{Comparison, InstallState, ModReference, ProfileId, RestorePointId, Settings};
-use gummi_games::kh3;
 use gummi_library::Library;
 use gummi_packages::{EXTENSION, MAX_BYTES, Pack, PackError};
 use serde::{Deserialize, Serialize};
@@ -18,7 +17,6 @@ use crate::mods::{
     open_library, pick,
 };
 
-pub const GAME: &str = "kh3";
 const FILTER_NAME: &str = "GummiPack";
 
 /// What a pack would do, before doing it.
@@ -159,14 +157,14 @@ pub fn pack_of(
             .collect(),
         id: profile.pack_id,
         name: name.clone(),
-        game: GAME.to_owned(),
+        game: library.game().code().to_owned(),
         steam_build: installed_build(settings),
     };
     let text = pack
         .to_json()
         .map_err(|error| Failure::new("other", error))?;
     // Whoever receives it must be able to read it.
-    Pack::parse(&text, GAME)?;
+    Pack::parse(&text, library.game().code())?;
     Ok((name, text))
 }
 
@@ -201,8 +199,8 @@ pub async fn export_profile(
 
 /// What a pack would do. It checks the files that it needs, and no profile changes.
 pub fn look_at_pack(settings_file: &Path, text: String) -> Outcome<PackView> {
-    let pack = Pack::parse(&text, GAME)?;
     let mut library = open_library(settings_file)?;
+    let pack = Pack::parse(&text, library.game().code())?;
     let settings = load_settings(settings_file).map_err(|e| Failure::new("settings", e))?;
     let lacking = library.verify(&pack.mods)?;
     let profiles = library.catalog.profiles()?;
@@ -276,7 +274,7 @@ pub async fn import_pack(
     target: PackTarget,
 ) -> Outcome<LibraryView> {
     let work = move |library: &mut Library, _: &Settings| {
-        let pack = Pack::parse(&text, GAME)?;
+        let pack = Pack::parse(&text, library.game().code())?;
         match target {
             PackTarget::New { name } => {
                 library
@@ -314,7 +312,7 @@ pub async fn locate_mods(
     let work = move |library: &mut Library, _: &Settings| {
         let mut failures = Vec::new();
         for source in picked {
-            if let Err(error) = library.locate(ProfileId(profile), &source, kh3::NAMES) {
+            if let Err(error) = library.locate(ProfileId(profile), &source) {
                 failures.push(FailedFile {
                     file: file_name(&source),
                     failure: error.into(),

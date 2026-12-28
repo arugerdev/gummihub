@@ -9,7 +9,7 @@ use gummi_core::{
     StoredFile, StoredPath,
 };
 use gummi_games::kh3::{
-    destination, detect, external_paks, launcher, mod_at, unlisted_code, unrecognised_files,
+    STEAM, destination, external_paks, mod_at, unlisted_code, unrecognised_files,
 };
 use tempfile::TempDir;
 
@@ -66,7 +66,7 @@ impl FakeSteam {
     }
 
     fn state(&self) -> InstallState {
-        detect(Some(&self.client()), None).state
+        STEAM.detect(Some(&self.client()), None).state
     }
 }
 
@@ -84,13 +84,13 @@ fn build(id: u64) -> Option<BuildId> {
 
 #[test]
 fn explains_absence_without_steam_or_without_the_game() {
-    let without_steam = detect(None, None);
+    let without_steam = STEAM.detect(None, None);
     assert_eq!(without_steam.steam, SteamStatus::NotFound);
     assert_eq!(without_steam.state, InstallState::NotFound);
 
     let steam = FakeSteam::new();
     fs::create_dir_all(steam.game()).unwrap();
-    let detection = detect(Some(&steam.client()), None);
+    let detection = STEAM.detect(Some(&steam.client()), None);
     assert_eq!(detection.state, InstallState::NotFound);
     assert_eq!(detection.folder, None);
     let SteamStatus::Found { libraries, .. } = detection.steam else {
@@ -109,8 +109,8 @@ fn an_existing_folder_is_not_an_installed_game() {
         "\"StateFlags\" \"1026\"\n\"buildid\" \"0\"\n\"TargetBuildID\" \"14790811\"\n\"BytesToDownload\" \"69929957088\"\n\"BytesDownloaded\" \"0\"",
     );
     for detection in [
-        detect(Some(&steam.client()), None),
-        detect(None, Some(&steam.game())),
+        STEAM.detect(Some(&steam.client()), None),
+        STEAM.detect(None, Some(&steam.game())),
     ] {
         let InstallState::Downloading(Some(progress)) = detection.state else {
             panic!("expected a download, got {:?}", detection.state);
@@ -188,7 +188,7 @@ fn rejects_manifests_that_cannot_be_trusted() {
 fn validates_a_chosen_folder_on_its_own_merits() {
     let steam = FakeSteam::new();
     let elsewhere = steam.dir.path().join("elsewhere");
-    let state = |folder: &Path| detect(Some(&steam.client()), Some(folder)).state;
+    let state = |folder: &Path| STEAM.detect(Some(&steam.client()), Some(folder)).state;
 
     assert_eq!(state(&elsewhere), InstallState::FolderMissing);
     fs::create_dir(&elsewhere).unwrap();
@@ -201,7 +201,7 @@ fn validates_a_chosen_folder_on_its_own_merits() {
     write_game_files(&elsewhere);
     assert_eq!(state(&elsewhere), InstallState::UnknownToPlatform);
 
-    let detection = detect(Some(&steam.client()), Some(&elsewhere));
+    let detection = STEAM.detect(Some(&steam.client()), Some(&elsewhere));
     assert_eq!(detection.source, LocationSource::Manual);
     assert_eq!(detection.folder, Some(elsewhere));
 }
@@ -215,7 +215,7 @@ fn a_damaged_library_list_still_checks_the_main_library() {
     )
     .unwrap();
     write_game_files(&steam.client().join(r"steamapps\common\KINGDOM HEARTS III"));
-    let detection = detect(Some(&steam.client()), None);
+    let detection = STEAM.detect(Some(&steam.client()), None);
     assert_eq!(detection.state, InstallState::UnknownToPlatform);
     assert!(matches!(
         detection.steam,
@@ -227,19 +227,25 @@ fn a_damaged_library_list_still_checks_the_main_library() {
 fn only_the_copy_steam_would_run_can_be_launched() {
     let steam = FakeSteam::new();
     steam.write_game();
-    assert_eq!(launcher(&detect(Some(&steam.client()), None)), None);
+    assert_eq!(
+        STEAM.launcher(&STEAM.detect(Some(&steam.client()), None)),
+        None
+    );
 
     steam.write_manifest("\"StateFlags\" \"4\"\n\"buildid\" \"10\"");
-    let detection = detect(Some(&steam.client()), Some(&steam.game()));
-    assert_eq!(launcher(&detection), Some(steam.client().as_path()));
-    assert_eq!(launcher(&detect(None, Some(&steam.game()))), None);
+    let detection = STEAM.detect(Some(&steam.client()), Some(&steam.game()));
+    assert_eq!(STEAM.launcher(&detection), Some(steam.client().as_path()));
+    assert_eq!(
+        STEAM.launcher(&STEAM.detect(None, Some(&steam.game()))),
+        None
+    );
 
     // Complete and with a manifest, but in a library this Steam client does not know.
     let other = FakeSteam::new();
     other.write_game();
     other.write_manifest("\"StateFlags\" \"4\"\n\"buildid\" \"10\"");
-    let detection = detect(Some(&steam.client()), Some(&other.game()));
-    assert_eq!(launcher(&detection), None);
+    let detection = STEAM.detect(Some(&steam.client()), Some(&other.game()));
+    assert_eq!(STEAM.launcher(&detection), None);
 }
 
 #[test]

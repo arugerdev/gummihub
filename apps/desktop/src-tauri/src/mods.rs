@@ -5,11 +5,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use gummi_core::{
-    Content, DesiredFile, ManagedFile, Mod, ModId, ModVersion, Origin, Problem, Profile, ProfileId,
-    Provider, RelativePath, Resolution, RestoreReason, Role, Settings, VersionId,
+    Content, DesiredFile, Game, ManagedFile, Mod, ModId, ModVersion, Origin, Problem, Profile,
+    ProfileId, Provider, RelativePath, Resolution, RestoreReason, Role, Settings, VersionId,
 };
 use gummi_deployment::{DeployError, Deployment};
-use gummi_games::kh3;
+use gummi_games::{Adapter, adapter};
 use gummi_library::{
     ArrivalKind, CATALOG, CatalogError, DEFAULT_FOLDER, Imported, Library, LibraryError,
     ManifestError, PackageError, PakError, Relocation, SourceError,
@@ -384,7 +384,7 @@ pub fn open_library(settings_file: &Path) -> Outcome<Library> {
             folder
         }
         None => {
-            let folder = default_folder(settings_file);
+            let folder = default_folder(settings_file, settings.game);
             if !folder.join(CATALOG).is_file() && has_mods_installed(&settings) {
                 // The settings that knew where the library is were lost.
                 return Err(Failure::new(
@@ -395,7 +395,7 @@ pub fn open_library(settings_file: &Path) -> Outcome<Library> {
             folder
         }
     };
-    Library::open(&folder).map_err(|error| Failure {
+    Library::open(&folder, settings.game).map_err(|error| Failure {
         reason: match error {
             LibraryError::CatalogMissing => "catalogMissing",
             _ => "libraryUnreadable",
@@ -412,8 +412,8 @@ fn has_mods_installed(settings: &Settings) -> bool {
         .is_some_and(|record| !record.is_empty())
 }
 
-fn default_folder(settings_file: &Path) -> PathBuf {
-    settings_file.with_file_name(DEFAULT_FOLDER)
+fn default_folder(settings_file: &Path, game: Game) -> PathBuf {
+    settings_file.with_file_name(game.folder(DEFAULT_FOLDER))
 }
 
 /// True when the record matches and the files are still there. Only the small ones are read,
@@ -446,6 +446,7 @@ pub struct Settled {
 /// The settings of UE4SS and its mods are there to be edited, so a changed one is not a
 /// conflict: it stays as it is, and GummiHub stops managing it. Unless `answers` say otherwise.
 pub fn respect_settings(
+    game: &dyn Adapter,
     folder: &Path,
     record: &[ManagedFile],
     desired: Vec<DesiredFile>,
@@ -469,7 +470,7 @@ pub fn respect_settings(
         .chain(paths)
         .collect();
     for (path, wanted) in paths {
-        if !kh3::is_settings(path) || answers.contains_key(path) {
+        if !game.is_settings(path) || answers.contains_key(path) {
             continue;
         }
         let place = path.under(folder);
@@ -606,7 +607,7 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
     let ((installed, kept_settings), external) = match (&folder, &record) {
         (Some(folder), Some(record)) => (
             compare(library, &mods, &active, folder, record),
-            external_paks(folder, record),
+            external_mods(adapter(library.game()), folder, record),
         ),
         _ => ((Installed::Unknown, Vec::new()), Vec::new()),
     };
@@ -739,11 +740,12 @@ fn compare(
     folder: &Path,
     record: &[ManagedFile],
 ) -> (Installed, Vec<String>) {
+    let game = adapter(library.game());
     // Mods whose file is missing are marked in the list.
-    let Ok(desired) = library.desired_files(active, kh3::destination) else {
+    let Ok(desired) = library.desired_files(active, |slot| game.destination(slot)) else {
         return (Installed::Unknown, Vec::new());
     };
-    let Ok(settled) = respect_settings(folder, record, desired, &BTreeMap::new()) else {
+    let Ok(settled) = respect_settings(game, folder, record, desired, &BTreeMap::new()) else {
         return (Installed::Unknown, Vec::new());
     };
     let (desired, record) = (settled.desired, settled.record);
@@ -754,7 +756,7 @@ fn compare(
     // Each mod once, however many files it has.
     let labels = |files: &mut dyn Iterator<Item = (Content, &RelativePath)>| {
         let mut names: Vec<String> = Vec::new();
-        for (content, path) in files.filter(|(_, path)| !kh3::is_start_list(path)) {
+        for (content, path) in files.filter(|(_, path)| !game.is_start_list(path)) {
             let name = name_of(mods, content).unwrap_or(path.file_name());
             if !names.iter().any(|known| known == name) {
                 names.push(name.to_owned());
@@ -781,10 +783,10 @@ fn compare(
     (installed, kept)
 }
 
-fn external_paks(folder: &Path, record: &[ManagedFile]) -> Vec<RelativePath> {
+fn external_mods(game: &dyn Adapter, folder: &Path, record: &[ManagedFile]) -> Vec<RelativePath> {
     let own: Vec<_> = record.iter().map(|file| file.path.clone()).collect();
-    kh3::unrecognised_files(folder, &own)
-        .map(|files| kh3::external_paks(folder, &files))
+    game.unrecognised_files(folder, &own)
+        .map(|files| game.external_mods(folder, &files))
         .unwrap_or_default()
 }
 
@@ -856,7 +858,7 @@ pub async fn import(
         let mut imported = Vec::new();
         let mut failures = Vec::new();
         for source in sources {
-            match library.import(&source, kh3::NAMES) {
+            match library.import(&source) {
                 Ok(found) => {
                     if let Some(origin) = &origin {
                         note_origin(library, &found, origin)?;
@@ -933,9 +935,9 @@ pub async fn adopt_external_mods(file: State<'_, SettingsFile>) -> Outcome<Impor
         let mut imported = Vec::new();
         let mut failures = Vec::new();
         // In this order the last one ends up first, as it was for the game.
-        for path in external_paks(&folder, &record) {
+        for path in external_mods(adapter(library.game()), &folder, &record) {
             let brought_in = library
-                .import(&path.under(&folder), kh3::NAMES)
+                .import(&path.under(&folder))
                 .map_err(Failure::from)
                 .and_then(|mut found| {
                     let result = found
@@ -989,7 +991,7 @@ pub async fn update_mod(
         return Ok(None);
     };
     let (_, library) = change(file, move |library, _| {
-        Ok(library.update(ModId(mod_id), &source, kh3::NAMES)?)
+        Ok(library.update(ModId(mod_id), &source)?)
     })
     .await?;
     Ok(Some(library))
@@ -1174,7 +1176,7 @@ pub async fn move_library(
         };
         let switch = |folder: &Path| {
             SettingsStore::open(&path)
-                .and_then(|store| store.set_library_folder(folder))
+                .and_then(|store| store.set_library_folder(settings.game, folder))
                 .map_err(LibraryError::from)
         };
         let result = match open_library(&path) {
@@ -1189,7 +1191,7 @@ pub async fn move_library(
                 if !existed && !start_empty {
                     return Err(Failure::new("notALibrary", target.display()));
                 }
-                Library::open(&target)?.catalog.ask_again()?;
+                Library::open(&target, settings.game)?.catalog.ask_again()?;
                 switch(&target)?;
                 if existed { "adopted" } else { "started" }
             }
@@ -1254,7 +1256,9 @@ mod tests {
             "main.lua",
         ];
         let desired = desired.map(|name| wanted(name, "2")).to_vec();
-        let settled = respect_settings(game.path(), &record, desired, &BTreeMap::new()).unwrap();
+        let rules = adapter(Game::KingdomHearts3);
+        let settled =
+            respect_settings(rules, game.path(), &record, desired, &BTreeMap::new()).unwrap();
         assert_eq!(settled.kept, [path("edited.ini"), path("left.ini")]);
         let names = |paths: &mut dyn Iterator<Item = &RelativePath>| -> Vec<String> {
             paths.map(|path| path.file_name().to_owned()).collect()

@@ -62,7 +62,8 @@ export function ProfilePage() {
         <div>
           <h1>{profile.name}</h1>
           <p className="aside">
-            {t.game}. {t.modsOnCount(profile.mods.length)}
+            {hub.overview && `${t.games[hub.overview.game]}. `}
+            {t.modsOnCount(profile.mods.length)}
           </p>
           {profile.playedAt !== null && (
             <p className="aside">{t.lastPlayed(dayAndTime(profile.playedAt, language))}</p>

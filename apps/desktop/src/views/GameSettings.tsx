@@ -18,7 +18,7 @@ export function GameSettings({ overview }: { overview: Overview }) {
   return (
     <div className="columns">
       <section className="panel">
-        <h2>{t.game}</h2>
+        <h2>{t.games[overview.game]}</h2>
         <p className="state" data-tone={toneOf(state)}>
           {text.title}
         </p>

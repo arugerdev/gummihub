@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use gummi_community::{Need, Refusal, Release};
 use gummi_core::{ModId, Origin, ProfileId, Provider, RestoreReason, Settings};
-use gummi_games::kh3;
 use gummi_library::Library;
 use gummi_providers::{CommunityError, Downloads, File, Item, Stage};
 use gummi_storage::{Download, DownloadId, Purpose, Request};
@@ -417,6 +416,7 @@ pub fn request(
         sha256: file.sha256,
         folder: library.root().join(FOLDER),
         purpose,
+        game: library.game(),
         profile,
         origin,
     }
@@ -475,9 +475,12 @@ fn add(
     name: &str,
     active: ProfileId,
 ) -> Outcome<Vec<ImportedMod>> {
+    if download.request.game != library.game() {
+        return Err(Failure::new("outdated", "it is for another game"));
+    }
     let origin = &download.request.origin;
     if download.request.purpose == Purpose::Complete {
-        library.locate(ProfileId(download.request.profile), file, kh3::NAMES)?;
+        library.locate(ProfileId(download.request.profile), file)?;
         // Until now only whoever shared the profile said it.
         for (sha256, known) in library.catalog.origins()? {
             if known.origin == *origin {
@@ -508,7 +511,7 @@ fn add(
             .save_restore_point(active, RestoreReason::Replaced)?;
     }
     let Some(owner) = owner else {
-        let mut found = library.import_over(file, kh3::NAMES, &siblings)?;
+        let mut found = library.import_over(file, &siblings)?;
         note_origin(library, &found, origin)?;
         if loader::is_ours(&download.request) {
             loader::accept(library, active, &mut found)?;
@@ -518,7 +521,7 @@ fn add(
             .map(|item| ImportedMod::new(name.to_owned(), item))
             .collect());
     };
-    let version = library.update(owner, file, kh3::NAMES)?;
+    let version = library.update(owner, file)?;
     let mods = library.catalog.mods()?;
     let mut imported = Vec::new();
     for item in mods.iter().filter(|item| item.id == owner) {

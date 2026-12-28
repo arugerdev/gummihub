@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use gummi_core::{ModId, Origin, Provider};
+use gummi_core::{Game, ModId, Origin, Provider};
 use gummi_library::Library;
 use gummi_providers::{
     Downloads, Entry, File, Link, Listing, ProviderError, QueueError, Release, Services, Web,
@@ -21,7 +21,7 @@ use crate::community::{NAME, Visit};
 use crate::mods::{
     Failure, ImportReport, OriginView, Outcome, import, in_background, open_library, pick,
 };
-use crate::packs::{GAME, installed_build};
+use crate::packs::installed_build;
 
 /// Puts a server of this computer in the place of GitHub. Only for tests.
 #[cfg(debug_assertions)]
@@ -40,7 +40,7 @@ pub type Shared<'a> = State<'a, Arc<Network>>;
 impl Network {
     pub fn new(database: PathBuf) -> Self {
         #[cfg_attr(not(debug_assertions), expect(unused_mut))]
-        let mut services = Services::new(GAME);
+        let mut services = Services::new(Game::default().code());
         #[cfg(debug_assertions)]
         if let Ok(address) = std::env::var(GITHUB_OVERRIDE) {
             services.github = address;

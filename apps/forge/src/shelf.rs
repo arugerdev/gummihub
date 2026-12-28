@@ -3,7 +3,7 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
-use gummi_games::kh3;
+use gummi_core::Game;
 use gummi_library::{CATALOG, DEFAULT_FOLDER, Imported, Library, LibraryError};
 use gummi_storage::{SettingsStore, StorageError};
 
@@ -30,11 +30,13 @@ pub fn add(package: &Path) -> Result<Vec<Imported>, ShelfError> {
     if !settings.is_file() {
         return Err(ShelfError::NoLibrary);
     }
+    // GummiForge only makes mods for this one.
+    let game = Game::KingdomHearts3;
     let chosen = SettingsStore::open(&settings)?.load()?.library_folder;
-    let folder = chosen.unwrap_or_else(|| data.join(DEFAULT_FOLDER));
+    let folder = chosen.unwrap_or_else(|| data.join(game.folder(DEFAULT_FOLDER)));
     // An empty one in place of another that is missing would take every mod out of the game.
     if !folder.join(CATALOG).is_file() {
         return Err(ShelfError::NoLibrary);
     }
-    Ok(Library::open(&folder)?.import(package, kh3::NAMES)?)
+    Ok(Library::open(&folder, game)?.import(package)?)
 }

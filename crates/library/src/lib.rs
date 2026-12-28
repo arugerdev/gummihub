@@ -17,9 +17,9 @@ pub use gummi_contents::{
 };
 use gummi_contents::{InsideError, Package, Source, content_of, pak_name, read_manifest};
 use gummi_core::{
-    Comparison, Content, DesiredFile, GameNames, Mod, ModId, ModManifest, ModReference, ModVersion,
-    PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile, StoredPath,
-    VersionId,
+    Comparison, Content, DesiredFile, Game, GameNames, Mod, ModId, ModManifest, ModReference,
+    ModVersion, PathError, Problem, Profile, ProfileId, RelativePath, Role, Slot, StoredFile,
+    StoredPath, VersionId,
 };
 pub use gummi_storage::CatalogError;
 use gummi_storage::{Catalog, NewVersion, StorageError, copy_new, fingerprint, holds, write_new};
@@ -148,6 +148,7 @@ pub enum Relocation {
 
 pub struct Library {
     root: PathBuf,
+    game: Game,
     pub catalog: Catalog,
 }
 
@@ -161,7 +162,7 @@ fn is_another(known: &Mod, arrival: &Arrival) -> bool {
 }
 
 impl Library {
-    pub fn open(root: &Path) -> Result<Self> {
+    pub fn open(root: &Path, game: Game) -> Result<Self> {
         at(root, fs::create_dir_all(root))?;
         // An empty catalog would take these files for leftovers and delete them.
         if !at(root, fs::exists(root.join(CATALOG)))? && holds_mods(&root.join(FILES))? {
@@ -173,8 +174,13 @@ impl Library {
         }
         Ok(Self {
             root: root.to_owned(),
-            catalog: Catalog::open(&root.join(CATALOG))?,
+            game,
+            catalog: Catalog::open(&root.join(CATALOG), game.id())?,
         })
+    }
+
+    pub fn game(&self) -> Game {
+        self.game
     }
 
     pub fn root(&self) -> &Path {
@@ -183,20 +189,15 @@ impl Library {
 
     /// Brings in what there is in a PAK, a ZIP or a folder, and turns it on in the active
     /// profile. What has code waits for the user to accept it, and variants for them to choose.
-    pub fn import(&mut self, source: &Path, game: GameNames) -> Result<Vec<Imported>> {
-        self.import_over(source, game, &[])
+    pub fn import(&mut self, source: &Path) -> Result<Vec<Imported>> {
+        self.import_over(source, &[])
     }
 
     /// The same, but what is called like one of the mods of `known` is another version of it.
     /// It stays on or off as it was.
-    pub fn import_over(
-        &mut self,
-        source: &Path,
-        game: GameNames,
-        known: &[ModId],
-    ) -> Result<Vec<Imported>> {
+    pub fn import_over(&mut self, source: &Path, known: &[ModId]) -> Result<Vec<Imported>> {
         let _lock = self.lock()?;
-        let arrivals = self.receive(source, game)?;
+        let arrivals = self.receive(source)?;
         let active = self.catalog.active_profile()?;
         let mut namesakes = self.catalog.mods()?;
         namesakes.retain(|other| known.contains(&other.id));
@@ -226,11 +227,11 @@ impl Library {
             let (mod_id, version) = match (known, relative) {
                 (Some((mod_id, version)), _) => (mod_id, Some(version)),
                 (None, Some(mod_id)) => {
-                    let version = arrival.as_version(game);
+                    let version = arrival.as_version(self.game.names());
                     (mod_id, Some(self.catalog.add_version(mod_id, version)?))
                 }
                 (None, None) => {
-                    let version = arrival.as_version(game);
+                    let version = arrival.as_version(self.game.names());
                     (self.catalog.add_mod(&arrival.name, version)?, None)
                 }
             };
@@ -295,9 +296,9 @@ impl Library {
 
     /// Adds a version to a mod and uses it in the active profile. The other profiles keep
     /// the version they had.
-    pub fn update(&mut self, mod_id: ModId, source: &Path, game: GameNames) -> Result<VersionId> {
+    pub fn update(&mut self, mod_id: ModId, source: &Path) -> Result<VersionId> {
         let _lock = self.lock()?;
-        let mut arrivals = self.receive(source, game)?;
+        let mut arrivals = self.receive(source)?;
         let mods = self.catalog.mods()?;
         let owner = mods.iter().find(|other| other.id == mod_id);
         let owner = owner.ok_or(CatalogError::NotFound)?;
@@ -328,7 +329,9 @@ impl Library {
         self.store(arrival)?;
         let version = match self.catalog.version_with(arrival.content)? {
             Some((_, version)) => version,
-            None => self.catalog.add_version(mod_id, arrival.as_version(game))?,
+            None => self
+                .catalog
+                .add_version(mod_id, arrival.as_version(self.game.names()))?,
         };
         let active = self.catalog.active_profile()?;
         self.catalog.use_version(active, mod_id, version)?;
@@ -456,9 +459,9 @@ impl Library {
 
     /// What would happen if the mods in a file joined the ones that a profile has on. Nothing
     /// is kept.
-    pub fn clashes(&self, id: ProfileId, source: &Path, game: GameNames) -> Result<Clashes> {
+    pub fn clashes(&self, id: ProfileId, source: &Path) -> Result<Clashes> {
         let _lock = self.lock()?;
-        let arrivals = self.receive(source, game)?;
+        let arrivals = self.receive(source)?;
         let mods = self.catalog.mods()?;
         let profile = self.profile(id)?;
         let mut same = BTreeSet::new();
@@ -529,7 +532,7 @@ impl Library {
     }
 
     /// Brings in the files that a profile lacks, and only if they are exactly the same.
-    pub fn locate(&mut self, id: ProfileId, source: &Path, game: GameNames) -> Result<()> {
+    pub fn locate(&mut self, id: ProfileId, source: &Path) -> Result<()> {
         let _lock = self.lock()?;
         let lacking = self.lacking(id)?;
         let wanted = |content: Content| {
@@ -541,7 +544,7 @@ impl Library {
             return Err(LibraryError::NotMissing);
         }
         let mut found = false;
-        for arrival in self.receive(source, game)? {
+        for arrival in self.receive(source)? {
             let Some(wanted) = wanted(arrival.content) else {
                 continue;
             };
@@ -551,12 +554,12 @@ impl Library {
             let (owner, version) = match (known, self.earlier(&arrival)?) {
                 (Some(known), _) => known,
                 (None, Some(owner)) => {
-                    let version = arrival.as_version(game);
+                    let version = arrival.as_version(self.game.names());
                     (owner, self.catalog.add_version(owner, version)?)
                 }
                 (None, None) => {
                     self.catalog
-                        .add_mod(&wanted.name, arrival.as_version(game))?;
+                        .add_mod(&wanted.name, arrival.as_version(self.game.names()))?;
                     continue;
                 }
             };
@@ -650,7 +653,7 @@ impl Library {
     ) -> Result<Relocation> {
         let lock = self.lock()?;
         if at(target, fs::exists(target.join(CATALOG)))? {
-            Self::open(target)?.catalog.ask_again()?;
+            Self::open(target, self.game)?.catalog.ask_again()?;
             switch(target)?;
             return Ok(Relocation::Adopted);
         }
@@ -674,7 +677,7 @@ impl Library {
             let _ = fs::remove_dir_all(target.join(FILES));
             return Err(error);
         }
-        let Self { root, catalog } = self;
+        let Self { root, catalog, .. } = self;
         drop((catalog, lock));
         let _ = fs::remove_file(root.join(LOCK));
         let _ = fs::remove_file(root.join(CATALOG));
@@ -714,7 +717,7 @@ impl Library {
 
     /// Copies what there is in the source next to the library and checks it. Nothing is part
     /// of the library until `store`.
-    fn receive(&self, source: &Path, game: GameNames) -> Result<Vec<Arrival>> {
+    fn receive(&self, source: &Path) -> Result<Vec<Arrival>> {
         self.sweep()?;
         let picked = source.file_name().unwrap_or("mod".as_ref());
         let picked = picked.to_string_lossy().into_owned();
@@ -743,7 +746,7 @@ impl Library {
             source.file_stem()
         };
         let stem = stem.unwrap_or_default().to_string_lossy();
-        let packages = classify(&entries, &stem, game.loader_settings, manifest)?;
+        let packages = classify(&entries, &stem, self.game.names().loader_settings, manifest)?;
         let size_of = |path: &RelativePath| entries.get(path).copied().unwrap_or_default();
         let files = packages.iter().flat_map(|package| &package.files);
         let total = files.fold(0u64, |sum, (_, from)| sum.saturating_add(size_of(from)));

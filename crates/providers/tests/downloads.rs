@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use gummi_core::{Origin, Provider, Release, WebAddress};
+use gummi_core::{Game, Origin, Provider, Release, WebAddress};
 use gummi_providers::{Downloads, Item, QueueError, Reach, Services, Stage, Web};
 use gummi_storage::{DownloadId, Purpose, Request};
 use sha2::{Digest, Sha256};
@@ -122,6 +122,7 @@ fn request(folder: &Path, address: &str, content: Option<&[u8]>) -> Request {
         sha256: content.map(|content| Sha256::digest(content).into()),
         folder: folder.join("downloads"),
         purpose: Purpose::Import,
+        game: Game::KingdomHearts3,
         profile: 1,
         origin: Origin::new(Provider::GitHub, "someone/mod", Some(release), None).unwrap(),
     }

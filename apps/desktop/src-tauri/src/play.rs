@@ -10,7 +10,7 @@ use gummi_core::{
     RelativePath, Resolution, RestoreReason, Role, Slot,
 };
 use gummi_deployment::{DeployError, Deployment, InstallationLock, Recovery, Request, hold_still};
-use gummi_games::kh3;
+use gummi_games::{Adapter, adapter};
 use gummi_library::{Library, LibraryError};
 use gummi_storage::SettingsStore;
 use serde::Deserialize;
@@ -32,8 +32,13 @@ pub const LAUNCH_PENDING: &str = "launchPending";
 const LAUNCH_POLL: Duration = Duration::from_secs(1);
 
 #[tauri::command]
-pub async fn game_session() -> CommandResult<&'static str> {
-    in_background(|| Ok(session_name(kh3::session()))).await
+pub async fn game_session(file: State<'_, SettingsFile>) -> CommandResult<&'static str> {
+    let path = file.0.clone();
+    in_background(move || {
+        let game = load_settings(&path).unwrap_or_default().game;
+        Ok(session_name(adapter(game).steam().session()))
+    })
+    .await
 }
 
 /// What the user wants in the game and the answers they have already given.
@@ -81,7 +86,8 @@ fn prepare_and_launch(
     let Some(folder) = &detection.folder else {
         return Ok(PlayOutcome::Refused);
     };
-    let client = kh3::launcher(&detection);
+    let game = adapter(settings.game);
+    let client = game.steam().launcher(&detection);
     let can_change = match detection.state {
         InstallState::Ready { .. } | InstallState::UnverifiedVersion { .. } => true,
         // Taking mods out is safe even if the game cannot be used now.
@@ -117,7 +123,7 @@ fn prepare_and_launch(
             Ok(library) => library,
             Err(failure) => return Ok(PlayOutcome::LibraryUnavailable { failure }),
         };
-        match wanted(&mut opened, &answers) {
+        match wanted(game, &mut opened, &answers) {
             Ok(files) => desired = files,
             Err(LibraryError::Incomplete(mods)) => {
                 return Ok(PlayOutcome::ProfileIncomplete { mods });
@@ -142,15 +148,17 @@ fn prepare_and_launch(
         Ok(record) => record,
         Err(error) => return Err(error.to_string()),
     };
-    let settled =
-        respect_settings(folder, &record, desired, &answers).map_err(|error| error.to_string())?;
+    let settled = respect_settings(game, folder, &record, desired, &answers)
+        .map_err(|error| error.to_string())?;
     let desired = settled.desired;
     answers.extend(settled.resolutions);
     let installed = is_installed(folder, &settled.record, &desired);
 
     if !request.with_mods && request.launch && !request.accept_external {
         let own: Vec<_> = record.iter().map(|file| file.path.clone()).collect();
-        let external = kh3::unrecognised_files(folder, &own).map_err(|error| error.to_string())?;
+        let external = game
+            .unrecognised_files(folder, &own)
+            .map_err(|error| error.to_string())?;
         if !external.is_empty() {
             let files = external.iter().map(|f| f.display().to_string()).collect();
             return Ok(PlayOutcome::ExternalFiles { files });
@@ -164,8 +172,10 @@ fn prepare_and_launch(
             .chain(desired.iter().map(|file| &file.path))
             .cloned()
             .collect();
-        let files = kh3::unlisted_code(folder, &own).map_err(|error| error.to_string())?;
-        if !files.is_empty() && desired.iter().any(|file| kh3::is_loader(&file.path)) {
+        let files = game
+            .unlisted_code(folder, &own)
+            .map_err(|error| error.to_string())?;
+        if !files.is_empty() && desired.iter().any(|file| game.is_loader(&file.path)) {
             let files = files.iter().map(|f| f.display().to_string()).collect();
             return Ok(PlayOutcome::ExternalFiles { files });
         }
@@ -180,11 +190,11 @@ fn prepare_and_launch(
         }
         if let Some(build) = build {
             SettingsStore::open(settings_file)
-                .and_then(|store| store.accept_build(build))
+                .and_then(|store| store.accept_build(settings.game, build))
                 .map_err(|error| error.to_string())?;
         }
     }
-    if request.launch && is_active(kh3::session()) {
+    if request.launch && is_active(game.steam().session()) {
         return Ok(PlayOutcome::Blocked {
             reason: blocker_name(Blocker::GameActive),
         });
@@ -192,13 +202,13 @@ fn prepare_and_launch(
 
     if request.with_mods && request.launch && !desired.is_empty() && !request.accept_no_copy {
         // The state of the game is known and nothing has changed yet.
-        if let Err(failure) = copy_before_playing(places) {
+        if let Err(failure) = copy_before_playing(places, settings.game) {
             return Ok(PlayOutcome::SavesNotCopied { failure });
         }
     }
 
     let mut pending = pending();
-    if request.launch_cancelled && kh3::session() == GameSession::Idle {
+    if request.launch_cancelled && game.steam().session() == GameSession::Idle {
         *pending = None;
     }
     if pending.is_some() && !installed {
@@ -221,8 +231,8 @@ fn prepare_and_launch(
             Err(error) => return explain(error, &mods, &desired),
         }
     } else {
-        let ready = || Blocker::check(kh3::session(), &detect(&settings).state);
-        match change(folder, &desired, &answers, &ready) {
+        let ready = || Blocker::check(game.steam().session(), &detect(&settings).state);
+        match change(game, folder, &desired, &answers, &ready) {
             Ok(Changed::Done(lock)) => Some(lock),
             Ok(Changed::Conflicts(files)) => return Ok(PlayOutcome::Conflicts { files }),
             Err(error) => return explain(error, &mods, &desired),
@@ -248,7 +258,7 @@ fn prepare_and_launch(
     let Some(client) = client.filter(|_| request.launch) else {
         return Ok(PlayOutcome::Applied);
     };
-    launch(client, &mut pending, lock)?;
+    launch(game, client, &mut pending, lock)?;
     if wants_friends {
         friends::hand_over(settings_file, folder);
     }
@@ -266,6 +276,7 @@ fn prepare_and_launch(
 /// The files of the active profile. A mod whose place the user left to someone else's file is
 /// turned off, or the same question would come back every time.
 fn wanted(
+    game: &dyn Adapter,
     library: &mut Library,
     answers: &BTreeMap<RelativePath, Resolution>,
 ) -> Result<Vec<DesiredFile>, LibraryError> {
@@ -276,17 +287,22 @@ fn wanted(
         .iter()
         .filter(|(_, answer)| **answer == Resolution::KeepExternal);
     let left: BTreeSet<_> = kept
-        .flat_map(|(path, _)| owners_of(path, &mods, &profile))
+        .flat_map(|(path, _)| owners_of(game, path, &mods, &profile))
         .collect();
     for mod_id in left {
         library.catalog.set_enabled(id, mod_id, false)?;
     }
-    library.desired_files(&library.profile(id)?, kh3::destination)
+    library.desired_files(&library.profile(id)?, |slot| game.destination(slot))
 }
 
 /// The enabled mods that have a file in that place. Without the loader, those with code
 /// cannot stay either.
-fn owners_of(path: &RelativePath, mods: &[Mod], profile: &Profile) -> Vec<ModId> {
+fn owners_of(
+    game: &dyn Adapter,
+    path: &RelativePath,
+    mods: &[Mod],
+    profile: &Profile,
+) -> Vec<ModId> {
     let used = |owner: &Mod| {
         let entry = profile.enabled().find(|entry| entry.mod_id == owner.id)?;
         let version = owner.versions.iter().find(|v| v.id == entry.version)?;
@@ -294,7 +310,7 @@ fn owners_of(path: &RelativePath, mods: &[Mod], profile: &Profile) -> Vec<ModId>
     };
     let enabled: Vec<_> = mods.iter().filter_map(used).collect();
     // A PAK can have the rank its mod had when it was installed.
-    let of_pak = kh3::mod_at(path);
+    let of_pak = game.mod_at(path);
     let is_owner = |(id, name, version): &(ModId, String, ModVersion)| {
         let mut places = version.files.iter().filter_map(|file| {
             let slot = Slot {
@@ -304,11 +320,11 @@ fn owners_of(path: &RelativePath, mods: &[Mod], profile: &Profile) -> Vec<ModId>
                 file,
                 part: 0,
             };
-            kh3::destination(&slot).ok()
+            game.destination(&slot).ok()
         });
         of_pak == Some(*id)
             || places.any(|place| place == *path)
-            || (kh3::is_start_list(path) && version.has(Role::Loader))
+            || (game.is_start_list(path) && version.has(Role::Loader))
     };
     let mut owners: Vec<_> = enabled.iter().filter(|item| is_owner(item)).collect();
     if owners.iter().any(|(.., version)| version.has(Role::Loader)) {
@@ -323,13 +339,14 @@ enum Changed {
 }
 
 fn change(
+    game: &dyn Adapter,
     folder: &Path,
     desired: &[DesiredFile],
     resolutions: &BTreeMap<RelativePath, Resolution>,
     ready: &dyn Fn() -> Result<(), Blocker>,
 ) -> Result<Changed, DeployError> {
     ready()?;
-    let allowed = kh3::allowed_places().unwrap_or_default();
+    let allowed = game.allowed_places().unwrap_or_default();
     let request = Request {
         files: desired,
         allowed: &allowed,
@@ -402,11 +419,14 @@ pub fn is_launch_pending() -> bool {
 }
 
 fn launch(
+    game: &'static dyn Adapter,
     client: &Path,
     pending: &mut Option<PendingLaunch>,
     lock: Option<InstallationLock>,
 ) -> CommandResult<()> {
-    kh3::launch(client).map_err(|error| error.to_string())?;
+    game.steam()
+        .launch(client)
+        .map_err(|error| error.to_string())?;
     let deadline = Instant::now() + PENDING_LIMIT;
     match pending {
         // Asked again, for example after cancelling in Steam. The lock is already ours.
@@ -416,7 +436,7 @@ fn launch(
                 deadline,
                 _lock: lock,
             });
-            thread::spawn(wait_for_session);
+            thread::spawn(move || wait_for_session(game));
         }
     }
     Ok(())
@@ -434,10 +454,10 @@ fn wait_until_seen() -> PlayOutcome {
 }
 
 /// Releases the lock once other processes can see the session for themselves.
-fn wait_for_session() {
+fn wait_for_session(game: &dyn Adapter) {
     loop {
         thread::sleep(LAUNCH_POLL);
-        let active = is_active(kh3::session());
+        let active = is_active(game.steam().session());
         let mut pending = pending();
         if active
             || pending
@@ -462,7 +482,8 @@ pub async fn recover_installation(
     let path = file.0.clone();
     in_background(move || {
         let settings = load_settings(&path).unwrap_or_default();
-        let ready = || Blocker::check(kh3::session(), &detect(&settings).state);
+        let session = || adapter(settings.game).steam().session();
+        let ready = || Blocker::check(session(), &detect(&settings).state);
         let Some(folder) = detect(&settings).folder else {
             return Err("there is no installation to recover".into());
         };
@@ -488,6 +509,7 @@ pub async fn recover_installation(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use gummi_core::Game;
     use std::fs;
 
     #[test]
@@ -512,7 +534,8 @@ mod tests {
             file("dwmapi.dll", "proxy", "proxy"),
             file(r"ue4ss\Mods\mods.txt", "mine", "theirs"),
         ];
-        let asked = change(&game, &desired, &BTreeMap::new(), &|| Ok(())).unwrap();
+        let rules = adapter(Game::KingdomHearts3);
+        let asked = change(rules, &game, &desired, &BTreeMap::new(), &|| Ok(())).unwrap();
         let Changed::Conflicts(files) = asked else {
             unreachable!("someone else's list has to be asked about");
         };
@@ -521,7 +544,7 @@ mod tests {
 
         // They stay, so the loader is off and nothing is wanted.
         let answers = BTreeMap::from([(desired[1].path.clone(), Resolution::KeepExternal)]);
-        change(&game, &[], &answers, &|| Ok(())).unwrap();
+        change(rules, &game, &[], &answers, &|| Ok(())).unwrap();
         assert_eq!(fs::read(binaries.join("dwmapi.dll")).unwrap(), b"proxy");
         let list = binaries.join(r"ue4ss\Mods\mods.txt");
         assert_eq!(fs::read(list).unwrap(), b"theirs");

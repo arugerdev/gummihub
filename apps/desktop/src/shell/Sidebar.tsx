@@ -70,7 +70,7 @@ function GameMenu({ overview }: { overview: Overview }) {
   const { title } = stateText(overview, t);
   return (
     <Menu
-      label={`${t.game}. ${title}`}
+      label={`${t.games[overview.game]}. ${title}`}
       className="game-button"
       items={[
         { label: t.checkAgain, icon: RefreshCw, disabled: busy, onSelect: check },
@@ -91,7 +91,7 @@ function GameMenu({ overview }: { overview: Overview }) {
     >
       {icon && <img className="game-icon" src={icon} alt="" />}
       <span className={icon ? "wide-only" : undefined}>
-        <strong>{t.game}</strong>
+        <strong>{t.games[overview.game]}</strong>
         <small className="wide-only">{title}</small>
       </span>
       <ChevronsUpDown className="wide-only" aria-hidden="true" />
