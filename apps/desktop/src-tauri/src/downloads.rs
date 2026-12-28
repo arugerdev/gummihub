@@ -199,7 +199,7 @@ pub struct Installing {
     downloads: Vec<DownloadView>,
     /// What it needs and the person has to look for.
     by_hand: Vec<String>,
-    /// What it needs that is in the library, but not on in this profile.
+    /// What it needs that the profile has turned off.
     off: Vec<String>,
 }
 
@@ -232,7 +232,12 @@ fn install(
 ) -> Outcome<(Vec<String>, Vec<String>)> {
     let server = Visit::needed(path)?.server;
     let library = open_library(path)?;
-    let active = library.profile(ProfileId(profile))?;
+    let used = library.profile(ProfileId(profile))?;
+    let mine = |code: &str| -> Outcome<Vec<ModId>> {
+        let mut known = network_mods(&library, code)?;
+        known.retain(|id| used.entries.iter().any(|entry| entry.mod_id == *id));
+        Ok(known)
+    };
     let mut wanted = Vec::new();
     let (mut by_hand, mut off) = (Vec::new(), Vec::new());
     let first = server.release(code, None)?;
@@ -248,9 +253,9 @@ fn install(
             continue;
         }
         seen.push(code.clone());
-        let known = network_mods(&library, &code)?;
+        let known = mine(&code)?;
         if !known.is_empty() {
-            let is_on = |id: &ModId| active.enabled().any(|entry| entry.mod_id == *id);
+            let is_on = |id: &ModId| used.enabled().any(|entry| entry.mod_id == *id);
             if !known.iter().any(is_on) {
                 off.push(name);
             }
@@ -276,7 +281,7 @@ fn install(
     // First what the others need.
     for release in wanted.iter().rev() {
         let (file, origin) = published(&server, release)?;
-        let purpose = match network_mods(&library, &release.code)?.as_slice() {
+        let purpose = match mine(&release.code)?.as_slice() {
             [only] if release.mods == 1 => Purpose::Update(only.0),
             _ => Purpose::Import,
         };
@@ -425,8 +430,8 @@ pub fn request(
     }
 }
 
-/// Brings a complete download into the library, in the profile that the interface shows as
-/// active. If it is refused, both the profile and the download stay as they were.
+/// Brings a complete download into a profile, which does not have to be the active one. If it
+/// is refused, both the profile and the download stay as they were.
 #[tauri::command]
 pub async fn add_download(
     settings: State<'_, SettingsFile>,
@@ -476,7 +481,7 @@ fn add(
     download: &Download,
     file: &std::path::Path,
     name: &str,
-    active: ProfileId,
+    profile: ProfileId,
 ) -> Outcome<Vec<ImportedMod>> {
     if download.request.game != library.game() {
         return Err(Failure::new("outdated", "it is for another game"));
@@ -498,33 +503,37 @@ fn add(
             waits_for_consent: false,
         }]);
     }
-    if library.catalog.active_profile()? != active {
-        return Err(Failure::new("outdated", "another profile is active now"));
-    }
     let siblings = from_same_project(library, origin)?;
+    let used = library.profile(profile)?;
+    let is_used = |id: &ModId| used.entries.iter().any(|entry| entry.mod_id == *id);
     let owner = match download.request.purpose {
         // If it was removed or the library is another one now, it is new.
-        Purpose::Update(id) => siblings.iter().copied().find(|known| *known == ModId(id)),
+        Purpose::Update(id) => siblings
+            .iter()
+            .copied()
+            .find(|known| *known == ModId(id))
+            .filter(is_used),
         _ => None,
     };
-    if !siblings.is_empty() {
+    if siblings.iter().any(is_used) {
         // To be able to go back to exactly what there was.
         library
             .catalog
-            .save_restore_point(active, RestoreReason::Replaced)?;
+            .save_restore_point(profile, RestoreReason::Replaced)?;
     }
     let Some(owner) = owner else {
-        let mut found = library.import_over(file, &siblings)?;
+        let mut found = library.import_over(profile, file, &siblings)?;
         note_origin(library, &found, origin)?;
         if loader::is_ours(&download.request) {
-            loader::accept(library, active, &mut found)?;
+            loader::accept(library, profile, &mut found)?;
         }
+        loader::turn_on_for(library, profile, &found)?;
         let found = found.into_iter();
         return Ok(found
             .map(|item| ImportedMod::new(name.to_owned(), item))
             .collect());
     };
-    let version = library.update(owner, file)?;
+    let version = library.update(profile, owner, file)?;
     let mods = library.catalog.mods()?;
     let mut imported = Vec::new();
     for item in mods.iter().filter(|item| item.id == owner) {
@@ -534,12 +543,12 @@ fn add(
         library
             .catalog
             .set_origin(version.content.sha256, origin, true)?;
-        let profile = library.profile(active)?;
+        let used = library.profile(profile)?;
         imported.push(ImportedMod {
             name: item.name.clone(),
             file: name.to_owned(),
             result: "update",
-            enabled: profile.enabled().any(|entry| entry.mod_id == owner),
+            enabled: used.enabled().any(|entry| entry.mod_id == owner),
             waits_for_consent: !version.allowed,
         });
     }

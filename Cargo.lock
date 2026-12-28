@@ -1838,6 +1838,7 @@ dependencies = [
  "gummi-saves",
  "gummi-storage",
  "keyring",
+ "png",
  "qrcode",
  "serde",
  "serde_json",

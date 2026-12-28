@@ -2,6 +2,7 @@
 
 mod about;
 mod appearance;
+mod art;
 mod cloud;
 mod commands;
 mod community;
@@ -73,7 +74,7 @@ fn main() -> tauri::Result<()> {
             commands::select_game,
             commands::replace_settings_file,
             appearance::save_preferences,
-            appearance::load_artwork,
+            art::load_artwork,
             appearance::choose_picture,
             appearance::load_backdrop,
             appearance::save_backdrop,
@@ -88,6 +89,7 @@ fn main() -> tauri::Result<()> {
             mods::update_mod,
             mods::allow_mod,
             mods::rename_mod,
+            mods::uninstall_mod,
             mods::remove_mod,
             mods::remove_version,
             mods::set_mod_enabled,

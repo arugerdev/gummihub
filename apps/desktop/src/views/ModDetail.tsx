@@ -5,9 +5,9 @@ import { useText } from "../i18n";
 import {
   chooseModVersion,
   downloadFile,
-  removeMod,
   removeVersion,
   renameMod,
+  uninstallMod,
   updateMod,
   type Mod,
   type Update,
@@ -16,7 +16,7 @@ import { Dialog } from "../ui/Dialog";
 import { queuedUpdate, wantedUpdate } from "./ModsTable";
 import { NameForm } from "./NameForm";
 import { OriginLine } from "./Origin";
-import { fileSize, list } from "./format";
+import { fileSize } from "./format";
 
 interface Props {
   mod: Mod;
@@ -116,7 +116,7 @@ export function ModDetail({ mod, profile, onClose }: Props) {
                 aria-label={t.actionOn(t.removeVersion, item.fileName)}
                 aria-disabled={busy}
                 onClick={() => {
-                  void hub.change(() => removeVersion(item.id));
+                  void hub.change(() => removeVersion(profile, item.id));
                 }}
               >
                 {t.removeVersion}
@@ -148,7 +148,7 @@ export function ModDetail({ mod, profile, onClose }: Props) {
             type="button"
             aria-disabled={busy}
             onClick={() => {
-              void hub.change(() => updateMod(mod.id, t.updateTitle(mod.name)));
+              void hub.change(() => updateMod(profile, mod.id, t.updateTitle(mod.name)));
             }}
           >
             <FileUp aria-hidden="true" />
@@ -179,17 +179,13 @@ export function ModDetail({ mod, profile, onClose }: Props) {
   );
 }
 
-export function RemoveMod({ mod, onClose }: { mod: Mod; onClose: () => void }) {
-  const { t, language } = useText();
+export function RemoveMod({ mod, profile, onClose }: Props) {
+  const { t } = useText();
   const hub = useHub();
   return (
     <Dialog title={t.actionOn(t.uninstall, mod.name)} onClose={onClose}>
-      <p>
-        {mod.profiles.length === 0
-          ? t.uninstallBody
-          : t.uninstallUsedBody(list(mod.profiles, language))}
-      </p>
-      {mod.savedIn.length > 0 && <p>{t.uninstallSaved(list(mod.savedIn, language))}</p>}
+      <p>{t.uninstallBody}</p>
+      {mod.saved && <p>{t.uninstallSaved}</p>}
       <div className="actions">
         <button
           type="button"
@@ -197,7 +193,7 @@ export function RemoveMod({ mod, onClose }: { mod: Mod; onClose: () => void }) {
           aria-disabled={hub.busy}
           onClick={() => {
             void hub
-              .change(() => removeMod(mod.id))
+              .change(() => uninstallMod(profile, mod.id))
               .then((done) => {
                 if (done) onClose();
               });

@@ -25,6 +25,7 @@
     "allow-adopt-external-mods",
     "allow-update-mod",
     "allow-rename-mod",
+    "allow-uninstall-mod",
     "allow-remove-mod",
     "allow-remove-version",
     "allow-set-mod-enabled",

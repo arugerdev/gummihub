@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use gummi_core::{Game, ModId, Origin, Provider};
+use gummi_core::{Game, ModId, Origin, ProfileId, Provider};
 use gummi_library::Library;
 use gummi_providers::{
     Downloads, Entry, File, Link, Listing, ProviderError, QueueError, Release, Services, Web,
@@ -167,6 +167,7 @@ pub struct ExploreView {
 #[serde(rename_all = "camelCase")]
 struct InstalledView {
     code: String,
+    profile: i64,
     mod_id: i64,
     /// The highest of the versions that are here.
     number: i64,
@@ -212,7 +213,7 @@ struct FileView {
     size: u64,
     /// Its author published a hash to check it with.
     verifiable: bool,
-    /// It is in the library.
+    /// It is in the active profile.
     present: bool,
     /// The mods that it is another version of. A file can have several.
     version_of: Vec<ModRef>,
@@ -224,7 +225,7 @@ struct ModRef {
     name: String,
 }
 
-/// A mod in the library with a later version in a source.
+/// A mod of the active profile with a later version in a source.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct UpdateView {
@@ -239,11 +240,11 @@ struct UpdateView {
     files: Vec<String>,
 }
 
-/// A version in the library that came from a source.
+/// A version that a profile has and came from a source.
 struct Owned {
     mod_id: ModId,
     name: String,
-    /// The one that the active profile uses, or would use.
+    /// The one that it uses.
     current: bool,
     origin: Origin,
 }
@@ -259,22 +260,27 @@ impl Owned {
     }
 }
 
-fn owned(library: &Library) -> Outcome<Vec<Owned>> {
+fn owned(library: &Library, profile: ProfileId) -> Outcome<Vec<Owned>> {
     let origins = library.catalog.origins()?;
-    let active = library.profile(library.catalog.active_profile()?)?;
+    let used = library.profile(profile)?;
+    let brought = library.catalog.versions_in(profile)?;
     let mut owned = Vec::new();
     for item in library.catalog.mods()? {
-        let entry = active.entries.iter().find(|entry| entry.mod_id == item.id);
-        let newest = item.versions.first().map(|version| version.id);
-        let current = entry.map(|entry| entry.version).or(newest);
-        for version in &item.versions {
+        let Some(entry) = used.entries.iter().find(|entry| entry.mod_id == item.id) else {
+            continue;
+        };
+        for version in item
+            .versions
+            .iter()
+            .filter(|version| brought.contains(&version.id))
+        {
             if let Some(origin) = origins.get(&version.content.sha256)
                 && library.is_available(version)
             {
                 owned.push(Owned {
                     mod_id: item.id,
                     name: item.name.clone(),
-                    current: current == Some(version.id),
+                    current: entry.version == version.id,
                     origin: origin.origin.clone(),
                 });
             }
@@ -352,7 +358,7 @@ impl UpdateView {
     }
 }
 
-fn installed(owned: &[Owned]) -> Vec<InstalledView> {
+fn installed(profile: ProfileId, owned: &[Owned]) -> Vec<InstalledView> {
     let mut installed: Vec<InstalledView> = Vec::new();
     for known in owned {
         let (Provider::Network, Some((tag, _))) = (known.origin.provider(), known.file()) else {
@@ -364,6 +370,7 @@ fn installed(owned: &[Owned]) -> Vec<InstalledView> {
             Some(other) => other.number = other.number.max(number),
             None => installed.push(InstalledView {
                 code: code.to_owned(),
+                profile: profile.0,
                 mod_id: known.mod_id.0,
                 number,
             }),
@@ -427,11 +434,21 @@ fn updates(sources: &[Known], owned: &[Owned]) -> Vec<UpdateView> {
     updates
 }
 
+/// What the active profile has, and which mods of the network are in each one.
+fn every_profile(library: &Library) -> Outcome<(Vec<Owned>, Vec<InstalledView>)> {
+    let mut all = Vec::new();
+    for profile in library.catalog.profiles()? {
+        all.extend(installed(profile.id, &owned(library, profile.id)?));
+    }
+    Ok((owned(library, library.catalog.active_profile()?)?, all))
+}
+
 fn view(network: &Network, settings_file: &Path) -> Outcome<ExploreView> {
     let sources = network.sources(settings_file)?;
     // The sources can be looked at even if the library is not available.
-    let owned = open_library(settings_file).and_then(|library| owned(&library));
-    let owned = owned.unwrap_or_default();
+    let (owned, installed) = open_library(settings_file)
+        .and_then(|library| every_profile(&library))
+        .unwrap_or_default();
     let server = Visit::current(settings_file)?;
     let from_network = match server {
         Some(visit) => network.network(visit.server.address())?,
@@ -445,7 +462,7 @@ fn view(network: &Network, settings_file: &Path) -> Outcome<ExploreView> {
             .into_iter()
             .chain(from_network)
             .collect(),
-        installed: installed(&owned),
+        installed,
         entries: sources
             .iter()
             .flat_map(|source| {
@@ -802,6 +819,6 @@ mod tests {
         assert!(found("9", file).is_empty());
         assert!(found("8", file).is_empty());
         assert!(found("10", "").is_empty());
-        assert_eq!(installed(&mine)[0].number, 9);
+        assert_eq!(installed(ProfileId(1), &mine)[0].number, 9);
     }
 }

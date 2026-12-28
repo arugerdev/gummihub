@@ -10,7 +10,7 @@ import {
 import { useHub } from "../../hub";
 import { useText } from "../../i18n";
 import type { Failure } from "../../ipc";
-import { Cover } from "../../ui/Cover";
+import { Blank } from "../../ui/Cover";
 import { useSharedPicture } from "../../ui/picture";
 import { FailureText } from "../FailureText";
 import { fileSize } from "../format";
@@ -67,13 +67,9 @@ export function PersonLink({ person }: { person: PersonLine }) {
   );
 }
 
-const seedOf = (text: string) =>
-  Array.from(text).reduce((sum, letter) => (sum * 31 + (letter.codePointAt(0) ?? 0)) % 9973, 7);
-
-/** With a drawing until it arrives, or if there is none. */
-export function Shot({ image, code, alt }: { image: number | null; code: string; alt: string }) {
+export function Shot({ image, alt }: { image: number | null; alt: string }) {
   const url = useSharedPicture(image);
-  return url ? <img className="cover" src={url} alt={alt} /> : <Cover seed={seedOf(code)} />;
+  return url ? <img className="cover" src={url} alt={alt} /> : <Blank />;
 }
 
 export function Picture({ image, alt }: { image: number; alt: string }) {
@@ -102,14 +98,15 @@ export function Rating({ item }: { item: Item }) {
   );
 }
 
+/** Always as high as the others, whatever its author wrote. */
 export function ItemCard({ item }: { item: Item }) {
-  const { t } = useText();
+  const { t, language } = useText();
   const { show } = useHub();
   return (
-    <li className="card">
-      <Shot image={item.image} code={item.code} alt="" />
-      <div className={item.kind === "mod" ? "card-text" : "card-text last"}>
-        <h2>
+    <li className="card item">
+      <Shot image={item.image} alt="" />
+      <div className="card-text">
+        <h2 title={item.title}>
           <button
             type="button"
             className="card-open"
@@ -120,17 +117,16 @@ export function ItemCard({ item }: { item: Item }) {
             {item.title}
           </button>
         </h2>
-        <p className="aside">
-          {t.by(item.author.name)}
-          {item.kind === "pack" && `. ${t.modCount(item.mods)}`}
-          {item.label !== null && `. ${t.net.modVersion}: ${item.label}`}
-        </p>
-        {item.summary !== "" && <p className="aside summary">{item.summary}</p>}
-        <p className="aside spread">
-          <Rating item={item} />
-          {item.users > 0 && <span>{t.net.usersOf(item.users)}</span>}
-        </p>
+        <p className="aside one-line">{t.by(item.author.name)}</p>
+        <p className="aside summary">{item.summary}</p>
       </div>
+      <p className="aside facts-line">
+        {item.kind === "pack" && <span>{t.modCount(item.mods)}</span>}
+        {item.label !== null && <span className="one-line">{item.label}</span>}
+        {item.size !== null && <span>{fileSize(item.size, language)}</span>}
+        {item.users > 0 && <span>{t.net.usersOf(item.users)}</span>}
+        <Rating item={item} />
+      </p>
       {item.kind === "mod" && (
         <div className="card-actions">
           <InstallItem item={item} />

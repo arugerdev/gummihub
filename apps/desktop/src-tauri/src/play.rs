@@ -266,9 +266,7 @@ fn prepare_and_launch(
     let Some(client) = client.filter(|_| request.launch) else {
         return Ok(PlayOutcome::Applied);
     };
-    // The menu of the collection would also do.
-    let _ = straight::ask(game, folder);
-    launch(game, client, &mut pending, lock)?;
+    launch(game, client, folder, &mut pending, lock)?;
     if wants_friends {
         friends::hand_over(settings_file, folder);
     }
@@ -444,12 +442,16 @@ pub fn is_launch_pending() -> bool {
 fn launch(
     game: &'static dyn Adapter,
     client: &Path,
+    folder: &Path,
     pending: &mut Option<PendingLaunch>,
     lock: Option<InstallationLock>,
 ) -> CommandResult<()> {
-    game.steam()
-        .launch(client)
-        .map_err(|error| error.to_string())?;
+    if !game.steam().launch_past_menu(client, folder) {
+        // The menu of the collection would also do.
+        let _ = straight::ask(game, folder);
+        let launched = game.steam().launch(client);
+        launched.map_err(|error| error.to_string())?;
+    }
     let deadline = Instant::now() + PENDING_LIMIT;
     match pending {
         // Asked again, for example after cancelling in Steam. The lock is already ours.

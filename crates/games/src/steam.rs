@@ -2,6 +2,8 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use gummi_core::{
     BuildId, DownloadProgress, GameSession, PlatformRecord, SteamLibrary, SteamStatus,
@@ -13,6 +15,8 @@ use crate::vdf::{Table, VdfError};
 /// Steam's own files are a few kilobytes. Anything larger is not what we expect.
 const MAX_METADATA_BYTES: u64 = 4 * 1024 * 1024;
 const CLIENT: &str = "steam.exe";
+/// Starting the client and signing in, if it remembers the account.
+const WAKE_PATIENCE: Duration = Duration::from_secs(45);
 
 #[derive(Debug, thiserror::Error)]
 pub enum SteamFileError {
@@ -73,14 +77,12 @@ fn last_account(file: &Table) -> Option<u64> {
 }
 
 /// A picture of a game that the client keeps for its own library. Its place has changed with
-/// the versions of Steam. `None` as the name is the small icon, which is called like its hash.
-pub fn artwork(root: &Path, app_id: u32, name: Option<&str>) -> Option<PathBuf> {
+/// the versions of Steam.
+pub fn artwork(root: &Path, app_id: u32, name: &str) -> Option<PathBuf> {
     let cache = root.join("appcache").join("librarycache");
-    if let Some(name) = name {
-        let old = cache.join(format!("{app_id}_{name}"));
-        if old.is_file() {
-            return Some(old);
-        }
+    let old = cache.join(format!("{app_id}_{name}"));
+    if old.is_file() {
+        return Some(old);
     }
     let folder = cache.join(app_id.to_string());
     let inside = |folder: &Path| -> Vec<PathBuf> {
@@ -90,15 +92,7 @@ pub fn artwork(root: &Path, app_id: u32, name: Option<&str>) -> Option<PathBuf> 
     let first = inside(&folder);
     let deeper = first.iter().filter(|path| path.is_dir());
     let deeper: Vec<_> = deeper.flat_map(|path| inside(path)).collect();
-    let wanted = |path: &PathBuf| match name {
-        Some(name) => path.file_name().is_some_and(|known| known == name),
-        None => {
-            let stem = path.file_stem().and_then(|stem| stem.to_str());
-            stem.is_some_and(|stem| {
-                stem.len() == 40 && stem.bytes().all(|byte| byte.is_ascii_hexdigit())
-            })
-        }
-    };
+    let wanted = |path: &PathBuf| path.file_name().is_some_and(|known| known == name);
     let mut found = first.into_iter().chain(deeper);
     found.find(|path| path.is_file() && wanted(path))
 }
@@ -165,6 +159,45 @@ pub fn launch(client_root: &Path, app_id: u32) -> io::Result<()> {
         }
         launched => launched.map(drop),
     }
+}
+
+/// Starts a program of the game itself. It looks in its environment for the game that it is, and
+/// without that it would ask Steam to open the game again, with the menu.
+pub fn start(program: &Path, folder: &Path, app_id: u32) -> io::Result<()> {
+    let app_id = app_id.to_string();
+    Command::new(program)
+        .current_dir(folder)
+        .env("SteamAppId", &app_id)
+        .env("SteamGameId", &app_id)
+        .spawn()
+        .map(drop)
+}
+
+/// Opens the client if it is closed and waits for someone to be signed in.
+pub fn wake(root: &Path) -> bool {
+    if !is_client_running() {
+        let opened = Command::new(root.join(CLIENT)).arg("-silent").spawn();
+        if opened.is_err() {
+            return false;
+        }
+    }
+    let started = Instant::now();
+    while !(is_client_running() && active().is_some()) {
+        if started.elapsed() > WAKE_PATIENCE {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    true
+}
+
+fn is_client_running() -> bool {
+    let Ok(mut system) = System::new() else {
+        return false;
+    };
+    system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    let mut names = system.processes().values().map(|process| process.name());
+    names.any(|name| name.eq_ignore_ascii_case(CLIENT))
 }
 
 pub fn inspect_client(root: Option<&Path>) -> SteamStatus {

@@ -22,6 +22,7 @@ fn main() {
         "adopt_external_mods",
         "update_mod",
         "rename_mod",
+        "uninstall_mod",
         "remove_mod",
         "remove_version",
         "set_mod_enabled",

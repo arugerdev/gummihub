@@ -209,7 +209,7 @@ fn a_mod_is_installed_updated_and_removed_without_touching_anything_else() {
 
     library.catalog.set_enabled(profile, coat, false).unwrap();
     let v2 = world.download("Big_Sword_v2_P.pak", "v2", &["Sword.uasset"]);
-    library.update(sword, &v2).unwrap();
+    library.update(profile, sword, &v2).unwrap();
     world.apply_active(&library);
     let updated = world.paks();
     assert_eq!(names(&updated), [VANILLA[0], a, VANILLA[1]]);
@@ -244,11 +244,11 @@ fn profiles_keep_their_own_versions_and_survive_moving_the_library() {
     let second = catalog.create_profile("Árbol", Some(first)).unwrap();
     assert_eq!(catalog.active_profile().unwrap(), second);
     let v2 = world.download("sword2.pak", "v2", &["Sword.uasset"]);
-    let newer = library.update(sword, &v2).unwrap();
+    let newer = library.update(second, sword, &v2).unwrap();
     let older = library.profile(first).unwrap().entries[0].version;
     assert_ne!(older, newer);
     assert!(matches!(
-        library.remove_version(older),
+        library.remove_version(first, older),
         Err(LibraryError::Catalog(CatalogError::VersionInUse))
     ));
 
@@ -260,7 +260,7 @@ fn profiles_keep_their_own_versions_and_survive_moving_the_library() {
     let empty = library.catalog.create_profile("Vacío", None).unwrap();
     library.catalog.use_version(empty, sword, older).unwrap();
     assert_eq!(active(&library).enabled().count(), 0);
-    library.catalog.remove_profile(empty).unwrap();
+    library.remove_profile(empty).unwrap();
 
     // Moving it keeps everything; failing to switch leaves the old one in use.
     let place = world.dir.path().join("elsewhere");
@@ -296,13 +296,57 @@ fn profiles_keep_their_own_versions_and_survive_moving_the_library() {
     fs::rename(place.join("away"), &catalog).unwrap();
     let mut library = Library::open(&place, Game::KingdomHearts3).unwrap();
 
-    // Removing a profile frees the version only it used.
-    library.catalog.remove_profile(first).unwrap();
-    library.remove_version(older).unwrap();
     assert!(matches!(
-        library.catalog.remove_profile(second),
-        Err(CatalogError::LastProfile)
+        library
+            .remove_profile(second)
+            .and_then(|()| library.remove_profile(first)),
+        Err(LibraryError::Catalog(CatalogError::LastProfile))
     ));
+}
+
+#[test]
+fn a_mod_is_only_in_the_profile_that_it_was_brought_for() {
+    let world = World::new();
+    let mut library = world.library();
+    let sword = world.import(&mut library, "sword.pak", "v1", &["Sword.uasset"]);
+    let first = active(&library).id;
+    let second = library.catalog.create_profile("Segundo", None).unwrap();
+    let has = |library: &Library, profile| {
+        let used = library.profile(profile).unwrap();
+        let mine = used
+            .entries
+            .iter()
+            .map(|entry| (entry.mod_id, entry.enabled));
+        let brought = library.catalog.versions_in(profile).unwrap().len();
+        (mine.collect::<Vec<_>>(), brought)
+    };
+    let stored = |library: &Library| fs::read_dir(library.root().join("files")).unwrap().count();
+    assert_eq!(has(&library, second), (vec![], 0));
+
+    // The same file in another profile, although it is not the active one, is new there.
+    library.catalog.activate_profile(first).unwrap();
+    let v1 = world.dir.path().join("sword.pak");
+    let again = library.import_over(second, &v1, &[]).unwrap();
+    assert_eq!(
+        (again[0].arrival, again[0].enabled),
+        (ArrivalKind::New, true)
+    );
+    let v2 = world.download("sword2.pak", "v2", &["Sword.uasset"]);
+    library.update(second, sword, &v2).unwrap();
+    assert_eq!(has(&library, first), (vec![(sword, true)], 1));
+    assert_eq!(has(&library, second), (vec![(sword, true)], 2));
+    assert_eq!(stored(&library), 2);
+
+    // What only one had goes with it, and the other keeps its own.
+    library.take_out(second, sword).unwrap();
+    assert_eq!(has(&library, second), (vec![], 0));
+    assert_eq!((has(&library, first).1, stored(&library)), (1, 1));
+    world.apply_active(&library);
+    library.remove_profile(first).unwrap();
+    assert_eq!(
+        (library.catalog.mods().unwrap().len(), stored(&library)),
+        (0, 0)
+    );
 }
 
 #[test]
@@ -511,7 +555,7 @@ fn a_profile_returns_to_a_previous_state() {
     assert_eq!(points.len(), 1);
 
     let v2 = world.download("sword2.pak", "v2", &["Sword.uasset"]);
-    library.update(sword, &v2).unwrap();
+    library.update(id, sword, &v2).unwrap();
     library.catalog.set_priority(id, sword, 0).unwrap();
     library.catalog.set_enabled(id, coat, false).unwrap();
     let hat = world.import(&mut library, "hat.pak", "hat", &["Hat.uasset"]);
@@ -524,7 +568,7 @@ fn a_profile_returns_to_a_previous_state() {
 
     // The version it needs cannot be deleted, although no profile uses it.
     assert!(matches!(
-        library.remove_version(older),
+        library.remove_version(id, older),
         Err(LibraryError::Catalog(CatalogError::VersionInUse))
     ));
     library.catalog.restore(id, points[0].id).unwrap();
@@ -588,7 +632,7 @@ fn a_wrong_size_or_another_version_never_hides_what_a_profile_needs() {
         .create_profile_with("Segundo", &"0".repeat(32), &wanted)
         .unwrap();
     library.catalog.set_enabled(second, sword, true).unwrap();
-    let newer = library.update(sword, &v2).unwrap();
+    let newer = library.update(first, sword, &v2).unwrap();
     assert_eq!(library.lacking(second).unwrap(), wanted);
     assert!(matches!(
         library.locate(second, &v2),
@@ -660,7 +704,7 @@ fn a_new_archive_updates_the_mods_that_came_in_the_previous_one() {
         ("coat_P.pak", &bytes("c", "2")),
     ];
     let source = zip(&world, "v2.zip", new);
-    let found = library.import_over(&source, &ids).unwrap();
+    let found = library.import_over(id, &source, &ids).unwrap();
     let mut kinds: Vec<_> = found
         .iter()
         .map(|item| (item.name.as_str(), item.arrival, item.enabled))
@@ -887,10 +931,11 @@ fn an_archive_gives_its_variants_and_the_author_can_declare_relations() {
     world.apply_active(&library);
     assert_eq!(world.paks().len(), VANILLA.len() + 3);
 
+    let profile = active(&library).id;
     let mut other = |id: &str| {
         let text = manifest(id, "3.0.0", "");
         let entries: &[(&str, &[u8])] = &[("gummihub.json", text.as_bytes()), ("m.pak", &hat)];
-        library.update(newer.mod_id, &zip(&world, "other.zip", entries))
+        library.update(profile, newer.mod_id, &zip(&world, "other.zip", entries))
     };
     assert!(matches!(other("me.new"), Err(LibraryError::AnotherMod(_))));
 

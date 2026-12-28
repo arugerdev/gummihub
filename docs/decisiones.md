@@ -158,7 +158,7 @@ Los mods viven dentro de su perfil, porque activarlos y ordenarlos depende de é
 
 ## 037 · Las ilustraciones del juego no se incluyen (2026-12-26)
 
-El fondo, el logotipo y el icono de Kingdom Hearts III se leen de la caché de Steam del equipo y no se copian. Así no se distribuye material ajeno. Si no están, se usan escenas dibujadas para GummiHub, que también sirven de portada. La persona puede elegir imágenes suyas.
+El fondo, el logotipo y el icono de Kingdom Hearts III se leen de la caché de Steam del equipo y no se copian. Así no se distribuye material ajeno. Si no están, se usa un fondo liso. Las portadas: [088](#088--logotipos-y-portadas-oficiales-leídos-del-equipo-2026-12-29). La persona puede elegir imágenes suyas.
 
 ## 038 · Barra de título propia (2026-12-26)
 
@@ -394,6 +394,18 @@ El segundo juego usa [Panacea y LuaBackend](kh15-25-steam.md), los cargadores qu
 ## 085 · Combinar los cambios sin extraer el juego (2026-12-28)
 
 Para [combinar cambios](kh15-25-steam.md#mods-que-combinan-cambios), OpenKH extrae antes el juego entero, que en Kingdom Hearts II ocupa decenas de gigas. GummiHub lee de los paquetes solo los archivos que hacen falta, en el momento de jugar. Se escribe en Rust, en `gummi-mixing`, en lugar de incluir OpenKH, que necesita .NET: así no hay otro programa que instalar y los archivos dañados se rechazan como los demás. Se empieza por lo que más usan los mods publicados, y el resto se rechaza al añadirlo. De cada mod se guarda la receta y no el resultado, porque depende de los otros mods y de la versión del juego. Se añade `md-5`, porque los paquetes identifican así cada archivo. Consecuencia: si OpenKH añade tipos de cambio, hay que añadirlos también aquí.
+
+## 086 · Cada perfil tiene sus propios mods (2026-12-29)
+
+Antes, un mod descargado aparecía en todos los perfiles, apagado. La persona titular pidió lo que hace CurseForge: un mod se instala en el perfil que se elige y solo está ahí. Al abrir Explorar desde un perfil, todo va a ese; desde fuera, se pregunta. Los archivos repetidos se siguen guardando una sola vez. Al actualizar, cada perfil conserva los mods que tenía encendidos, y los que ninguno usaba quedan apagados en el perfil en uso para no perderlos.
+
+## 087 · Los juegos de una colección se abren sin su menú (2026-12-29)
+
+El menú de Square Enix permite entrar en un juego distinto del elegido, con los mods de otro. GummiHub [inicia directamente el programa del juego](kh15-25-steam.md#lanzamiento), que no lleva protección propia y comprueba la cuenta con Steam. Si Steam no está listo, se vuelve al menú. Consecuencia: Steam no interviene en la apertura, así que falta comprobar qué hace con la nube y el tiempo jugado.
+
+## 088 · Logotipos y portadas oficiales, leídos del equipo (2026-12-29)
+
+Las escenas dibujadas no recordaban a Kingdom Hearts y se quitan. El selector y las portadas usan las ilustraciones oficiales que ya tiene el equipo: las de la caché de Steam y las del menú de 1.5+2.5, dentro de `Image\Mare.pkg`. Se leen en el momento y no se copian ni se distribuyen, como en la [037](#037--las-ilustraciones-del-juego-no-se-incluyen-2026-12-26). Se añade `png` para recortarlas. Consecuencia: los dos juegos de 2.8 comparten logotipo, y sin los juegos instalados se ve un icono.
 
 ## Pendientes de la persona titular
 

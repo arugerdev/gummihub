@@ -1,9 +1,9 @@
 import {
   ChevronsUpDown,
   Compass,
+  Crown,
   Download,
   FolderOpen,
-  Gamepad2,
   Hammer,
   House,
   Library,
@@ -73,7 +73,6 @@ function GameMenu({ overview }: { overview: Overview }) {
   const { busy, check, go, network, selectGame } = useHub();
   const opening = overview.session === "starting" || overview.session === "running";
   const others = (Object.keys(t.games) as Game[]).filter((game) => game !== overview.game);
-  const icon = useArtwork("icon");
   const { title } = stateText(overview, t);
   return (
     <Menu
@@ -82,7 +81,7 @@ function GameMenu({ overview }: { overview: Overview }) {
       items={[
         ...others.map((game) => ({
           label: t.games[game],
-          icon: Gamepad2,
+          picture: <GameLogo game={game} />,
           disabled: busy || opening,
           onSelect: () => {
             selectGame(game);
@@ -105,12 +104,22 @@ function GameMenu({ overview }: { overview: Overview }) {
         },
       ]}
     >
-      {icon && <img className="game-icon" src={icon} alt="" />}
-      <span className={icon ? "wide-only" : undefined}>
+      <GameLogo game={overview.game} />
+      <span className="wide-only">
         <strong>{t.games[overview.game]}</strong>
-        <small className="wide-only">{title}</small>
+        <small>{title}</small>
       </span>
       <ChevronsUpDown className="wide-only" aria-hidden="true" />
     </Menu>
+  );
+}
+
+/** The real one, if this computer has it. */
+function GameLogo({ game }: { game: Game }) {
+  const logo = useArtwork("logo", game);
+  return (
+    <span className="game-logo">
+      {logo ? <img src={logo} alt="" /> : logo === null && <Crown aria-hidden="true" />}
+    </span>
   );
 }

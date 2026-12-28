@@ -15,7 +15,6 @@ import {
   type Library,
   type Overview,
 } from "../ipc";
-import { Landscape } from "../ui/Cover";
 import { Menu } from "../ui/Menu";
 import { useArtwork, useOwnBackdrop } from "../ui/picture";
 import { TechnicalDetail } from "../TechnicalDetail";
@@ -29,7 +28,7 @@ export function Home({ overview }: { overview: Overview }) {
   const { t, language } = useText();
   const hub = useHub();
   const { state, play, session, location } = overview;
-  const logo = useArtwork("logo");
+  const logo = useArtwork("logo", overview.game);
   const text = stateText(overview, t);
   const tone = toneOf(state);
   const library = hub.library.content;
@@ -155,14 +154,14 @@ export function Home({ overview }: { overview: Overview }) {
 }
 
 function Backdrop() {
-  const { preferences } = useHub();
+  const { preferences, game } = useHub();
   const wanted = preferences.backdrop;
-  const hero = useArtwork(wanted === "steam" ? "hero" : null);
+  const hero = useArtwork("hero", wanted === "steam" ? game : null);
   const own = useOwnBackdrop(wanted === "picture");
   const url = wanted === "steam" ? hero : wanted === "picture" ? own : null;
   return (
     <div className="backdrop" aria-hidden="true">
-      {url ? <img src={url} alt="" /> : url === null && <Landscape scene="night" />}
+      {url && <img src={url} alt="" />}
     </div>
   );
 }

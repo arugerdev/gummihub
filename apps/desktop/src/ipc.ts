@@ -203,7 +203,10 @@ export interface Library {
   folder: string;
   profiles: Profile[];
   activeProfile: number;
+  /** Those of the active profile. */
   mods: Mod[];
+  /** Those that any profile has, by their number. */
+  known: number[];
   installed:
     | { kind: "unknown" | "same" }
     | {
@@ -233,7 +236,7 @@ export interface Profile {
   missing: MissingMod[];
   /** Newest first. */
   restorePoints: RestorePoint[];
-  /** A picture, or "scene:" and its name. */
+  /** A picture, or "art:" and the name of an official one. `null` for the one of the game. */
   cover: string | null;
   /** The last time the game was opened with it. */
   playedAt: number | null;
@@ -290,9 +293,9 @@ export type CompareWith = { kind: "profile" | "restorePoint"; id: number };
 export interface Mod {
   id: number;
   name: string;
-  /** Newest first. */
+  /** Newest first. Only those that the active profile brought. */
   versions: ModVersion[];
-  /** Version the active profile uses, or would use. */
+  /** The one that the active profile uses, or would use. */
   version: number;
   enabled: boolean;
   /** Place among the mods that are on, from 1. */
@@ -305,10 +308,8 @@ export interface Mod {
     count: number;
     files: string[];
   }[];
-  /** Profiles where it is on. */
-  profiles: string[];
-  /** Profiles with previous states that use it. */
-  savedIn: string[];
+  /** Previous states of the profile use it. */
+  saved: boolean;
 }
 
 export interface ModVersion {
@@ -440,8 +441,8 @@ export interface Explore {
   }[];
   entries: Entry[];
   updates: Update[];
-  /** The mods of the network that are in the library, with the highest version that is here. */
-  installed: { code: string; modId: number; number: number }[];
+  /** The mods of the network that each profile has, with the highest version that is in it. */
+  installed: { code: string; profile: number; modId: number; number: number }[];
 }
 
 /** A mod that a source offers. */
@@ -520,7 +521,7 @@ export interface Download {
   received: number;
   verifiable: boolean;
   purpose: "import" | "update" | "complete";
-  /** The profile that was in use when it was asked for. */
+  /** The profile that it is for. */
   profile: number;
   stage: "waiting" | "downloading" | "checking" | "paused" | "failed" | "ready";
   failure: Failure | null;
@@ -542,14 +543,18 @@ export const loadLibrary = () => invoke<Library>("load_library");
 export const importMods = (title: string, folder: boolean) =>
   invoke<ImportReport | null>("import_mods", { title, folder });
 export const adoptExternalMods = () => invoke<ImportReport>("adopt_external_mods");
-export const updateMod = (modId: number, title: string) =>
-  invoke<Library | null>("update_mod", { modId, title });
+export const updateMod = (profile: number, modId: number, title: string) =>
+  invoke<Library | null>("update_mod", { profile, modId, title });
 export const allowMod = (profile: number, modId: number, version: number) =>
   invoke<Library>("allow_mod", { profile, modId, version });
 export const renameMod = (modId: number, name: string) =>
   invoke<Library>("rename_mod", { modId, name });
+export const uninstallMod = (profile: number, modId: number) =>
+  invoke<Library>("uninstall_mod", { profile, modId });
+/** From every profile. */
 export const removeMod = (modId: number) => invoke<Library>("remove_mod", { modId });
-export const removeVersion = (version: number) => invoke<Library>("remove_version", { version });
+export const removeVersion = (profile: number, version: number) =>
+  invoke<Library>("remove_version", { profile, version });
 export const setModEnabled = (profile: number, modId: number, enabled: boolean) =>
   invoke<Library>("set_mod_enabled", { profile, modId, enabled });
 export const chooseModVersion = (profile: number, modId: number, version: number) =>
@@ -669,16 +674,18 @@ export interface Preferences {
   minimizeOnPlay: boolean;
   checkOnStart: boolean;
   /** What is behind the start page: the artwork that Steam has, a drawing, or a picture. */
-  backdrop: "steam" | "scene" | "picture";
+  backdrop: "steam" | "plain" | "picture";
   /** Shows GummiForge. */
   createMods: boolean;
 }
 
 export const savePreferences = (preferences: Preferences) =>
   invoke<null>("save_preferences", { preferences });
-export type Artwork = "hero" | "logo" | "icon";
+export type Artwork = "hero" | "logo" | "cover";
 /** Empty if Steam does not have it. */
-export const loadArtwork = (kind: Artwork) => invoke<ArrayBuffer>("load_artwork", { kind });
+/** `name` is a game, or one of the covers. Empty if this computer does not have it. */
+export const loadArtwork = (kind: Artwork, name: string) =>
+  invoke<ArrayBuffer>("load_artwork", { kind, name });
 /** The bytes of a picture that the user chooses. Empty if they choose none. */
 export const choosePicture = (title: string) => invoke<ArrayBuffer>("choose_picture", { title });
 export const loadBackdrop = () => invoke<string | null>("load_backdrop");

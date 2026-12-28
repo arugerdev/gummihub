@@ -90,6 +90,7 @@ pub const STEAM: SteamGame = SteamGame {
     app_id: 2_552_450,
     folder: "KINGDOM HEARTS III",
     executable: EXECUTABLE,
+    in_menu: false,
     neighbours: &[],
     required_files: &[
         r"KINGDOM HEARTS III\Binaries\Win64\KINGDOM HEARTS III.exe",

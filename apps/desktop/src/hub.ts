@@ -28,10 +28,11 @@ import {
   type PlayOutcome,
   type PlayRequest,
   type Preferences,
+  type Profile,
   type Provider,
   type RecoveryOutcome,
 } from "./ipc";
-import type { Subject } from "./community";
+import type { Item, Subject } from "./community";
 import { useCloud, type CloudState } from "./useCloud";
 import { useCommunityState, type CommunityState } from "./useCommunity";
 import { useNetwork, type Network } from "./useNetwork";
@@ -44,6 +45,8 @@ export interface Route {
   view: View;
   /** The part of it that is open. */
   tab?: string;
+  /** In Explore, the profile that mods are being added to. */
+  into?: number;
 }
 
 /** Something that is looked at over whatever view is open. */
@@ -51,6 +54,9 @@ export type Detail =
   | { kind: "mod"; id: number }
   | { kind: "consent"; id: number }
   | { kind: "removeMod"; id: number }
+  | { kind: "removeRecalled"; id: number; name: string }
+  | { kind: "install"; item: Item }
+  | { kind: "code" }
   | { kind: "entry"; provider: Provider; project: string }
   | { kind: "newProfile" }
   | { kind: "publication"; code: string }
@@ -77,7 +83,9 @@ export interface Hub {
   failure: string | null;
   language: LanguageCode;
   route: Route;
-  go: (view: View, tab?: string) => void;
+  go: (view: View, tab?: string, into?: number) => void;
+  /** The profile that mods are being added to, if it still exists. */
+  into: Profile | null;
   /** `null` when there is nowhere to go. */
   goBack: (() => void) | null;
   goForward: (() => void) | null;
@@ -388,10 +396,18 @@ export function useHubState(): Hub {
   };
 
   const askForLoader = (profile: number) => {
+    const before = network.downloads?.length ?? 0;
+    let after = before;
     void network
-      .queue(() => bringLoader(profile))
+      .queue(async () => {
+        const downloads = await bringLoader(profile);
+        after = downloads.filter((item) => item.game === game).length;
+        return downloads;
+      })
       .then((done) => {
-        if (done) setToast(t.ofGame[game].loaderComing);
+        if (done && after > before) setToast(t.ofGame[game].loaderComing);
+        // Another profile may have had it already.
+        else if (done) void refreshLibrary();
       });
   };
 
@@ -468,13 +484,13 @@ export function useHubState(): Hub {
   const chosenRoute = trail.now ?? { view: preferences.startView };
   const route: Route =
     hasNetwork || !NETWORK_VIEWS.includes(chosenRoute.view) ? chosenRoute : { view: "home" };
-  const go = (view: View, tab?: string) => {
+  const go = (view: View, tab?: string, into?: number) => {
     network.forgetFailure();
     setDetail(null);
-    if (route.view === view && route.tab === tab) return;
+    if (route.view === view && route.tab === tab && route.into === into) return;
     setTrail(({ past }) => ({
       past: [...past, route].slice(-50),
-      now: tab === undefined ? { view } : { view, tab },
+      now: { view, ...(tab !== undefined && { tab }), ...(into !== undefined && { into }) },
       next: [],
     }));
   };
@@ -527,13 +543,13 @@ export function useHubState(): Hub {
     const next = network.downloads?.find(
       (item) =>
         item.stage === "ready" &&
-        (item.purpose === "complete" || item.profile === active) &&
+        library.content?.profiles.some(({ id }) => id === item.profile) &&
         !tried.current.has(item.id),
     );
     if (!next) return;
     tried.current.add(next.id);
     queueMicrotask(() => {
-      addReady(next.id, active);
+      addReady(next.id, next.profile);
     });
   });
 
@@ -590,6 +606,7 @@ export function useHubState(): Hub {
     language,
     route,
     go,
+    into: library.content?.profiles.find(({ id }) => id === route.into) ?? null,
     goBack: trail.past.length > 0 ? back : null,
     goForward: trail.next.length > 0 ? forward : null,
     preferences,

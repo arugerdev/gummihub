@@ -13,14 +13,14 @@
 
 ## Dream Drop Distance
 
-It works like [the games of 1.5+2.5](kh15-25-steam.md): it accepts the same mods, Panacea and LuaBackend load them and, with mods, it opens directly. The folders that are recognised come from the list of names of OpenKH.
+It works like [the games of 1.5+2.5](kh15-25-steam.md): it accepts the same mods, Panacea and LuaBackend load them and it opens directly, with and without mods. The folders that are recognised come from the list of names of OpenKH.
 
 ## 0.2 Birth by Sleep
 
 It uses Unreal, like Kingdom Hearts III. GummiHub puts the PAKs in `KINGDOM HEARTS 0.2 Birth by Sleep\Content\Paks\~GummiHub`, and the order of the profile decides which one wins. No program is needed.
 
 - **No mods with code.** UE4SS needs settings for each game and publishes none for this one. One project uses a modified version, but it has not been checked here. GummiHub rejects a file that has scripts, DLLs or UE4SS, even if it also has a PAK.
-- **It opens from the menu.** Steam shows that of the collection and 0.2 has to be chosen, also with mods.
+- **It opens directly**, like the other games of the collections.
 - **PAKs of another game.** One of Kingdom Hearts III changes nothing here. GummiHub says so.
 
 ## One folder for the two

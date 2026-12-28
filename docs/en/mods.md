@@ -30,6 +30,7 @@ The hash checks that the file has not changed. It does not say who made it or wh
 
 ## Profiles
 
+- Each profile has its own mods and versions. What is added to one does not appear in the others, and taking it out of one does not affect the rest. The file of a mod that is in several is kept only once, and is deleted when none uses it.
 - Each entry stores the mod, exact version, order and whether it is on.
 - The one at the top has priority. When installed it gets the highest number: `0002-nombre-7_P.pak` goes ahead of `0001-otro-3_P.pak`. The last number identifies the mod.
 - Choosing or editing a profile does not change the game. It is applied when you play, with [reversible deployment](deployment.md).
@@ -40,7 +41,7 @@ The hash checks that the file has not changed. It does not say who made it or wh
 
 GummiHub saves the mods that are on, their version and their order every time the profile is installed, and also before replacing it when importing, restoring or carrying on without the missing files. It keeps the last 10 of each profile and does not repeat two identical ones.
 
-While a state uses a version, that version cannot be deleted on its own. Uninstalling the whole mod is still possible: restoring will ask for its file. Saves are not part of these states: they have [their own backups](saves.md).
+While a state uses a version, that version cannot be deleted on its own. Taking the whole mod out of the profile is still possible: if its file is gone when restoring, it will be asked for. Saves are not part of these states: they have [their own backups](saves.md).
 
 ## Conflicts
 

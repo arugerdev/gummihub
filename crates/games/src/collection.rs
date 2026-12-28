@@ -64,6 +64,7 @@ impl Collection {
             app_id: self.app_id,
             folder: self.folder,
             executable,
+            in_menu: true,
             neighbours: self.executables,
             required_files,
             verified_builds: &[],

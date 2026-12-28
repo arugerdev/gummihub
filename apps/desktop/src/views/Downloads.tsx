@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { useHub, type Added } from "../hub";
 import { useText } from "../i18n";
 import { openFolder, pauseDownload, removeDownload, resumeDownload, type Download } from "../ipc";
-import { Cover } from "../ui/Cover";
+import { Blank } from "../ui/Cover";
 import { FailureText } from "./FailureText";
 import { OriginLine } from "./Origin";
 import { duration, fileSize } from "./format";
@@ -141,7 +141,7 @@ function Going({ item, onGone }: { item: Download; onGone: () => void }) {
   return (
     <>
       <div className="download">
-        <Cover seed={item.id} />
+        <Blank />
         <div>
           <h3>{item.name}</h3>
           <p className="aside path">{item.file}</p>
@@ -204,9 +204,11 @@ function Ready({ item, onGone }: { item: Download; onGone: () => void }) {
   const { t } = useText();
   const { library, busy, addReady } = useHub();
   const profiles = library.content?.profiles ?? [];
-  const active = profiles.find((profile) => profile.id === library.content?.activeProfile);
   const wanted = profiles.find((profile) => profile.id === item.profile);
-  const add = item.purpose === "complete" ? t.complete : t.addTo(active?.name ?? "");
+  // Its profile may have been deleted meanwhile.
+  const target =
+    wanted ?? profiles.find((profile) => profile.id === library.content?.activeProfile);
+  const add = item.purpose === "complete" ? t.complete : t.addTo(target?.name ?? "");
   return (
     <>
       <div className="row">
@@ -214,7 +216,7 @@ function Ready({ item, onGone }: { item: Download; onGone: () => void }) {
           <h3>{item.name}</h3>
           <p className="aside path">{item.file}</p>
         </div>
-        {active && (
+        {target && (
           <button
             type="button"
             className="small accent"
@@ -223,7 +225,7 @@ function Ready({ item, onGone }: { item: Download; onGone: () => void }) {
             onClick={() => {
               if (busy) return;
               onGone();
-              addReady(item.id, active.id);
+              addReady(item.id, target.id);
             }}
           >
             <Plus aria-hidden="true" />
@@ -232,9 +234,7 @@ function Ready({ item, onGone }: { item: Download; onGone: () => void }) {
         )}
         <Discard item={item} label={t.discard} onGone={onGone} />
       </div>
-      {item.purpose !== "complete" && wanted && wanted !== active && (
-        <p>{t.askedForProfile(wanted.name)}</p>
-      )}
+      {!wanted && <p>{t.profileGone}</p>}
       <OriginLine origin={item.origin} />
       <p className="aside">{item.verifiable ? t.hashMatched : t.hashMissing}</p>
     </>

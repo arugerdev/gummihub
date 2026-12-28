@@ -1,11 +1,10 @@
 //! How the interface looks and behaves, and the pictures that it shows.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use gummi_core::ProfileId;
-use gummi_games::{adapter, steam};
 use gummi_library::Library;
 use gummi_storage::SettingsStore;
 use serde::{Deserialize, Serialize};
@@ -70,7 +69,8 @@ enum StartView {
 enum Backdrop {
     #[default]
     Steam,
-    Scene,
+    #[serde(alias = "scene")]
+    Plain,
     Picture,
 }
 
@@ -103,34 +103,7 @@ pub async fn save_preferences(
     .await
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Artwork {
-    Hero,
-    Logo,
-    Icon,
-}
-
-/// What Steam shows for the game. It is read each time from its folder and never copied.
-#[tauri::command]
-pub async fn load_artwork(file: State<'_, SettingsFile>, kind: Artwork) -> Outcome<Response> {
-    let settings = file.0.clone();
-    in_background(move || {
-        let name = match kind {
-            Artwork::Hero => Some("library_hero.jpg"),
-            Artwork::Logo => Some("logo.png"),
-            Artwork::Icon => None,
-        };
-        let game = load_settings(&settings).unwrap_or_default().game;
-        let of_game = |root: PathBuf| adapter(game).steam().artwork(&root, name);
-        let path = steam::locate_client().and_then(of_game);
-        let bytes = path.and_then(|path| read_picture(&path).ok());
-        Ok(Response::new(bytes.unwrap_or_default()))
-    })
-    .await
-}
-
-fn read_picture(path: &Path) -> Outcome<Vec<u8>> {
+pub fn read_picture(path: &Path) -> Outcome<Vec<u8>> {
     let unreadable = |error: std::io::Error| Failure::new("pictureUnreadable", error);
     let size = fs::metadata(path).map_err(unreadable)?.len();
     if size > MAX_PICTURE {
@@ -174,10 +147,12 @@ fn is_picture(text: &str, limit: usize) -> bool {
         })
 }
 
-fn is_scene(text: &str) -> bool {
-    let name = text.strip_prefix("scene:");
+/// The name of one of the official pictures.
+fn is_art(text: &str) -> bool {
+    let name = text.strip_prefix("art:");
     name.is_some_and(|name| {
-        (1..=20).contains(&name.len()) && name.bytes().all(|byte| byte.is_ascii_lowercase())
+        let known = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-';
+        (1..=20).contains(&name.len()) && name.bytes().all(known)
     })
 }
 
@@ -206,14 +181,14 @@ pub async fn save_backdrop(file: State<'_, SettingsFile>, picture: String) -> Ou
     .await
 }
 
-/// `None` returns the profile to the one that GummiHub draws for it.
+/// `None` returns the profile to the one of its game.
 #[tauri::command]
 pub async fn set_cover(
     file: State<'_, SettingsFile>,
     profile: i64,
     cover: Option<String>,
 ) -> Outcome<LibraryView> {
-    let valid = |cover: &String| is_scene(cover) || is_picture(cover, MAX_COVER);
+    let valid = |cover: &String| is_art(cover) || is_picture(cover, MAX_COVER);
     if !cover.as_ref().is_none_or(valid) {
         return Err(Failure::new("pictureUnreadable", "it is not a picture"));
     }
@@ -277,15 +252,15 @@ mod tests {
     #[test]
     fn a_picture_never_leads_outside() {
         assert!(is_picture("data:image/webp;base64,UklGRg==", 100));
-        assert!(is_scene("scene:night"));
+        assert!(is_art("art:kh2-pattern"));
         for other in [
             "https://example.com/a.png",
             "data:image/svg+xml;base64,PHN2Zz4=",
             "data:image/png;base64,AA\" onload=\"x",
-            "scene:../a",
-            "scene:",
+            "art:../a",
+            "art:",
         ] {
-            assert!(!is_picture(other, 1000) && !is_scene(other), "{other}");
+            assert!(!is_picture(other, 1000) && !is_art(other), "{other}");
         }
         assert!(!is_picture("data:image/png;base64,AAAA", 10));
     }

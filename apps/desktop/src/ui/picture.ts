@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { communityImage } from "../community";
-import { useHub } from "../hub";
 import { choosePicture, loadArtwork, loadBackdrop, type Artwork } from "../ipc";
 
 const QUALITY = 0.82;
@@ -21,7 +20,7 @@ export function toDataUrl(bytes: ArrayBuffer) {
   });
 }
 
-/** Kept for as long as GummiHub is open: Steam changes them very rarely. */
+/** Kept for as long as GummiHub is open: they change very rarely. */
 const artwork = new Map<string, Promise<string | null>>();
 let picture: Promise<string | null> | null = null;
 
@@ -46,19 +45,24 @@ function useLoaded(load: (() => Promise<string | null>) | null, key: string) {
   return loaded?.key === key ? loaded.url : undefined;
 }
 
-/** `undefined` until it is known, `null` if Steam does not have it. */
-export function useArtwork(kind: Artwork | null) {
-  const { game } = useHub();
-  const key = `${game}-${kind ?? ""}`;
+/** `undefined` until it is known, `null` if this computer does not have it. */
+export function useArtwork(kind: Artwork, name: string | null) {
+  const key = `${kind}-${name ?? ""}`;
   return useLoaded(
-    kind &&
-      (() => {
-        const known =
-          artwork.get(key) ??
-          loadArtwork(kind).then((bytes) => (bytes.byteLength > 0 ? toDataUrl(bytes) : null));
-        artwork.set(key, known);
-        return known;
-      }),
+    name === null
+      ? null
+      : async () => {
+          const known =
+            artwork.get(key) ??
+            loadArtwork(kind, name).then((bytes) =>
+              bytes.byteLength > 0 ? toDataUrl(bytes) : null,
+            );
+          artwork.set(key, known);
+          const url = await known;
+          // The game may be installed later.
+          if (url === null) artwork.delete(key);
+          return url;
+        },
     key,
   );
 }
