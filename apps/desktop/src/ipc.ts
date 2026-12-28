@@ -64,6 +64,7 @@ export type PlayOutcome =
       files: { path: string; kind: "changed" | "obstructed" | "backupMissing" | "unknown" }[];
     }
   | { kind: "modDamaged"; name: string }
+  | { kind: "cannotMix"; name: string; detail: string }
   | { kind: "profileIncomplete"; mods: string[] }
   | { kind: "consentRequired"; mods: string[] }
   | { kind: "incompatible"; problems: Problem[] }
@@ -76,7 +77,14 @@ export type RecoveryOutcome =
   | { kind: "conflicts"; files: string[] }
   | { kind: "blocked"; reason: Blocker };
 
-export type Game = "kh3-steam";
+export type Game =
+  | "kh3-steam"
+  | "kh1-steam"
+  | "recom-steam"
+  | "kh2-steam"
+  | "bbs-steam"
+  | "kh3d-steam"
+  | "kh02-steam";
 
 export interface Overview {
   language: LanguageCode;
@@ -202,6 +210,7 @@ export interface Library {
         kind: "different";
         added: string[];
         removed: string[];
+        otherGames: Game[];
         rearranged: boolean;
         bytes: number;
       };
@@ -209,7 +218,7 @@ export interface Library {
   keptSettings: string[];
   external: string[];
   problems: Problem[];
-  /** A mod needs UE4SS, and it is not in the library. */
+  /** A mod needs a program to work in the game, and it is not in the library. */
   lacksLoader: boolean;
 }
 
@@ -288,7 +297,14 @@ export interface Mod {
   enabled: boolean;
   /** Place among the mods that are on, from 1. */
   priority: number | null;
-  overlaps: { other: string; wins: boolean; count: number; files: string[] }[];
+  overlaps: {
+    other: string;
+    wins: boolean;
+    /** The one with priority only changes parts of the files. */
+    combined: boolean;
+    count: number;
+    files: string[];
+  }[];
   /** Profiles where it is on. */
   profiles: string[];
   /** Profiles with previous states that use it. */
@@ -303,7 +319,7 @@ export interface ModVersion {
   size: number;
   fileCount: number;
   forThisGame: boolean;
-  kind: "content" | "code" | "loader" | "loaderSettings";
+  kind: "content" | "code" | "loader" | "loaderSettings" | "scriptLoader";
   /** The number its author gives it. */
   number: string | null;
   /** Scripts and libraries that would run. */
@@ -495,6 +511,8 @@ export interface Wanted {
 
 export interface Download {
   id: number;
+  /** The one whose library it is for. */
+  game: Game;
   name: string;
   file: string;
   origin: Origin;
@@ -509,6 +527,7 @@ export interface Download {
 }
 
 export const loadOverview = () => invoke<Overview>("load_overview");
+export const selectGame = (id: Game) => invoke<Overview>("select_game", { id });
 export const chooseGameFolder = (title: string) =>
   invoke<Overview | null>("choose_game_folder", { title });
 export const returnToAutomaticDetection = () => invoke<Overview>("use_automatic_detection");
@@ -621,7 +640,7 @@ export const installMod = (profile: number, code: string) =>
     /** What it needs that is in the library but not on. */
     off: string[];
   }>("install_mod", { profile, code });
-/** Downloads UE4SS, if a mod of the profile needs it and it is not in the library. */
+/** Downloads the programs that the mods of the profile need and the library does not have. */
 export const bringLoader = (profile: number) => invoke<Download[]>("bring_loader", { profile });
 /** Downloads all that a profile lacks and the network has. */
 export const completeProfile = (profile: number) =>

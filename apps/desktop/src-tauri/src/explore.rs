@@ -732,7 +732,7 @@ pub async fn import_from_page(
             _ => Origin::new(provider, &project, None, None),
         };
         let origin = origin.ok_or_else(|| Failure::new("outdated", "there is no such page"))?;
-        Ok((pick(&app, &window, title, false), origin))
+        Ok((pick(&app, &window, title, false, &path), origin))
     })
     .await?;
     if picked.is_empty() {

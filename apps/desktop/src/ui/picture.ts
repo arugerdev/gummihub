@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { communityImage } from "../community";
+import { useHub } from "../hub";
 import { choosePicture, loadArtwork, loadBackdrop, type Artwork } from "../ipc";
 
 const QUALITY = 0.82;
@@ -21,7 +22,7 @@ export function toDataUrl(bytes: ArrayBuffer) {
 }
 
 /** Kept for as long as GummiHub is open: Steam changes them very rarely. */
-const artwork = new Map<Artwork, Promise<string | null>>();
+const artwork = new Map<string, Promise<string | null>>();
 let picture: Promise<string | null> | null = null;
 
 function useLoaded(load: (() => Promise<string | null>) | null, key: string) {
@@ -47,16 +48,18 @@ function useLoaded(load: (() => Promise<string | null>) | null, key: string) {
 
 /** `undefined` until it is known, `null` if Steam does not have it. */
 export function useArtwork(kind: Artwork | null) {
+  const { game } = useHub();
+  const key = `${game}-${kind ?? ""}`;
   return useLoaded(
     kind &&
       (() => {
         const known =
-          artwork.get(kind) ??
+          artwork.get(key) ??
           loadArtwork(kind).then((bytes) => (bytes.byteLength > 0 ? toDataUrl(bytes) : null));
-        artwork.set(kind, known);
+        artwork.set(key, known);
         return known;
       }),
-    kind ?? "",
+    key,
   );
 }
 

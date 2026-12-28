@@ -6,13 +6,13 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-use gummi_core::{Content, GameNames, RelativePath, Role, StoredFile, StoredPath};
+use gummi_core::{Content, Family, Game, RelativePath, Role, StoredFile, StoredPath};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    InsideError, MANIFEST, Result, Source, SourceError, at, classify, content_of, has_extension,
-    pak_name, read_manifest, read_mod,
+    InsideError, MANIFEST, Result, Source, SourceError, at, content_of, has_extension, is_for,
+    packages, pak_name, read_manifest, read_mod,
 };
 
 const MAX_LISTED: usize = 300;
@@ -93,7 +93,7 @@ pub struct Inspection {
 pub fn inspect(
     path: &Path,
     name: &str,
-    game: GameNames,
+    game: Game,
     limits: Limits,
     scratch: &Path,
 ) -> Result<Inspection> {
@@ -104,10 +104,7 @@ pub fn inspect(
     if beginning.starts_with(b"MZ") {
         return Err(InsideError::Programs(vec![name.to_owned()]));
     }
-    let folder = format!("{}/", game.project.to_lowercase());
-    let is_ours = |paths: &[String]| paths.iter().any(|path| path.starts_with(&folder));
-
-    if name.to_ascii_lowercase().ends_with(".pak") {
+    if game.family() == Family::Unreal && name.to_ascii_lowercase().ends_with(".pak") {
         if size > limits.pak {
             return Err(InsideError::TooLarge);
         }
@@ -123,7 +120,7 @@ pub fn inspect(
                 code: Vec::new(),
                 signs: Vec::new(),
                 ignored: Vec::new(),
-                for_this_game: is_ours(&paths),
+                for_this_game: is_for(game, &paths),
             },
             contents: vec![at(path, content)?.content],
         });
@@ -157,7 +154,7 @@ pub fn inspect(
     let manifest = read_manifest(&mut source, &entries)?;
     let stem = Path::new(name).file_stem().unwrap_or_default();
     let stem = stem.to_string_lossy();
-    let packages = classify(&entries, &stem, game.loader_settings, manifest.clone())?;
+    let packages = packages(&mut source, &entries, &stem, game, manifest.clone())?;
     let mut places: BTreeMap<&RelativePath, &StoredPath> = BTreeMap::new();
     let files = packages.iter().flat_map(|package| &package.files);
     places.extend(files.map(|(place, from)| (from, place)));
@@ -170,7 +167,7 @@ pub fn inspect(
         let role = places.get(path).map(|place| place.role);
         let is_library = has_extension(path, "dll");
         let is_script = has_extension(path, "lua");
-        let runs = role.is_some_and(|role| role != Role::Pak) && (is_library || is_script);
+        let runs = role.is_some_and(Role::is_code) && (is_library || is_script);
         let unpacked = is_pak(path).then(|| scratch.join("inspected.pak"));
         let found = source.read(path, |file| match &unpacked {
             Some(copy) => {
@@ -213,7 +210,11 @@ pub fn inspect(
 
     let mut contents = Vec::new();
     for package in &packages {
-        if package.has(Role::Loader) || package.has(Role::LoaderSettings) {
+        if package
+            .files
+            .iter()
+            .any(|(place, _)| place.role.is_loader())
+        {
             continue;
         }
         let mut files: Vec<StoredFile> = Vec::new();
@@ -242,7 +243,7 @@ pub fn inspect(
             code,
             signs,
             ignored,
-            for_this_game: paths.is_empty() || is_ours(&paths),
+            for_this_game: is_for(game, &paths),
         },
         contents,
     })
@@ -314,7 +315,7 @@ mod tests {
 
     use super::*;
 
-    const GAME: GameNames = GameNames::KH3;
+    const GAME: Game = Game::KingdomHearts3;
     const LIMITS: Limits = Limits {
         unpacked: 1 << 20,
         pak: 1 << 20,

@@ -61,13 +61,7 @@ pub fn look_inside(path: &Path, scratch: &Path) -> Outcome<Inspection> {
     // An interrupted one may have left something.
     let _ = fs::remove_dir_all(scratch);
     fs::create_dir_all(scratch).map_err(failed)?;
-    let found = inspect(
-        path,
-        &file_name(path),
-        Game::default().names(),
-        LIMITS,
-        scratch,
-    );
+    let found = inspect(path, &file_name(path), Game::default(), LIMITS, scratch);
     let _ = fs::remove_dir_all(scratch);
     Ok(found?)
 }

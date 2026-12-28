@@ -32,7 +32,9 @@ pub fn add(package: &Path) -> Result<Vec<Imported>, ShelfError> {
     }
     // GummiForge only makes mods for this one.
     let game = Game::KingdomHearts3;
-    let chosen = SettingsStore::open(&settings)?.load()?.library_folder;
+    let chosen = SettingsStore::open(&settings)?
+        .load_for(game)?
+        .library_folder;
     let folder = chosen.unwrap_or_else(|| data.join(game.folder(DEFAULT_FOLDER)));
     // An empty one in place of another that is missing would take every mod out of the game.
     if !folder.join(CATALOG).is_file() {

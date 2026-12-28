@@ -51,6 +51,8 @@ type Result<T> = std::result::Result<T, SaveError>;
 pub struct SaveFolder {
     pub account: String,
     pub path: PathBuf,
+    /// How the names of its files begin. The rest is left alone, because it is of other games.
+    pub prefix: &'static str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,7 +162,7 @@ impl Backups {
         reason: Reason,
         needed: Option<&str>,
     ) -> Result<Option<Backup>> {
-        let current = self.scan(&folder.path)?;
+        let current = self.scan(folder)?;
         if current.is_empty() {
             return Err(SaveError::Nothing);
         }
@@ -224,7 +226,7 @@ impl Backups {
             }
         }
         // The game or Steam may have written one while the others were being copied.
-        if contents(&scan(&folder.path)?) != contents(&backup.files) {
+        if contents(&scan(folder)?) != contents(&backup.files) {
             return Err(SaveError::Changed);
         }
         let document = Document {
@@ -306,7 +308,7 @@ impl Backups {
 
     pub fn preview(&self, backup: &Backup, folder: &SaveFolder) -> Result<Preview> {
         self.verify(backup)?;
-        let current = self.scan(&folder.path)?;
+        let current = self.scan(folder)?;
         let now: BTreeMap<_, _> = current.iter().map(|file| (&file.path, file)).collect();
         let then: BTreeMap<_, _> = backup.files.iter().map(|file| (&file.path, file)).collect();
         let mut paths: Vec<_> = now.keys().chain(then.keys()).copied().collect();
@@ -344,7 +346,7 @@ impl Backups {
             return Err(SaveError::GameOpen);
         }
         self.verify(backup)?;
-        let current = scan(&folder.path)?;
+        let current = scan(folder)?;
         if state(&current) != seen {
             return Err(SaveError::Changed);
         }
@@ -367,7 +369,7 @@ impl Backups {
             if !ready() {
                 return Err(SaveError::GameOpen);
             }
-            if state(&scan(&folder.path)?) != seen {
+            if state(&scan(folder)?) != seen {
                 return Err(SaveError::Changed);
             }
             for (index, (incoming, target)) in staged.iter().enumerate() {
@@ -416,8 +418,8 @@ impl Backups {
 
     /// A restored file is new for Windows, and it keeps that date so that Steam sees the
     /// change. Here it has the one from when the game wrote it.
-    fn scan(&self, root: &Path) -> Result<Vec<SavedFile>> {
-        let mut files = scan(root)?;
+    fn scan(&self, folder: &SaveFolder) -> Result<Vec<SavedFile>> {
+        let mut files = scan(folder)?;
         let copies = self.list()?;
         for file in &mut files {
             let known = copies.iter().flat_map(|copy| &copy.files);
@@ -436,7 +438,8 @@ impl Backups {
 }
 
 /// Every saved game in the folder, by path. Photos are not saved games and take a lot of room.
-fn scan(root: &Path) -> Result<Vec<SavedFile>> {
+fn scan(saves: &SaveFolder) -> Result<Vec<SavedFile>> {
+    let root = saves.path.as_path();
     const SKIPPED: [&str; 2] = ["photos", "slideshow"];
     let mut found = Vec::new();
     match fs::symlink_metadata(root) {
@@ -455,6 +458,10 @@ fn scan(root: &Path) -> Result<Vec<SavedFile>> {
             let metadata = at(&path, entry.metadata())?;
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
+            // Before anything else, or a link of another game would be in the way.
+            if prefix.is_empty() && !name.starts_with(saves.prefix) {
+                continue;
+            }
             if !metadata.is_file() && SKIPPED.iter().any(|skip| name.eq_ignore_ascii_case(skip)) {
                 continue;
             }
@@ -550,6 +557,7 @@ mod tests {
             let folder = SaveFolder {
                 account: "1234".into(),
                 path: dir.path().join("ñ/SaveGames"),
+                prefix: "",
             };
             let backups = Backups::new(dir.path().join("saves"));
             fs::create_dir_all(folder.path.join("kh3/photos")).unwrap();
@@ -676,5 +684,32 @@ mod tests {
         assert!(world.backups.find("..").is_err());
         world.backups.remove(&mine.id).unwrap();
         assert_eq!(world.backups.list().unwrap().len(), 10);
+    }
+
+    #[test]
+    fn what_other_games_keep_in_the_same_folder_is_left_alone() {
+        let dir = TempDir::new().unwrap();
+        let folder = SaveFolder {
+            account: "1234".into(),
+            path: dir.path().join("Steam/1234"),
+            prefix: "KHII",
+        };
+        fs::create_dir_all(&folder.path).unwrap();
+        let place = |name: &str| folder.path.join(name);
+        for name in ["KHIIFM_WW.png", "KHFM_WW.png", "config1525.dat"] {
+            fs::write(place(name), "old").unwrap();
+        }
+        let backups = Backups::new(dir.path().join("saves"));
+        let copy = backups.create(&folder, Reason::Manual).unwrap().unwrap();
+        assert_eq!(copy.files.len(), 1);
+        for name in ["KHIIFM_WW.png", "KHFM_WW.png"] {
+            fs::write(place(name), "newer").unwrap();
+        }
+        let preview = backups.preview(&copy, &folder).unwrap();
+        assert_eq!(preview.effects.len(), 1);
+        let restored = backups.restore(&copy, &folder, &preview.state, &|| true);
+        restored.unwrap();
+        assert_eq!(fs::read_to_string(place("KHIIFM_WW.png")).unwrap(), "old");
+        assert_eq!(fs::read_to_string(place("KHFM_WW.png")).unwrap(), "newer");
     }
 }

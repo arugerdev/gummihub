@@ -11,7 +11,7 @@ use gummi_core::{
 };
 use gummi_deployment::{DeployError, Deployment, InstallationLock, Recovery, Request, hold_still};
 use gummi_games::{Adapter, adapter};
-use gummi_library::{Library, LibraryError};
+use gummi_library::{Library, LibraryError, Originals};
 use gummi_storage::SettingsStore;
 use serde::Deserialize;
 use tauri::State;
@@ -21,6 +21,7 @@ use crate::commands::{CommandResult, detect, in_background, load_settings, overv
 use crate::friends;
 use crate::mods::{ProblemView, is_installed, name_of, open_library, respect_settings};
 use crate::saves::{SavePlaces, copy_before_playing};
+use crate::straight;
 use crate::view::{ConflictView, PlayOutcome, RecoveryOutcome, blocker_name, session_name};
 
 /// How long the interface waits before explaining that Steam may need attention.
@@ -123,10 +124,14 @@ fn prepare_and_launch(
             Ok(library) => library,
             Err(failure) => return Ok(PlayOutcome::LibraryUnavailable { failure }),
         };
-        match wanted(game, &mut opened, &answers) {
+        match wanted(game, folder, &mut opened, &answers) {
             Ok(files) => desired = files,
             Err(LibraryError::Incomplete(mods)) => {
                 return Ok(PlayOutcome::ProfileIncomplete { mods });
+            }
+            Err(LibraryError::CannotMix { name, error }) => {
+                let detail = error.to_string();
+                return Ok(PlayOutcome::CannotMix { name, detail });
             }
             Err(LibraryError::Damaged(name)) => return Ok(PlayOutcome::ModDamaged { name }),
             Err(LibraryError::NotAllowed(mods)) => {
@@ -144,6 +149,9 @@ fn prepare_and_launch(
         mods = opened.catalog.mods().map_err(|error| error.to_string())?;
         library = Some(opened);
     }
+    if !is_launch_pending() && game.steam().session() == GameSession::Idle {
+        straight::withdraw(game, folder).map_err(|error| error.to_string())?;
+    }
     let record = match gummi_deployment::managed(folder) {
         Ok(record) => record,
         Err(error) => return Err(error.to_string()),
@@ -152,7 +160,7 @@ fn prepare_and_launch(
         .map_err(|error| error.to_string())?;
     let desired = settled.desired;
     answers.extend(settled.resolutions);
-    let installed = is_installed(folder, &settled.record, &desired);
+    let installed = is_installed(game, folder, &settled.record, &desired);
 
     if !request.with_mods && request.launch && !request.accept_external {
         let own: Vec<_> = record.iter().map(|file| file.path.clone()).collect();
@@ -258,6 +266,8 @@ fn prepare_and_launch(
     let Some(client) = client.filter(|_| request.launch) else {
         return Ok(PlayOutcome::Applied);
     };
+    // The menu of the collection would also do.
+    let _ = straight::ask(game, folder);
     launch(game, client, &mut pending, lock)?;
     if wants_friends {
         friends::hand_over(settings_file, folder);
@@ -277,6 +287,7 @@ fn prepare_and_launch(
 /// turned off, or the same question would come back every time.
 fn wanted(
     game: &dyn Adapter,
+    folder: &Path,
     library: &mut Library,
     answers: &BTreeMap<RelativePath, Resolution>,
 ) -> Result<Vec<DesiredFile>, LibraryError> {
@@ -286,51 +297,63 @@ fn wanted(
     let kept = answers
         .iter()
         .filter(|(_, answer)| **answer == Resolution::KeepExternal);
-    let left: BTreeSet<_> = kept
-        .flat_map(|(path, _)| owners_of(game, path, &mods, &profile))
-        .collect();
+    let mut left = BTreeSet::new();
+    for (path, _) in kept {
+        left.extend(owners_of(game, library, path, &mods, &profile)?);
+    }
     for mod_id in left {
         library.catalog.set_enabled(id, mod_id, false)?;
     }
-    library.desired_files(&library.profile(id)?, |slot| game.destination(slot))
+    let originals = Originals::new(game.originals(folder));
+    library.desired_files(&library.profile(id)?, &originals, |slot| {
+        game.destination(slot)
+    })
 }
 
 /// The enabled mods that have a file in that place. Without the loader, those with code
 /// cannot stay either.
 fn owners_of(
     game: &dyn Adapter,
+    library: &Library,
     path: &RelativePath,
     mods: &[Mod],
     profile: &Profile,
-) -> Vec<ModId> {
+) -> Result<Vec<ModId>, LibraryError> {
     let used = |owner: &Mod| {
         let entry = profile.enabled().find(|entry| entry.mod_id == owner.id)?;
         let version = owner.versions.iter().find(|v| v.id == entry.version)?;
         Some((owner.id, owner.name.clone(), version.clone()))
     };
-    let enabled: Vec<_> = mods.iter().filter_map(used).collect();
+    let mut enabled: Vec<_> = mods.iter().filter_map(used).collect();
+    for (.., version) in &mut enabled {
+        let mixtures = library.mixture_files(version)?;
+        version.files.extend(mixtures);
+    }
     // A PAK can have the rank its mod had when it was installed.
     let of_pak = game.mod_at(path);
     let is_owner = |(id, name, version): &(ModId, String, ModVersion)| {
-        let mut places = version.files.iter().filter_map(|file| {
-            let slot = Slot {
-                rank: 0,
-                mod_id: *id,
-                name,
-                file,
-                part: 0,
-            };
-            game.destination(&slot).ok()
-        });
+        let files = version.files.iter();
+        let mut places = files
+            .filter(|f| f.place.role != Role::Recipe)
+            .filter_map(|file| {
+                let slot = Slot {
+                    rank: 0,
+                    mod_id: *id,
+                    name,
+                    file,
+                    part: 0,
+                };
+                game.destination(&slot).ok()
+            });
         of_pak == Some(*id)
             || places.any(|place| place == *path)
             || (game.is_start_list(path) && version.has(Role::Loader))
     };
     let mut owners: Vec<_> = enabled.iter().filter(|item| is_owner(item)).collect();
     if owners.iter().any(|(.., version)| version.has(Role::Loader)) {
-        owners = enabled.iter().filter(|(.., v)| v.has_code()).collect();
+        owners = enabled.iter().filter(|(.., v)| v.needs_loader()).collect();
     }
-    owners.into_iter().map(|(id, ..)| *id).collect()
+    Ok(owners.into_iter().map(|(id, ..)| *id).collect())
 }
 
 enum Changed {

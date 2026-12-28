@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gummi_core::{Mod, ModVersion, Problem, Role};
+use gummi_core::{Family, Game, Mod, ModVersion, Problem, Role};
 use semver::{Version, VersionReq};
 
 /// The list of UE4SS, from the folder of the game's executable.
@@ -11,14 +11,21 @@ const SHARED: &str = "shared";
 
 type Enabled<'a> = [(&'a Mod, &'a ModVersion)];
 
-pub fn problems(enabled: &Enabled<'_>) -> Vec<Problem> {
-    let mut found = Vec::new();
-    if !enabled.iter().any(|(_, version)| version.has(Role::Loader)) {
-        let waiting = enabled.iter().filter(|(_, version)| version.has_code());
-        found.extend(waiting.map(|(owner, _)| Problem::NeedsLoader {
+pub fn problems(enabled: &Enabled<'_>, game: Game) -> Vec<Problem> {
+    let is_on = |role| enabled.iter().any(|(_, version)| version.has(role));
+    let (loader, script_loader) = (is_on(Role::Loader), is_on(Role::ScriptLoader));
+    let waiting = enabled.iter().filter(|(_, version)| {
+        let runs_alone = match game.family() {
+            Family::Unreal => true,
+            Family::OpenKh => script_loader || !version.has(Role::Script),
+        };
+        version.needs_loader() && !(loader && runs_alone)
+    });
+    let mut found: Vec<_> = waiting
+        .map(|(owner, _)| Problem::NeedsLoader {
             name: owner.name.clone(),
-        }));
-    }
+        })
+        .collect();
     let known = by_id(enabled);
     for (owner, version) in enabled {
         let Some(manifest) = &version.manifest else {

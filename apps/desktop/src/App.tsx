@@ -50,7 +50,7 @@ export function App() {
             }}
           />
           <main
-            key={view}
+            key={`${overview?.game ?? ""}-${view}`}
             className={view === "home" && overview ? "home" : undefined}
             hidden={view === "create" && overview !== null}
           >
@@ -79,7 +79,7 @@ export function App() {
             )}
           </main>
           {/* It stays while another view is shown, so nothing typed or running is lost. */}
-          {overview && hub.preferences.createMods && (
+          {overview && hub.hasNetwork && hub.preferences.createMods && (
             <main hidden={view !== "create"}>
               {view === "create" && <Alerts />}
               <Create visible={view === "create"} />

@@ -65,6 +65,7 @@ export function ModsTable({ library }: { library: Library }) {
     .filter((mod) => MATCHES[filter](mod) && mod.name.toLocaleLowerCase(language).includes(wanted))
     .sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity) || 0);
   const on = library.mods.filter((mod) => mod.enabled).length;
+  const { files } = t.ofGame[hub.game];
   const updates = network.explore?.updates ?? [];
   const direct = updates.filter((item) => item.file !== null && !queuedUpdate(network, item));
 
@@ -74,11 +75,11 @@ export function ModsTable({ library }: { library: Library }) {
       className="primary"
       items={[
         {
-          label: t.importMods,
+          label: t.importMods(files),
           icon: FileArchive,
           disabled: busy,
           onSelect: () => {
-            hub.bringIn(() => importMods(t.importTitle, false));
+            hub.bringIn(() => importMods(t.importTitle(files), false));
           },
         },
         {
@@ -89,13 +90,17 @@ export function ModsTable({ library }: { library: Library }) {
             hub.bringIn(() => importMods(t.importFolderTitle, true));
           },
         },
-        {
-          label: t.searchInExplore,
-          icon: Compass,
-          onSelect: () => {
-            hub.go("explore");
-          },
-        },
+        ...(hub.hasNetwork
+          ? [
+              {
+                label: t.searchInExplore,
+                icon: Compass,
+                onSelect: () => {
+                  hub.go("explore");
+                },
+              },
+            ]
+          : []),
       ]}
     >
       <Plus aria-hidden="true" />
@@ -105,7 +110,7 @@ export function ModsTable({ library }: { library: Library }) {
   if (library.mods.length === 0) {
     return (
       <div className="empty">
-        <p>{t.modsEmpty}</p>
+        <p>{t.modsEmpty(files)}</p>
         {add}
       </div>
     );

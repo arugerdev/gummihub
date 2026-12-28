@@ -217,8 +217,10 @@ impl Catalog {
             let id = ModId(row.get(0)?);
             let version_id: i64 = row.get(2)?;
             let files = files.remove(&version_id).unwrap_or_default();
-            let inside_paks: u32 = row.get(8)?;
-            let loose = files.iter().filter(|file| file.place.role != Role::Pak);
+            let inside: u32 = row.get(8)?;
+            // What these change is already in the list, like what is in a PAK.
+            let is_listed = |role| matches!(role, Role::Pak | Role::Asset | Role::Recipe);
+            let loose = files.iter().filter(|file| !is_listed(file.place.role));
             let version = ModVersion {
                 id: VersionId(version_id),
                 content: Content {
@@ -228,7 +230,7 @@ impl Catalog {
                 file_name: row.get(5)?,
                 imported_at: row.get(6)?,
                 for_this_game: row.get(7)?,
-                file_count: inside_paks + loose.count() as u32,
+                file_count: inside + loose.count() as u32,
                 files,
                 allowed: row.get(9)?,
                 came_with: row.get(10)?,
@@ -345,7 +347,7 @@ impl Catalog {
     pub fn ask_again(&mut self) -> Result<()> {
         self.connection.execute(
             "UPDATE version SET allowed = 0
-             WHERE id IN (SELECT version FROM stored_file WHERE role <> 'pak')",
+             WHERE id IN (SELECT version FROM stored_file WHERE role NOT IN ('pak', 'asset', 'recipe'))",
             [],
         )?;
         Ok(())
@@ -820,10 +822,7 @@ fn insert_version(
             version.file_name,
             version.imported_at,
             version.for_this_game,
-            version
-                .files
-                .iter()
-                .all(|file| file.place.role == Role::Pak),
+            version.files.iter().all(|file| !file.place.role.is_code()),
             version.came_with,
         ],
     )?;

@@ -252,15 +252,17 @@ function PendingChanges({ library }: { library: Library }) {
     );
   }
   if (installed.kind !== "different") return null;
-  const { added, removed, rearranged, bytes } = installed;
+  const { added, removed, otherGames, rearranged, bytes } = installed;
+  const games = otherGames.map((game) => t.games[game]);
   return (
     <details>
-      <summary>{t.pendingChanges(added.length + removed.length)}</summary>
+      <summary>{t.pendingChanges(games.length > 0 ? 0 : added.length + removed.length)}</summary>
       <ul>
         {added.length > 0 && (
           <li>{t.pendingAdded(list(added, language), fileSize(bytes, language))}</li>
         )}
         {removed.length > 0 && <li>{t.pendingRemoved(list(removed, language))}</li>}
+        {games.length > 0 && <li>{t.pendingOtherGames(list(games, language))}</li>}
         {rearranged && <li>{t.pendingRearranged}</li>}
       </ul>
     </details>

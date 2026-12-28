@@ -23,6 +23,7 @@ export function GameSettings({ overview }: { overview: Overview }) {
           {text.title}
         </p>
         <p>{text.body}</p>
+        {t.ofGame[overview.game].launchNote && <p>{t.ofGame[overview.game].launchNote}</p>}
         <p className="aside">{location.manual ? t.locationManual : t.locationAutomatic}</p>
         <p className="path aside">{location.folder ?? t.folderNone}</p>
         <div className="actions">

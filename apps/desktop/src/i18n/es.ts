@@ -1,5 +1,23 @@
 import type { News } from "../community";
 
+const REMIX = "Kingdom Hearts HD 1.5+2.5 ReMIX";
+const PROLOGUE = "Kingdom Hearts HD 2.8 Final Chapter Prologue";
+
+/** Los juegos que carga OpenKH solo cambian de nombre y de colección. */
+const inCollection = (game: string, collection = REMIX) => ({
+  files: "ZIP o Lua",
+  consentLoader:
+    "Para funcionar en el juego necesita dos programas: Panacea, de OpenKH, y LuaBackend. Si te faltan, podrás descargarlos desde la página del perfil.",
+  loaderComing: "Se está descargando lo que falta. Se activará solo.",
+  bringLoader: "Descargar lo que falta",
+  bringLoaderNote:
+    "Son programas de otras personas que se ejecutan dentro del juego: Panacea, de OpenKH (81 MB), que carga los mods, y LuaBackend (0,4 MB), solo si usas scripts. GummiHub los descarga de sus páginas oficiales de GitHub y comprueba que son los archivos exactos.",
+  loaderNote: `GummiHub todavía no se ha probado con la versión actual de ${game} en Steam. Si el juego se cierra al abrirse, desactívalo.`,
+  needsLoader: (name: string) =>
+    `${name} necesita un programa que carga los mods en el juego, y no está activado.`,
+  launchNote: `Steam vende este juego dentro de «${collection}». Con mods se abre directamente; sin ellos aparece el menú de la colección, donde eliges ${game}. Los juegos de la colección comparten carpeta, así que al jugar a uno salen los mods de los demás. Tus bibliotecas no cambian.`,
+});
+
 export const es = {
   views: {
     home: "Inicio",
@@ -11,7 +29,51 @@ export const es = {
     create: "Crear mods",
     settings: "Ajustes",
   },
-  games: { "kh3-steam": "Kingdom Hearts III" },
+  games: {
+    "kh3-steam": "Kingdom Hearts III",
+    "kh1-steam": "Kingdom Hearts",
+    "recom-steam": "Re:Chain of Memories",
+    "kh2-steam": "Kingdom Hearts II",
+    "bbs-steam": "Birth by Sleep",
+    "kh3d-steam": "Dream Drop Distance",
+    "kh02-steam": "0.2 Birth by Sleep",
+  },
+  importMods: (files: string) => `Desde archivos ${files}…`,
+  importTitle: (files: string) => `Elige uno o varios mods en ${files}`,
+  modsEmpty: (files: string) =>
+    `Importa un mod en ${files}, o la carpeta de uno ya extraído. GummiHub guarda su propia copia y no toca el juego hasta que pulses «Jugar».`,
+  /** Lo que cambia de un juego a otro. */
+  ofGame: {
+    "kh3-steam": {
+      files: "PAK o ZIP",
+      consentLoader:
+        "También se descargará UE4SS, el programa que inicia estos mods en el juego. Viene de su página oficial de GitHub y GummiHub comprueba que es el archivo exacto.",
+      loaderComing: "UE4SS se está descargando. Se activará solo.",
+      bringLoader: "Descargar UE4SS",
+      bringLoaderNote: "",
+      loaderNote:
+        "Nadie ha confirmado que UE4SS funcione con la versión actual de Kingdom Hearts III en Steam. Si el juego se cierra al abrirse o al cargar una partida, desactívalo.",
+      needsLoader: (name: string) =>
+        `${name} necesita UE4SS, el programa que inicia los mods con código, y no está activado.`,
+      launchNote: "",
+    },
+    "kh1-steam": inCollection("Kingdom Hearts"),
+    "recom-steam": inCollection("Re:Chain of Memories"),
+    "kh2-steam": inCollection("Kingdom Hearts II"),
+    "bbs-steam": inCollection("Birth by Sleep"),
+    "kh3d-steam": inCollection("Dream Drop Distance", PROLOGUE),
+    "kh02-steam": {
+      files: "PAK o ZIP",
+      // Sus mods no llevan código, así que no necesitan ningún programa.
+      consentLoader: "",
+      loaderComing: "",
+      bringLoader: "",
+      bringLoaderNote: "",
+      loaderNote: "",
+      needsLoader: (name: string) => `${name} lleva código, y este juego no lo admite.`,
+      launchNote: `Steam vende este juego dentro de «${PROLOGUE}» y abre el menú de la colección, donde eliges 0.2, también con mods. Comparte carpeta con Dream Drop Distance, así que al jugar a uno salen los mods del otro. Tus bibliotecas no cambian.`,
+    },
+  },
   mods: "Mods",
   gameSettings: "Ajustes del juego",
   openGameFolder: "Abrir la carpeta del juego",
@@ -105,7 +167,6 @@ export const es = {
   noRestorePoints: "Todavía no hay ninguno. El primero se guarda al jugar con este perfil.",
   restoreTitle: (date: string) => `Volver al ${date}`,
 
-  importMods: "Desde archivos PAK o ZIP…",
   importFolder: "Desde una carpeta…",
   searchInExplore: "Buscar en Explorar",
   searchHere: "Buscar en este perfil",
@@ -338,11 +399,13 @@ export const es = {
   languageHeading: "Idioma",
   dataHeading: "Tus datos",
   dataBody:
-    "Todo se guarda en este equipo, salvo lo que tú publicas o sincronizas en la red de GummiHub. En la carpeta del juego crea «.gummihub», para poder deshacer sus cambios, y «~GummiHub», con los mods PAK. Si usas UE4SS, también «ue4ss» y «dwmapi.dll», junto al ejecutable. Las partidas solo se cambian cuando tú restauras una copia.",
+    "Todo se guarda en este equipo, salvo lo que tú publicas o sincronizas en la red de GummiHub. En la carpeta del juego crea «.gummihub», para poder deshacer sus cambios, y «~GummiHub», con los mods PAK. Si usas UE4SS, también «ue4ss» y «dwmapi.dll», junto al ejecutable. En los juegos de 1.5+2.5 y en Dream Drop Distance crea «GummiHub» y, junto al ejecutable, los programas que cargan los mods. Las partidas solo se cambian cuando tú restauras una copia.",
 
   activeProfile: "Perfil",
   noModsYet: "Todavía no tienes mods en la biblioteca.",
   pendingAdded: (names: string, size: string) => `Entrará en el juego: ${names} (${size}).`,
+  pendingOtherGames: (games: string) =>
+    `Saldrán del juego los mods de ${games}, que usa la misma carpeta. Siguen en su biblioteca.`,
   pendingRemoved: (names: string) => `Saldrá del juego: ${names}. No se borra de tu biblioteca.`,
   pendingRearranged: "Se ajustará el orden o se repondrá algún archivo de tus mods.",
   installedMods: "Archivos de mods",
@@ -382,7 +445,7 @@ export const es = {
   externalBody:
     "No vienen con el juego y seguirán funcionando aunque juegues sin mods. GummiHub no los toca. Si son mods PAK, puedes incorporarlos a tu biblioteca desde la página del perfil.",
   externalCodeBody:
-    "Son scripts o DLL que no están en tu perfil, y UE4SS puede iniciarlos al jugar. GummiHub no los toca. Si no los reconoces, bórralos de esa carpeta antes de jugar.",
+    "Son archivos que no están en tu perfil, y el programa que carga los mods puede usarlos al jugar. GummiHub no los toca. Si no los reconoces, bórralos de esa carpeta antes de jugar.",
   keptSettings: (count: number) =>
     count === 1
       ? "Se conserva un archivo de ajustes que has cambiado"
@@ -407,7 +470,6 @@ export const es = {
     unknown: "no lo puso GummiHub",
   },
 
-  importTitle: "Elige uno o varios mods en PAK o ZIP",
   importFolderTitle: "Elige la carpeta del mod ya extraído",
   importResult: {
     new: "añadido",
@@ -427,16 +489,17 @@ export const es = {
   modUnreviewed: "Nadie de la red ha revisado esta versión.",
   importSpareLoader:
     "Uno de los mods traía su propio UE4SS. Se sigue usando el que ya tenías. Si el mod no funciona, puedes elegir el otro en las versiones de UE4SS.",
-  modKind: { code: "Con código", loader: "Cargador", loaderSettings: "Ajustes del cargador" },
+  modKind: {
+    code: "Con código",
+    loader: "Cargador",
+    loaderSettings: "Ajustes del cargador",
+    scriptLoader: "Cargador de scripts",
+  },
   consentTitle: "Este mod ejecuta código en tu equipo",
   consentBody:
     "Puede hacer lo mismo que cualquier programa que abras: leer o borrar tus archivos y conectarse a internet. GummiHub no puede saber si es seguro. Actívalo solo si confías en quien lo hizo y en la página de la que lo descargaste.",
-  consentLoader:
-    "También se descargará UE4SS, el programa que inicia estos mods en el juego. Viene de su página oficial de GitHub y GummiHub comprueba que es el archivo exacto.",
   consentFriends:
     "Al jugar con él, GummiHub dice a tus amigos de GummiNet cuál es tu cuenta de Steam, para que podáis invitaros, y da al mod sus nombres y sus cuentas. No le da tu sesión.",
-  loaderComing: "UE4SS se está descargando. Se activará solo.",
-  bringLoader: "Descargar UE4SS",
   consentOrigin: (file: string, date: string) => `De ${file}, importado el ${date}`,
   consentFiles: (count: number) =>
     `Ver ${count === 1 ? "el archivo que se ejecuta" : `los ${String(count)} archivos que se ejecutan`}`,
@@ -444,16 +507,13 @@ export const es = {
   consentRefuse: "Dejarlo desactivado",
   consentRequired: (mods: string) =>
     `Antes de jugar tienes que revisar en tu perfil el código de ${mods}. No se ha cambiado nada.`,
-  loaderNote:
-    "Nadie ha confirmado que UE4SS funcione con la versión actual de Kingdom Hearts III en Steam. Si el juego se cierra al abrirse o al cargar una partida, desactívalo.",
   librariesNote:
     "Lleva una DLL hecha para una versión concreta de UE4SS. GummiHub no puede comprobar si es la que usas.",
   otherLoader:
     "Lleva una DLL y venía con otro UE4SS distinto del que usas. Si falla, elige esa versión en UE4SS.",
   problemsTitle: "Estos mods no pueden funcionar juntos",
+  loaderMissingTitle: "Falta algo para que estos mods funcionen",
   problem: {
-    needsLoader: (name: string) =>
-      `${name} necesita UE4SS, el programa que inicia los mods con código, y no está activado.`,
     requires: (name: string, other: string, range: string) =>
       `${name} necesita ${other} (versión ${range}), que no está activado.`,
     requiresOther: (name: string, other: string, range: string, found: string) =>
@@ -503,8 +563,6 @@ export const es = {
   removeCopyBody: "No se puede deshacer. Tus partidas actuales no cambian.",
   removeCopyConfirm: "Borrar la copia",
   importFailed: (file: string) => `No se ha importado ${file}`,
-  modsEmpty:
-    "Importa un mod en PAK o ZIP, o la carpeta de uno ya extraído. GummiHub guarda su propia copia y no toca el juego hasta que pulses «Jugar».",
   adoptTitle: "Mods instalados a mano",
   adoptBody:
     "Estos archivos están en el juego, pero no los puso GummiHub. Puedes copiarlos a tu biblioteca para activarlos y desactivarlos desde aquí. A partir de entonces dependerán del perfil que uses.",
@@ -526,6 +584,10 @@ export const es = {
   moveDown: (name: string) => `Dar menos prioridad a ${name}`,
   overlapWins: (count: number, other: string) =>
     `Tiene prioridad sobre ${other} en ${String(count)} ${count === 1 ? "archivo" : "archivos"}`,
+  overlapCombined: (count: number, other: string) =>
+    `Se combina con ${other} en ${String(count)} ${count === 1 ? "archivo" : "archivos"}. Si los dos cambian lo mismo, vale lo del que está más arriba`,
+  cannotMix: (name: string) =>
+    `No se han podido combinar los cambios de ${name} con los archivos del juego. No se ha cambiado nada. Desactívalo para jugar.`,
   overlapLoses: (count: number, other: string) =>
     `${other} tiene prioridad en ${String(count)} ${count === 1 ? "archivo" : "archivos"}`,
   versionMissing:
@@ -1400,6 +1462,18 @@ export const es = {
       "Trae un UE4SS con la organización antigua, que puede sustituir un archivo original del juego. Consigue UE4SS 4 o posterior.",
     ambiguous: () =>
       "No está claro qué hay que instalar: trae más de un UE4SS o archivos que se pisan entre sí.",
+    noGameFiles: () =>
+      "Dentro no hay archivos ni scripts de este juego que GummiHub reconozca. Si trae un instalador o más archivos comprimidos, GummiHub no los abre.",
+    needsMixing: () =>
+      "Cambia partes de archivos del juego de una forma que GummiHub no conoce. Sabe combinar textos, tablas de datos y piezas enteras de un archivo, pero no todo lo que admite OpenKH.",
+    missingPart: () =>
+      "Le falta un archivo que su «mod.yml» necesita para cambiar los del juego. Descárgalo otra vez o avisa a su autor.",
+    anotherGame: () => "Su descripción dice que es para otro juego.",
+    hasLibrary: () =>
+      "Trae una DLL o un programa que se ejecutaría dentro del juego. GummiHub no los admite en este juego.",
+    hasCode: () => "Lleva código o UE4SS. En 0.2 Birth by Sleep, GummiHub solo admite mods en PAK.",
+    badSheet: () =>
+      "Su archivo «mod.yml» tiene un error o una ruta que no es segura. Avisa a su autor.",
     newerManifest: () =>
       "Su descripción se hizo para una versión más nueva de GummiHub. Actualízalo para importarlo.",
     badManifest: () => "Su archivo «gummihub.json» tiene un error. Avisa a su autor.",

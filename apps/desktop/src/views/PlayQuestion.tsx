@@ -95,6 +95,17 @@ function explain({ outcome, request }: PlayResult, t: Messages, language: string
       };
     case "modDamaged":
       return { title, body: <p>{t.failure.modDamaged(outcome.name)}</p>, goes: "profile" };
+    case "cannotMix":
+      return {
+        title,
+        body: (
+          <>
+            <p>{t.cannotMix(outcome.name)}</p>
+            <TechnicalDetail label={t.technicalDetail} text={outcome.detail} />
+          </>
+        ),
+        goes: "profile",
+      };
     case "profileIncomplete":
       return {
         title,

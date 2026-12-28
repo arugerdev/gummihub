@@ -5,14 +5,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use gummi_core::{
-    Content, DesiredFile, Game, ManagedFile, Mod, ModId, ModVersion, Origin, Problem, Profile,
-    ProfileId, Provider, RelativePath, Resolution, RestoreReason, Role, Settings, VersionId,
+    Content, DesiredFile, Family, Game, ManagedFile, Mod, ModId, ModVersion, Origin, Overlap,
+    Problem, Profile, ProfileId, Provider, RelativePath, Resolution, RestoreReason, Role, Settings,
+    StoredFile, VersionId,
 };
 use gummi_deployment::{DeployError, Deployment};
 use gummi_games::{Adapter, adapter};
 use gummi_library::{
     ArrivalKind, CATALOG, CatalogError, DEFAULT_FOLDER, Imported, Library, LibraryError,
-    ManifestError, PackageError, PakError, Relocation, SourceError,
+    ManifestError, Originals, PackageError, PakError, Relocation, SourceError,
 };
 use gummi_storage::{KnownOrigin, SettingsStore, fingerprint};
 use serde::Serialize;
@@ -24,6 +25,7 @@ use crate::commands::{detect, load_settings};
 use crate::friends;
 use crate::loader;
 use crate::play::{LAUNCH_PENDING, is_launch_pending};
+use crate::straight;
 
 /// Created inside a folder that already has other things.
 const FOLDER_NAME: &str = "GummiHub";
@@ -68,6 +70,13 @@ impl From<LibraryError> for Failure {
             LibraryError::Package(PackageError::Nothing) => ("nothingInside", None),
             LibraryError::Package(PackageError::OldLoader) => ("oldLoader", None),
             LibraryError::Package(PackageError::Ambiguous) => ("ambiguous", None),
+            LibraryError::Package(PackageError::NoGameFiles) => ("noGameFiles", None),
+            LibraryError::Package(PackageError::NeedsMixing) => ("needsMixing", None),
+            LibraryError::Package(PackageError::MissingPart) => ("missingPart", None),
+            LibraryError::Package(PackageError::AnotherGame) => ("anotherGame", None),
+            LibraryError::Package(PackageError::Library) => ("hasLibrary", None),
+            LibraryError::Package(PackageError::Code) => ("hasCode", None),
+            LibraryError::Package(PackageError::BadSheet) => ("badSheet", None),
             LibraryError::Manifest(ManifestError::NewerSchema(_)) => ("newerManifest", None),
             LibraryError::Manifest(_) => ("badManifest", None),
             LibraryError::SeveralInside => ("severalInside", None),
@@ -119,7 +128,7 @@ pub struct LibraryView {
     external: Vec<String>,
     /// Why the active profile cannot be installed as it is.
     problems: Vec<ProblemView>,
-    /// A mod needs UE4SS, and it is not in the library.
+    /// A mod needs a program to work in the game, and it is not in the library.
     lacks_loader: bool,
 }
 
@@ -301,13 +310,19 @@ struct VersionView {
 struct OverlapView {
     other: String,
     wins: bool,
+    /// The one with priority only changes parts of the files.
+    combined: bool,
     count: usize,
     files: Vec<String>,
 }
 
 /// How the game folder compares with the active profile, according to GummiHub's record.
 #[derive(Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Installed {
     /// There is no installation, or its record cannot be read. Home explains why.
     Unknown,
@@ -315,6 +330,8 @@ pub enum Installed {
     Different {
         added: Vec<String>,
         removed: Vec<String>,
+        /// Other games with mods in the same folder. All of them leave.
+        other_games: Vec<&'static str>,
         /// Nothing enters or leaves, but the order changes or a file was altered.
         rearranged: bool,
         bytes: u64,
@@ -409,7 +426,14 @@ fn has_mods_installed(settings: &Settings) -> bool {
     detect(settings)
         .folder
         .and_then(|folder| gummi_deployment::managed(&folder).ok())
-        .is_some_and(|record| !record.is_empty())
+        .is_some_and(|record| {
+            // What another game of the same folder has there says nothing about this one.
+            let game = adapter(settings.game);
+            !record.is_empty()
+                && !record
+                    .iter()
+                    .any(|file| game.other_owner(&file.path).is_some())
+        })
 }
 
 fn default_folder(settings_file: &Path, game: Game) -> PathBuf {
@@ -419,17 +443,24 @@ fn default_folder(settings_file: &Path, game: Game) -> PathBuf {
 /// True when the record matches and the files are still there. Only the small ones are read,
 /// such as scripts: with a large PAK it would delay every launch, so its size is enough. Changing
 /// the installation does read them all.
-pub fn is_installed(folder: &Path, record: &[ManagedFile], desired: &[DesiredFile]) -> bool {
+pub fn is_installed(
+    game: &dyn Adapter,
+    folder: &Path,
+    record: &[ManagedFile],
+    desired: &[DesiredFile],
+) -> bool {
     let wanted: BTreeMap<_, _> = desired.iter().map(|f| (&f.path, f.content)).collect();
     record.len() == wanted.len()
         && record.iter().all(|file| {
             wanted.get(&file.path) == Some(&file.content) && {
                 let path = file.path.under(folder);
                 let size = file.content.size;
-                path.symlink_metadata()
+                let is_same = path
+                    .symlink_metadata()
                     .is_ok_and(|metadata| metadata.is_file() && metadata.len() == size)
                     && (size > MAX_READ_AT_ONCE
-                        || fingerprint(&path).is_ok_and(|content| content == file.content))
+                        || fingerprint(&path).is_ok_and(|content| content == file.content));
+                is_same || straight::is_only_asked(game, folder, file)
             }
         })
 }
@@ -684,6 +715,7 @@ pub fn view(library: &Library, settings: &Settings) -> Outcome<LibraryView> {
                             Some(OverlapView {
                                 other: name(other),
                                 wins,
+                                combined: combines(&mods, &active, overlap),
                                 count: overlap.files.len(),
                                 files: overlap
                                     .files
@@ -726,11 +758,31 @@ fn kind_name(version: &ModVersion) -> &'static str {
         "loader"
     } else if version.has(Role::LoaderSettings) {
         "loaderSettings"
+    } else if version.has(Role::ScriptLoader) {
+        "scriptLoader"
     } else if version.has(Role::Script) {
         "code"
     } else {
         "content"
     }
+}
+
+/// Whether the mod with priority only changes parts of what the other one leaves.
+fn combines(mods: &[Mod], active: &Profile, overlap: &Overlap) -> bool {
+    let entry = active.enabled().find(|e| e.mod_id == overlap.winner);
+    let version = entry.and_then(|entry| {
+        let mut versions = mods.iter().flat_map(|item| &item.versions);
+        versions.find(|version| version.id == entry.version)
+    });
+    version.is_some_and(|version| {
+        let assets = version.files.iter();
+        let mut assets = assets.filter(|file| file.place.role == Role::Asset);
+        let is_shared = |file: &StoredFile| {
+            let path = file.place.path.as_str().replace('\\', "/").to_lowercase();
+            overlap.files.contains(&path)
+        };
+        version.has(Role::Recipe) && !assets.any(is_shared)
+    })
 }
 
 fn compare(
@@ -742,7 +794,9 @@ fn compare(
 ) -> (Installed, Vec<String>) {
     let game = adapter(library.game());
     // Mods whose file is missing are marked in the list.
-    let Ok(desired) = library.desired_files(active, |slot| game.destination(slot)) else {
+    let originals = Originals::new(game.originals(folder));
+    let wanted = library.desired_files(active, &originals, |slot| game.destination(slot));
+    let Ok(desired) = wanted else {
         return (Installed::Unknown, Vec::new());
     };
     let Ok(settled) = respect_settings(game, folder, record, desired, &BTreeMap::new()) else {
@@ -750,10 +804,16 @@ fn compare(
     };
     let (desired, record) = (settled.desired, settled.record);
     let kept = settled.kept.iter().map(ToString::to_string).collect();
-    if is_installed(folder, &record, &desired) {
+    if is_installed(game, folder, &record, &desired) {
         return (Installed::Same, kept);
     }
     // Each mod once, however many files it has.
+    let mut other_games: Vec<_> = record
+        .iter()
+        .filter_map(|file| Some(game.other_owner(&file.path)?.id()))
+        .collect();
+    other_games.sort_unstable();
+    other_games.dedup();
     let labels = |files: &mut dyn Iterator<Item = (Content, &RelativePath)>| {
         let mut names: Vec<String> = Vec::new();
         for (content, path) in files.filter(|(_, path)| !game.is_start_list(path)) {
@@ -771,14 +831,17 @@ fn compare(
         .collect();
     let gone = record
         .iter()
-        .filter(|old| !desired.iter().any(|file| file.content == old.content));
+        .filter(|old| !desired.iter().any(|file| file.content == old.content))
+        // This library cannot name the mods of another game.
+        .filter(|old| other_games.is_empty() || name_of(mods, old.content).is_some());
     let removed = labels(&mut gone.map(|old| (old.content, &old.path)));
     let entering = labels(&mut added.iter().map(|file| (file.content, &file.path)));
     let installed = Installed::Different {
-        rearranged: entering.is_empty() && removed.is_empty(),
+        rearranged: entering.is_empty() && removed.is_empty() && other_games.is_empty(),
         bytes: added.iter().map(|file| file.content.size).sum(),
         added: entering,
         removed,
+        other_games,
     };
     (installed, kept)
 }
@@ -818,15 +881,32 @@ pub async fn load_library(file: State<'_, SettingsFile>) -> Outcome<LibraryView>
     Ok(change(file, |_, _| Ok(())).await?.1)
 }
 
+/// How the mods of each game are downloaded.
+fn file_types(settings_file: &Path) -> (&'static str, &'static [&'static str]) {
+    match load_settings(settings_file)
+        .unwrap_or_default()
+        .game
+        .family()
+    {
+        Family::Unreal => ("PAK, ZIP", &["pak", "zip"]),
+        Family::OpenKh => ("ZIP, Lua", &["zip", "lua"]),
+    }
+}
+
 /// Files with mods or a folder with an unpacked one. Empty if the user closes the picker.
-pub fn pick(app: &AppHandle, window: &WebviewWindow, title: String, folder: bool) -> Vec<PathBuf> {
+pub fn pick(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    title: String,
+    folder: bool,
+    settings_file: &Path,
+) -> Vec<PathBuf> {
+    let (name, extensions) = file_types(settings_file);
     let dialog = app.dialog().file().set_title(title).set_parent(window);
     let picked = if folder {
         dialog.blocking_pick_folder().map(|folder| vec![folder])
     } else {
-        dialog
-            .add_filter("PAK, ZIP", &["pak", "zip"])
-            .blocking_pick_files()
+        dialog.add_filter(name, extensions).blocking_pick_files()
     };
     let picked = picked.unwrap_or_default().into_iter();
     picked.filter_map(|path| path.into_path().ok()).collect()
@@ -841,7 +921,8 @@ pub async fn import_mods(
     title: String,
     folder: bool,
 ) -> Outcome<Option<ImportReport>> {
-    let picked = in_background(move || Ok(pick(&app, &window, title, folder))).await?;
+    let path = file.0.clone();
+    let picked = in_background(move || Ok(pick(&app, &window, title, folder, &path))).await?;
     if picked.is_empty() {
         return Ok(None);
     }
@@ -977,13 +1058,15 @@ pub async fn update_mod(
     mod_id: i64,
     title: String,
 ) -> Outcome<Option<LibraryView>> {
+    let path = file.0.clone();
     let picked = in_background(move || {
+        let (name, extensions) = file_types(&path);
         Ok(app
             .dialog()
             .file()
             .set_title(title)
             .set_parent(&window)
-            .add_filter("PAK, ZIP", &["pak", "zip"])
+            .add_filter(name, extensions)
             .blocking_pick_file())
     })
     .await?;

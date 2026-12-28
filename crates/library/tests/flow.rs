@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use gummi_core::{
-    DesiredFile, Game, GameNames, ModId, Origin, Problem, Profile, ProfileId, Provider,
-    RestoreReason,
+    DesiredFile, Game, ModId, Origin, Problem, Profile, ProfileId, Provider, RestoreReason,
 };
 use gummi_deployment::{Deployment, Request, managed};
 use gummi_games::kh3;
 use gummi_library::{
-    ArrivalKind, CATALOG, CatalogError, Library, LibraryError, PakError, Relocation, SourceError,
+    ArrivalKind, CATALOG, CatalogError, Library, LibraryError, Originals, PakError, Relocation,
+    SourceError,
 };
 use gummi_packages::Pack;
 use sha1::{Digest, Sha1};
@@ -134,7 +134,7 @@ impl World {
     fn apply_active(&self, library: &Library) -> u64 {
         self.apply(
             &library
-                .desired_files(&active(library), kh3::destination)
+                .desired_files(&active(library), &Originals::default(), kh3::destination)
                 .unwrap(),
         )
     }
@@ -368,7 +368,7 @@ fn refuses_files_the_game_could_not_use_and_repairs_damaged_ones() {
         fs::write(stored.unwrap().path(), "damaged").unwrap();
     }
     assert!(matches!(
-        library.desired_files(&active(&library), kh3::destination),
+        library.desired_files(&active(&library), &Originals::default(), kh3::destination),
         Err(LibraryError::Damaged(_))
     ));
     let again = library.import(&file).unwrap();
@@ -472,7 +472,7 @@ fn an_exported_profile_is_reproduced_in_another_library() {
     assert_eq!(profile.pack_id, pack.id);
     assert_eq!(exported(&other, created), pack);
     assert!(matches!(
-        other.desired_files(&profile, kh3::destination),
+        other.desired_files(&profile, &Originals::default(), kh3::destination),
         Err(LibraryError::Incomplete(names)) if names == ["sword"]
     ));
 
@@ -749,7 +749,7 @@ fn code_waits_for_consent_and_shares_one_loader() {
     let looked = gummi_contents::inspect(
         &script,
         "script.zip",
-        GameNames::KH3,
+        Game::KingdomHearts3,
         limits,
         world.dir.path(),
     );
@@ -757,14 +757,15 @@ fn code_waits_for_consent_and_shares_one_loader() {
     let allow = |library: &mut Library, mod_id| {
         let profile = library.catalog.active_profile().unwrap();
         library.catalog.set_enabled(profile, mod_id, true).unwrap();
-        let refused = library.desired_files(&active(library), kh3::destination);
+        let refused =
+            library.desired_files(&active(library), &Originals::default(), kh3::destination);
         assert!(matches!(refused, Err(LibraryError::NotAllowed(_))));
         let used = active(library);
         let entry = used.entries.iter().find(|e| e.mod_id == mod_id).unwrap();
         library.catalog.allow(entry.version).unwrap();
     };
     allow(&mut library, imported[0].mod_id);
-    let alone = library.desired_files(&active(&library), kh3::destination);
+    let alone = library.desired_files(&active(&library), &Originals::default(), kh3::destination);
     let Err(LibraryError::Problems(problems)) = alone else {
         panic!("it cannot run without the loader");
     };
@@ -973,7 +974,7 @@ fn a_mod_can_replace_what_the_loader_brings_and_there_is_never_a_second_one() {
         library.catalog.allow(entry.version).unwrap();
     }
     let desired = library
-        .desired_files(&active(&library), kh3::destination)
+        .desired_files(&active(&library), &Originals::default(), kh3::destination)
         .unwrap();
     let place = r"ue4ss\Mods\Keybinds\Scripts\main.lua";
     let keys = desired

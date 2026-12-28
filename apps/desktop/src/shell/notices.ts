@@ -13,7 +13,7 @@ import type { MenuItem } from "../ui/Menu";
 /** What is waiting for the user, each with the place where it is solved. */
 export function useNotices(): MenuItem[] {
   const { t } = useText();
-  const { overview, library, network, cloud, go, openProfile } = useHub();
+  const { overview, library, network, cloud, go, openProfile, hasNetwork } = useHub();
   const content = library.content;
   const list: MenuItem[] = [];
   const add = (label: string, icon: MenuItem["icon"], onSelect: () => void) => {
@@ -40,7 +40,7 @@ export function useNotices(): MenuItem[] {
       openProfile(profile.id);
     });
   }
-  for (const item of cloud.view?.items ?? []) {
+  for (const item of (hasNetwork && cloud.view?.items) || []) {
     if (item.standing !== "conflict") continue;
     add(t.notice.conflict(item.name || t.net.cloudSettings), CloudAlert, () => {
       go("community", "cloud");

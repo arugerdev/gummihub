@@ -28,6 +28,8 @@ const MAX_TOGETHER: usize = 50;
 #[serde(rename_all = "camelCase")]
 pub struct DownloadView {
     id: i64,
+    /// The one whose library it is for.
+    game: &'static str,
     name: String,
     file: String,
     origin: OriginView,
@@ -57,6 +59,7 @@ impl From<Item> for DownloadView {
         let release = request.origin.release();
         Self {
             id: item.download.id.0,
+            game: request.game.id(),
             file: release.map_or_else(String::new, |release| release.file.clone()),
             origin: OriginView::from(&request.origin),
             name: request.name,

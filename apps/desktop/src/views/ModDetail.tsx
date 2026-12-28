@@ -60,7 +60,7 @@ export function ModDetail({ mod, profile, onClose }: Props) {
       )}
       {version && !version.available && <p className="warning">{t.versionMissing}</p>}
       {version && !version.forThisGame && <p className="warning">{t.otherGame}</p>}
-      {version?.kind === "loader" && <p className="warning">{t.loaderNote}</p>}
+      {version?.kind === "loader" && <p className="warning">{t.ofGame[hub.game].loaderNote}</p>}
       {version?.hasLibraries && (
         <p className={version.otherLoader ? "warning" : "aside"}>
           {version.otherLoader ? t.otherLoader : t.librariesNote}
@@ -69,9 +69,11 @@ export function ModDetail({ mod, profile, onClose }: Props) {
       {mod.overlaps.map((overlap) => (
         <details key={overlap.other}>
           <summary>
-            {overlap.wins
-              ? t.overlapWins(overlap.count, overlap.other)
-              : t.overlapLoses(overlap.count, overlap.other)}
+            {overlap.combined
+              ? t.overlapCombined(overlap.count, overlap.other)
+              : overlap.wins
+                ? t.overlapWins(overlap.count, overlap.other)
+                : t.overlapLoses(overlap.count, overlap.other)}
           </summary>
           <ul>
             {overlap.files.map((file) => (

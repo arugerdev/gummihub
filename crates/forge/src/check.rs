@@ -250,7 +250,8 @@ pub fn check(root: &Path) -> Result<Report> {
         Err(PackageError::Nothing) if origins.is_empty() => findings.add(Finding::Nothing, ""),
         Err(PackageError::Nothing) => findings.add(Finding::NoEntryPoint, CODE_FOLDER),
         Err(PackageError::TooMany) => findings.add(Finding::TooMany, CODE_FOLDER),
-        Err(PackageError::OldLoader | PackageError::Ambiguous) => {
+        // The others are of other games.
+        Err(_) => {
             findings.add(Finding::HasLoader, CODE_FOLDER);
         }
     }

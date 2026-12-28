@@ -349,3 +349,11 @@ Not checked: downloading the installer, which was not published then.
 - [ ] Express acceptance of version 1.0.
 
 The measurements and the acceptance report are in [publishing a version](release.md). The workflow ran for the first time with the tag `v0.1.0`, which was left as a draft. Multiplayer stays out until the full version is accepted.
+
+## More games
+
+- [x] A library, profiles and saves for each game.
+- [x] [Kingdom Hearts II](kh15-25-steam.md) with whole files and scripts. **Not tested inside the game.**
+- [x] Kingdom Hearts, Re:Chain of Memories and Birth by Sleep, the same way. **Not tested inside the games.**
+- [x] [Dream Drop Distance and 0.2 Birth by Sleep](kh28-steam.md), the latter only with PAKs. **Not tested with the game.**
+- [x] [Mods that combine changes](kh15-25-steam.md#mods-that-combine-changes) inside a file: texts, tables and pieces. **Not tried inside the game.**

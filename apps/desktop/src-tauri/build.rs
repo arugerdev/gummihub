@@ -5,6 +5,7 @@ fn main() {
         "choose_game_folder",
         "use_automatic_detection",
         "set_language",
+        "select_game",
         "replace_settings_file",
         "game_session",
         "save_preferences",

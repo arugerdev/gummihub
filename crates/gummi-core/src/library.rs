@@ -52,10 +52,39 @@ pub enum Role {
     Loader,
     /// Settings of UE4SS for one game, from its own folder. They replace the general ones.
     LoaderSettings,
+    /// A whole file of the game, from where the game looks for it. It is not code.
+    Asset,
+    /// Another program that runs the scripts, for a loader that does not. From the folder of the
+    /// game's executable.
+    ScriptLoader,
+    /// What a mod changes inside files of the game: its description, and the files it needs, from
+    /// its own folder. It does not go to the game, but what comes out of it does.
+    Recipe,
 }
 
 impl Role {
-    pub const ALL: [Self; 4] = [Self::Pak, Self::Script, Self::Loader, Self::LoaderSettings];
+    pub const ALL: [Self; 7] = [
+        Self::Pak,
+        Self::Script,
+        Self::Loader,
+        Self::LoaderSettings,
+        Self::Asset,
+        Self::ScriptLoader,
+        Self::Recipe,
+    ];
+
+    /// Whether what has this role runs, so that the user has to accept it.
+    pub fn is_code(self) -> bool {
+        !matches!(self, Self::Pak | Self::Asset | Self::Recipe)
+    }
+
+    /// Whether it is part of what makes mods work, and not of a mod.
+    pub fn is_loader(self) -> bool {
+        matches!(
+            self,
+            Self::Loader | Self::LoaderSettings | Self::ScriptLoader
+        )
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -63,6 +92,9 @@ impl Role {
             Self::Script => "script",
             Self::Loader => "loader",
             Self::LoaderSettings => "loader-settings",
+            Self::Asset => "asset",
+            Self::ScriptLoader => "script-loader",
+            Self::Recipe => "recipe",
         }
     }
 }
@@ -105,12 +137,17 @@ impl ModVersion {
             let name = file.place.path.file_name().to_ascii_lowercase();
             // The settings of the loader can tell it to run other things.
             let runs = name.ends_with(".lua") || name.ends_with(".dll");
-            file.place.role == Role::LoaderSettings || (file.place.role != Role::Pak && runs)
+            file.place.role == Role::LoaderSettings || (file.place.role.is_code() && runs)
         })
     }
 
-    pub fn has_code(&self) -> bool {
+    /// The game only reads PAKs by itself.
+    pub fn needs_loader(&self) -> bool {
         self.files.iter().any(|file| file.place.role != Role::Pak)
+    }
+
+    pub fn is_loader(&self) -> bool {
+        self.files.iter().any(|file| file.place.role.is_loader())
     }
 
     /// Whether it depends on the exact UE4SS it was made for.
@@ -134,6 +171,11 @@ impl GameNames {
         project: "KINGDOM HEARTS III",
         loader_settings: "Kingdom Hearts 3",
     };
+    /// UE4SS publishes no settings for it.
+    pub const KH02: Self = Self {
+        project: "KINGDOM HEARTS 0.2 Birth by Sleep",
+        loader_settings: "",
+    };
 }
 
 /// One file of an enabled mod, with what is needed to give it a place in the game.
@@ -151,7 +193,7 @@ pub struct Slot<'a> {
 /// Why the mods that are on cannot work together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
-    /// It has code, and UE4SS is off or missing.
+    /// It needs a program to work in the game, which is off or missing.
     NeedsLoader {
         name: String,
     },

@@ -18,6 +18,8 @@ pub struct SteamGame {
     /// Its folder in `steamapps\common`.
     pub folder: &'static str,
     pub executable: &'static str,
+    /// Other games that run from the same folder.
+    pub neighbours: &'static [&'static str],
     /// Without these, it is not this game or it is not whole.
     pub required_files: &'static [&'static str],
     /// Builds checked by hand inside the game. Empty until the first one is validated.
@@ -48,7 +50,7 @@ impl SteamGame {
     }
 
     pub fn session(&self) -> GameSession {
-        steam::session(self.app_id, self.executable)
+        steam::session(self.app_id, self.executable, self.neighbours)
     }
 
     /// The client that would run exactly this installation. Steam launches its own registered

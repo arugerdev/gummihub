@@ -105,14 +105,18 @@ export function ProfileMenu({ profile }: { profile: Profile }) {
             disabled: busy || profile.mods.length === 0,
             onSelect: share,
           },
-          {
-            label: t.net.shareProfile,
-            icon: Users,
-            disabled: profile.mods.length === 0,
-            onSelect: () => {
-              hub.show({ kind: "share", profile: profile.id });
-            },
-          },
+          ...(hub.hasNetwork
+            ? [
+                {
+                  label: t.net.shareProfile,
+                  icon: Users,
+                  disabled: profile.mods.length === 0,
+                  onSelect: () => {
+                    hub.show({ kind: "share", profile: profile.id });
+                  },
+                },
+              ]
+            : []),
           {
             label: t.checkFiles,
             icon: ShieldCheck,

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use gummi_core::{Detection, Language, Settings};
+use gummi_core::{Detection, Game, Language, Settings};
 use gummi_games::{adapter, steam};
 use gummi_storage::{SettingsStore, StorageError, set_aside};
 use tauri::{AppHandle, State, WebviewWindow};
@@ -8,6 +8,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::SettingsFile;
 use crate::appearance::preferences;
+use crate::play::is_launch_pending;
 use crate::view::{Overview, Play, SettingsProblem};
 
 pub type CommandResult<T> = Result<T, String>;
@@ -63,6 +64,21 @@ pub async fn set_language(file: State<'_, SettingsFile>, language: String) -> Co
     let language = Language::from_code(&language).ok_or("unknown language")?;
     let path = file.0.clone();
     in_background(move || save(&path, |store| store.set_language(language))).await
+}
+
+/// Each game has its own library, profiles and saves, so everything has to be read again.
+#[tauri::command]
+pub async fn select_game(file: State<'_, SettingsFile>, id: String) -> CommandResult<Overview> {
+    let game = Game::from_id(&id).ok_or("unknown game")?;
+    let path = file.0.clone();
+    in_background(move || {
+        if is_launch_pending() {
+            return Err("Steam is still opening the other game".into());
+        }
+        save(&path, |store| store.set_game(game))?;
+        Ok(overview(&path))
+    })
+    .await
 }
 
 /// Starts a new settings file, keeping the old one, but only if the current one is unusable.

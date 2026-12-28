@@ -305,7 +305,8 @@ pub async fn locate_mods(
     title: String,
     folder: bool,
 ) -> Outcome<Option<LocateReport>> {
-    let picked = in_background(move || Ok(pick(&app, &window, title, folder))).await?;
+    let path = file.0.clone();
+    let picked = in_background(move || Ok(pick(&app, &window, title, folder, &path))).await?;
     if picked.is_empty() {
         return Ok(None);
     }

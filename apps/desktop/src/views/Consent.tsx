@@ -4,8 +4,10 @@ import { allowMod, setModEnabled, type Library, type Mod } from "../ipc";
 import { Dialog } from "../ui/Dialog";
 import { OriginLine } from "./Origin";
 
-const hasLoader = ({ mods }: Library) =>
-  mods.some(({ versions }) => versions.some(({ kind }) => kind === "loader"));
+const hasLoader = ({ mods }: Library, needed: string[]) =>
+  needed.every((wanted) =>
+    mods.some(({ versions }) => versions.some(({ kind }) => kind === wanted)),
+  );
 
 interface Props {
   mod: Mod;
@@ -20,13 +22,15 @@ export function Consent({ mod, profile, onClose }: Props) {
   const version = mod.versions.find(({ id }) => id === mod.version);
   if (!version) return null;
   const { origin } = version;
+  const { game } = hub;
+  const needed = game === "kh3-steam" ? ["loader"] : ["loader", "scriptLoader"];
   return (
     <Dialog title={t.actionOn(t.modState.review, mod.name)} onClose={onClose}>
       <h3>{t.consentTitle}</h3>
       <p>{t.consentBody}</p>
-      {version.kind === "code" && hub.library.content && !hasLoader(hub.library.content) && (
-        <p>{t.consentLoader}</p>
-      )}
+      {version.kind === "code" &&
+        hub.library.content &&
+        !hasLoader(hub.library.content, needed) && <p>{t.ofGame[game].consentLoader}</p>}
       {version.receivesFriends && <p>{t.consentFriends}</p>}
       <p className="path">
         {t.consentOrigin(

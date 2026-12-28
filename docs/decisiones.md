@@ -379,6 +379,22 @@ Para jugar juntos con GummiMulti hay que encontrarse. GummiNet solo da a cada pe
 
 GummiHub se prepara para más juegos, aunque de momento solo conoce Kingdom Hearts III. Cada juego tendrá su propia biblioteca, con sus mods y sus perfiles, en lugar de compartir una sola: así nada de lo que ya hay se mueve ni se convierte, y un mod no puede acabar en un juego que no es el suyo. La biblioteca, las descargas, los perfiles de la nube y las publicaciones de la red llevan apuntado su juego; lo anterior queda como de Kingdom Hearts III. Lo propio de cada juego está en un adaptador de `gummi-games`. Consecuencias: una versión anterior de GummiHub no abre los datos que ya ha usado esta, y las versiones ya publicadas solo ven en la red lo de Kingdom Hearts III.
 
+## 082 · Kingdom Hearts II con archivos completos y scripts (2026-12-28)
+
+El segundo juego usa [Panacea y LuaBackend](kh15-25-steam.md), los cargadores que ya usa su comunidad, en lugar de uno propio: leen los mods desde una carpeta y no tocan los archivos del juego. GummiHub fija una versión de cada uno y la descarga solo cuando se pulsa un botón, porque son programas de otras personas. Se admiten los mods que sustituyen archivos enteros y los scripts; los que cambian partes de un archivo se rechazan con una explicación en vez de instalarse a medias. Se añade `serde-saphyr`, sin sus funciones de escritura, para leer los `mod.yml`: es la forma en que se publican estos mods, y limita lo que puede gastar un archivo malintencionado. Consecuencia: cada juego recuerda su biblioteca, y la red, los amigos y GummiForge no aparecen con este hasta que los conozcan.
+
+## 083 · La colección 1.5+2.5 es un adaptador con cuatro juegos (2026-12-28)
+
+[Kingdom Hearts, Re:Chain of Memories, Kingdom Hearts II y Birth by Sleep](kh15-25-steam.md) se instalan en la misma carpeta y usan los mismos cargadores, así que comparten el código y solo cambian los nombres. Cada uno conserva su biblioteca, pero en la carpeta solo hay mods de uno a la vez: así se sabe siempre qué hay puesto, y retirarlo todo sigue siendo un solo paso. Consecuencia: al pasar de un juego a otro hay que volver a copiar sus mods, y con cualquiera de los cuatro abierto no se cambia nada.
+
+## 084 · 0.2 Birth by Sleep solo admite PAK (2026-12-28)
+
+[Dream Drop Distance](kh28-steam.md) reutiliza lo hecho para 1.5+2.5. 0.2 Birth by Sleep comparte carpeta con él, pero es un juego de Unreal y tiene su propio adaptador, con la misma forma de colocar los PAK que Kingdom Hearts III. No se ofrece UE4SS porque no publica ajustes para este juego, y unos equivocados lo cierran al abrirse. Consecuencia: un mod con código se rechaza al añadirlo, en lugar de instalarse sin funcionar.
+
+## 085 · Combinar los cambios sin extraer el juego (2026-12-28)
+
+Para [combinar cambios](kh15-25-steam.md#mods-que-combinan-cambios), OpenKH extrae antes el juego entero, que en Kingdom Hearts II ocupa decenas de gigas. GummiHub lee de los paquetes solo los archivos que hacen falta, en el momento de jugar. Se escribe en Rust, en `gummi-mixing`, en lugar de incluir OpenKH, que necesita .NET: así no hay otro programa que instalar y los archivos dañados se rechazan como los demás. Se empieza por lo que más usan los mods publicados, y el resto se rechaza al añadirlo. De cada mod se guarda la receta y no el resultado, porque depende de los otros mods y de la versión del juego. Se añade `md-5`, porque los paquetes identifican así cada archivo. Consecuencia: si OpenKH añade tipos de cambio, hay que añadirlos también aquí.
+
 ## Pendientes de la persona titular
 
 - Red oficial: antes de abrirla, confirmar con alguien que conozca la ley qué nombre tiene que salir en la privacidad y decidir quién más revisa.
